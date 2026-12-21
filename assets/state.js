@@ -141,6 +141,7 @@ function ensureStateDefaults() {
   if (!state.clubLevels) state.clubLevels = defaultClubLevels();
   if (!state.clubRules) state.clubRules = defaultClubRules();
   if (!state.counters.cheque) state.counters.cheque = 1001;
+  if (!state.schemaVersion) state.schemaVersion = 2;
   if (!state.lockPin) state.lockPin = '1234';
   if (!state.assets) state.assets = seedAssetsDefault();
   if (!state.fiscal) state.fiscal = {};
@@ -358,7 +359,7 @@ function seedState() {
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: seedCheques, visits: seedVisits, stockEvents: seedStockEvents, stockCounts: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
-    lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
+    schemaVersion: 2, lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
     counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005 },
   };
 }
@@ -691,6 +692,10 @@ function alertsList() {
       out.push({ type: 'cheque', title: (d < 0 ? 'چک سررسید گذشته' : 'چک در راه: ') + money(r.amount), desc: cust + ' — سررسید ' + fmtDate(r.chequeDue), link: '#/cash' });
     }
   });
+  if (backupOverdue()) {
+    const lastB = lastBackupISO();
+    out.push({ type: 'backup', title: 'پشتیبان‌گیری انجام نشده است', desc: lastB ? ('آخرین پشتیبان ' + fmtDate(lastB.slice(0, 10)) + ' بوده و بیش از ۷ روز گذشته است') : 'هنوز هیچ پشتیبانی تهیه نشده است؛ برای حفظ اطلاعات همین حالا نسخه پشتیبان بگیرید', link: '#/settings/backup' });
+  }
   return out;
 }
 

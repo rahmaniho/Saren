@@ -172,6 +172,7 @@ function resolveView(seg) {
     if (b === 'invoice-template') return { html: viewInvoiceTemplate(), bind: bindInvoiceTemplate, nav: 'settings' };
     if (b === 'warehouse') return { html: viewWarehouseSettings(), bind: bindWarehouseSettings, nav: 'settings' };
     if (b === 'import') return { html: viewImport(), bind: bindImport, nav: 'settings' };
+    if (b === 'backup') return { html: viewBackup(), bind: bindBackup, nav: 'settings' };
     if (b === 'plan') return { html: viewPlan(), nav: 'settings' };
     return { html: viewSettingsHub(), nav: 'settings' };
   }
