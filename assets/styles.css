@@ -844,6 +844,8 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
   .tbl td::before { content: attr(data-label); display: inline-block; color: var(--muted); font-weight: 700; font-size: 11.5px; margin-inline-end: 10px; }
   .tbl td:not([data-label])::before { content: none; }
   .table-wrap { overflow: visible; border: none; padding: 0; }
+  .tbl { min-width: 0; }
+  .invoice-doc { overflow-x: auto; }
   .invoice-doc .tbl thead { display: table-header-group; }
   .invoice-doc .tbl tbody { display: table-row-group; }
   .invoice-doc .tbl tr { display: table-row; border: none; margin: 0; padding: 0; background: none; box-shadow: none; }
@@ -883,7 +885,7 @@ body.pwa-standalone .side-install { display: none !important; }
 
 @media (max-width: 640px) {
   /* فونت ۱۶px ورودی‌ها؛ جلوگیری از زوم خودکار iOS هنگام فوکوس */
-  input, select, textarea { font-size: 16px; }
+  input, select, textarea, .menu-search input, .search-box input { font-size: 16px; }
   /* اهداف لمسی بزرگ‌تر */
   .btn { min-height: 44px; }
   .btn-sm { min-height: 38px; }
@@ -1167,7 +1169,7 @@ body.side-collapsed .side-support { justify-content: center; }
 .appbar-user-tx small { font-size: 11px; color: var(--muted); }
 @media (max-width: 1023px) { .appbar-search { display: none; } }
 @media (max-width: 767px) { .appbar-date { display: none; } }
-@media (max-width: 480px) { .appbar-user-tx, .appbar-user .ic { display: none; } }
+@media (max-width: 480px) { .appbar-user-tx, .appbar-user .ic { display: none; } .appbar .js-shop-name { display: none; } }
 
 /* بنر هیرو داشبورد */
 .dash-hero-banner {

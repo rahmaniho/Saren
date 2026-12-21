@@ -259,6 +259,7 @@ function bindLock() {
     const v = $('#lock-pin').value.trim();
     if (v === String(state.lockPin || '1234')) {
       ui.locked = false;
+      try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
       toast('خوش برگشتید، ' + (state.user.name || ''));
       render();
     } else {
