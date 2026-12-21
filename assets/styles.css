@@ -863,3 +863,51 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+
+/* ===== PWA + موبایل‌فرندلی: لایه تکمیلی ===== */
+html { -webkit-text-size-adjust: 100%; }
+body { touch-action: manipulation; overflow-x: clip; }
+button, .btn, a { -webkit-tap-highlight-color: transparent; }
+
+/* ناحیه امن (گوشی‌های ناچ‌دار) */
+.appbar { padding-top: env(safe-area-inset-top, 0px); height: auto; min-height: 62px; }
+#sidebar { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* در حالت نصب‌شده (standalone) دکمه نصب مخفی است */
+body.pwa-standalone .side-install { display: none !important; }
+@media (display-mode: standalone) {
+  .side-install { display: none !important; }
+}
+
+@media (max-width: 640px) {
+  /* فونت ۱۶px ورودی‌ها؛ جلوگیری از زوم خودکار iOS هنگام فوکوس */
+  input, select, textarea { font-size: 16px; }
+  /* اهداف لمسی بزرگ‌تر */
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 38px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .chip { min-height: 38px; }
+  .seg-btn { min-height: 40px; }
+  .side-nav a, .nav-acc-toggle { min-height: 46px; }
+  .bottom-nav a { min-height: 58px; justify-content: center; }
+  .page-head h1 { font-size: 21px; }
+  .card { padding: 15px; }
+  .bento-value { font-size: 16px; }
+  /* مودال به‌صورت شیت از پایین صفحه */
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal-card {
+    max-width: none; width: 100%; border-radius: 22px 22px 0 0;
+    max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-actions .btn { flex: 1; }
+}
+
+@media (max-width: 400px) {
+  .bento-grid { gap: 9px; }
+  .bento-value { font-size: 14.5px; }
+  .quick-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .page-head h1 { font-size: 19px; }
+}

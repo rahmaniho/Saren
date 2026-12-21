@@ -217,6 +217,10 @@ function render() {
 /* ============ پوسته ============ */
 function applyTheme() {
   document.documentElement.dataset.theme = (state.appearance && state.appearance.theme) || 'light';
+  try {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#101C18' : '#153F32');
+  } catch (e) { void e; }
   const btn = $('#themeBtn');
   if (btn) btn.innerHTML = icon(state.appearance.theme === 'dark' ? 'sun' : 'moon');
 }
@@ -255,6 +259,7 @@ document.addEventListener('click', async (e) => {
       try { localStorage.setItem('saren-collapsed', collapsed ? '1' : '0'); } catch (e) { void e; }
       break;
     }
+    case 'install-pwa': promptInstall(); break;
     case 'dash-preset': ui.dashPreset = el.dataset.value; render(); break;
     case 'menu': document.body.classList.toggle('drawer-open'); break;
     case 'back': if (history.length > 1) history.back(); else location.hash = '#/dashboard'; break;
@@ -612,8 +617,39 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#sidebar a')) document.body.classList.remove('drawer-open');
 });
 
+/* ============ PWA: نصب روی گوشی و اجرای آفلاین ============ */
+let deferredInstallPrompt = null;
+function pwaStandalone() {
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+  } catch (e) { void e; }
+  return !!(window.navigator && window.navigator.standalone === true);
+}
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; });
+window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; toast('ساران نصب شد'); });
+function promptInstall() {
+  if (pwaStandalone()) { toast('ساران همین حالا نصب است'); return; }
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    Promise.resolve(deferredInstallPrompt.userChoice).then((c) => {
+      deferredInstallPrompt = null;
+      if (c && c.outcome === 'accepted') toast('ساران در حال نصب است');
+    }).catch(() => { deferredInstallPrompt = null; });
+    return;
+  }
+  toast('برای نصب ساران: از منوی مرورگر «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید؛ در آیفون دکمه اشتراک‌گذاری را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید.');
+}
+function registerPWA() {
+  if (pwaStandalone()) document.body.classList.add('pwa-standalone');
+  if (!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('ثبت سرویس‌ورکر PWA ناموفق:', err));
+  });
+}
+
 /* ============ شروع ============ */
 loadState();
 try { if (localStorage.getItem('saren-collapsed') === '1') document.body.classList.add('side-collapsed'); } catch (e) { void e; }
 applyTheme();
+registerPWA();
 render();
