@@ -72,6 +72,8 @@ function accTabsHTML(active) {
     ['chart', 'درخت حساب‌ها', 'hierarchy', '#/accounting/chart'],
     ['journal', 'اسناد حسابداری', 'doc', '#/accounting/journal'],
     ['ledger', 'دفتر حساب‌ها', 'book', '#/accounting/ledger'],
+    ['assets', 'دارایی ثابت', 'landmark', '#/accounting/assets'],
+    ['opening', 'سند افتتاحیه', 'docPlus', '#/accounting/opening'],
   ];
   return '<div class="acc-tabs scroll-chips">' + tabs.map((t) =>
     '<a class="acc-tab' + (active === t[0] ? ' active' : '') + '" href="' + t[3] + '">' + icon(t[2]) + ' ' + t[1] + '</a>').join('') + '</div>';
@@ -705,6 +707,9 @@ function viewAccReports() {
   h += '<a class="chip" href="#/accounting/ei">' + icon('receipt') + ' ثبت هزینه‌درآمد</a>';
   h += '<a class="chip" href="#/accounting/banks">' + icon('landmark') + ' بانک‌ها</a>';
   h += '<a class="chip" href="#/accounting/cash-close">' + icon('wallet') + ' بستن صندوق</a>';
+  h += '<a class="chip" href="#/accounting/assets">' + icon('landmark') + ' دارایی ثابت</a>';
+  h += '<a class="chip" href="#/accounting/opening">' + icon('docPlus') + ' سند افتتاحیه</a>';
+  h += '<button type="button" class="btn btn-ghost btn-sm" data-action="close-fiscal">' + icon('lock') + ' بستن سال مالی</button>';
   h += '</div>';
   h += '<div class="finance-grid acc-fin-grid">';
   const fin = [
@@ -715,6 +720,7 @@ function viewAccReports() {
     ['aging', 'سنی مطالبات', 'قدمت طلب‌ها', 'clock'],
     ['vatsales', 'مالیات فروش', 'مالیات وصولی فاکتورها', 'percent'],
     ['vat', 'ارزش افزوده', 'خرید، فروش و تهاتر', 'receipt'],
+    ['ratios', 'نسبت‌های مالی', 'نقدینگی و سودآوری', 'chart'],
   ];
   fin.forEach((f) => {
     const active = ui.financeReport === f[0];
@@ -801,5 +807,85 @@ function bindPurchaseReturnForm() {
       location.hash = '#/purchases/' + p.id;
       render();
     } catch (err) { toast(err.message, 'error'); }
+  });
+}
+
+/* ================= دارایی‌های ثابت و استهلاک (پیشرفته) ================= */
+function viewFixedAssets() {
+  const list = state.assets || [];
+  const totalCost = list.reduce((a, x) => a + (x.cost || 0), 0);
+  const totalAcc = list.reduce((a, x) => a + (x.accumulated || 0), 0);
+  let h = backLink('#/accounting', 'حسابداری');
+  h += accTabsHTML('assets');
+  h += accHeadHTML('دارایی‌های ثابت و استهلاک', 'استهلاک خط مستقیم دوره‌ای؛ بدهکار ۵۹۰۱ هزینه استهلاک، بستانکار ۱۲۰۳ استهلاک انباشته');
+  h += '<section class="grid-kpi small-kpis">';
+  h += statCard('landmark', 'بهای تمام‌شده دارایی‌ها', money(totalCost), 'blue', faNum(list.length) + ' قلم دارایی');
+  h += statCard('trendDown', 'استهلاک انباشته', money(totalAcc), 'red', 'حساب ۱۲۰۳');
+  h += statCard('wallet', 'ارزش دفتری خالص', money(totalCost - totalAcc), 'green', 'بها منهای استهلاک انباشته');
+  h += '</section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('landmark') + ' دفتر دارایی‌ها</h3><button type="button" class="btn btn-primary btn-sm" data-action="run-depreciation">' + icon('calendar') + ' ثبت استهلاک این دوره</button></div>';
+  if (!list.length) h += '<p class="muted pad">دارایی ثابتی ثبت نشده است.</p>';
+  else {
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>دارایی</th><th>بهای تمام‌شده</th><th>عمر مفید (ماه)</th><th>استهلاک انباشته</th><th>ارزش دفتری</th><th>وضعیت</th></tr></thead><tbody>';
+    list.forEach((a) => {
+      const life = Math.max(1, a.lifeMonths || 60);
+      const done = Math.min(a.monthsDone || 0, life);
+      const pctDone = Math.round(done / life * 100);
+      const book = (a.cost || 0) - (a.accumulated || 0);
+      const meta = accMeta(a.code);
+      h += '<tr><td><strong>' + esc(a.name) + '</strong><small class="cell-sub">حساب ' + esc(a.code) + ' — ' + esc(meta ? meta.name : '') + (a.startDate ? ' · از ' + fmtDate(a.startDate) : '') + '</small></td>' +
+        '<td>' + money(a.cost) + '</td>' +
+        '<td>' + faNum(done) + ' از ' + faNum(life) + '<div class="mini-progress" style="margin-top:4px"><span style="width:' + pctDone + '%"></span></div></td>' +
+        '<td>' + money(a.accumulated || 0) + '</td><td class="num">' + money(book) + '</td>' +
+        '<td>' + (done >= life ? badge('مستهلک کامل', 'b-gray') : badge('فعال', 'b-green')) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '<p class="muted tiny pad">ماهانه به‌اندازه (بهای تمام‌شده ÷ عمر مفید) استهلاک ثبت می‌شود؛ دارایی مستهلک‌کامل خودکار رد می‌شود. آخرین استهلاک: ' + (list.some((a) => a.lastDep) ? fmtDate(list.map((a) => a.lastDep || '').sort().pop()) : '—') + '</p></section>';
+  return h;
+}
+
+/* ================= سند افتتاحیه (پیشرفته) ================= */
+function openingRowHTML() {
+  const codes = Object.keys(ACCOUNTS).filter((c) => /^[123]/.test(c)).concat(Object.keys(state.customAccounts || {}));
+  return '<div class="item-row" data-row>' +
+    '<button type="button" class="icon-btn danger-ghost" data-action="remove-opening-row" title="حذف ردیف">' + icon('trash') + '</button>' +
+    '<label class="fld grow"><span>حساب *</span><select class="inp op-code">' + codes.map((c) => '<option value="' + c + '">' + c + ' — ' + esc((accMeta(c) || {}).name || '') + '</option>').join('') + '</select></label>' +
+    '<label class="fld"><span>مبلغ (تومان) *</span><input class="inp op-amount" type="text" inputmode="numeric" required></label>' +
+    '<label class="fld"><span>ماهیت مانده</span><select class="inp op-side"><option value="debit">بدهکار</option><option value="credit">بستانکار</option></select></label></div>';
+}
+function viewOpening() {
+  const bals = accountBalances();
+  const b3104 = bals['3104'] ? bals['3104'].balance : 0;
+  let h = backLink('#/accounting', 'حسابداری');
+  h += accTabsHTML('opening');
+  h += accHeadHTML('سند افتتاحیه', 'ثبت مانده‌های اول دوره؛ اختلاف دو طرف به‌صورت خودکار روی حساب ۳۱۰۴ (مانده افتتاحیه) می‌نشیند');
+  h += '<div class="note-box">' + icon('doc') + '<span>مانده فعلی حساب ۳۱۰۴: <strong>' + money(Math.abs(b3104)) + '</strong> ' + (b3104 > 0 ? 'بدهکار' : b3104 < 0 ? 'بستانکار' : 'صفر') + '. برای شروع سال مالی، مانده هر حساب ترازنامه (گروه‌های ۱، ۲ و ۳) را با ماهیتش وارد کنید.</span></div>';
+  h += '<form id="openingForm" class="card form-card">';
+  h += '<div class="form-grid"><label class="fld"><span>تاریخ سند *</span><input id="op-date" class="inp" type="date" value="' + todayISO() + '" required></label></div>';
+  h += '<div id="openingRows">' + openingRowHTML() + openingRowHTML() + openingRowHTML() + '</div>';
+  h += '<button type="button" class="btn btn-ghost" id="addOpeningRow">' + icon('plus') + ' افزودن ردیف</button>';
+  h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('check') + ' ثبت سند افتتاحیه</button></div></form>';
+  return h;
+}
+function bindOpening() {
+  const form = $('#openingForm'); if (!form) return;
+  $('#addOpeningRow').addEventListener('click', () => $('#openingRows').insertAdjacentHTML('beforeend', openingRowHTML()));
+  $('#openingRows').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="remove-opening-row"]');
+    if (btn) { const rows = $$('#openingRows [data-row]'); if (rows.length > 1) btn.closest('[data-row]').remove(); else toast('حداقل یک ردیف لازم است', 'error'); }
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const entries = [];
+    $$('#openingRows [data-row]').forEach((row) => {
+      const amt = parseNum($('.op-amount', row).value);
+      if (amt > 0) entries.push({ code: $('.op-code', row).value, amount: amt, side: $('.op-side', row).value });
+    });
+    if (!entries.length) { toast('حداقل یک ردیف با مبلغ وارد کنید', 'error'); return; }
+    const r = postOpeningVoucher($('#op-date').value || todayISO(), entries);
+    toast('سند افتتاحیه با ' + faNum(r ? r.lines : 0) + ' ردیف ثبت شد');
+    location.hash = '#/accounting/journal';
+    render();
   });
 }

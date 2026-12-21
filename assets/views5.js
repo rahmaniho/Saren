@@ -257,31 +257,40 @@ function bindStockCountForm() {
 /* ================= اقساط ================= */
 function viewInstallments() {
   const t = todayISO();
-  const open = state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده' && saleRemaining(s) > 0)
-    .map((s) => ({ s, rem: saleRemaining(s), cust: findCustomer(s.customerId), over: s.dueDate ? daysDiff(s.dueDate, t) : -9999 }))
-    .sort((a, b) => (a.s.dueDate || '').localeCompare(b.s.dueDate || ''));
-  const overdue = open.filter((x) => x.over > 0);
-  const soon = open.filter((x) => x.over <= 0 && x.over >= -14);
-  const future = open.filter((x) => x.over < -14);
-  let h = pageHead('اقساط و سررسیدها', 'فاکتورهای نسیه بر اساس سررسید؛ پرداخت از پرونده مشتری یا فاکتور انجام می‌شود.',
+  const rows = [];
+  state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده').forEach((s) => {
+    const cust = findCustomer(s.customerId);
+    if (s.installments && s.installments.length) {
+      saleInstallments(s).filter((x) => x.remaining > 0).forEach((x) => rows.push({ s, cust, dueDate: x.dueDate, amount: x.remaining, inst: x.no, instCount: s.installments.length }));
+    } else if (saleRemaining(s) > 0) {
+      rows.push({ s, cust, dueDate: s.dueDate, amount: saleRemaining(s), inst: 0, instCount: 0 });
+    }
+  });
+  rows.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+  const overdue = rows.filter((x) => x.dueDate && daysDiff(x.dueDate, t) > 0);
+  const soon = rows.filter((x) => !x.dueDate || (daysDiff(x.dueDate, t) <= 0 && daysDiff(x.dueDate, t) >= -14));
+  const future = rows.filter((x) => x.dueDate && daysDiff(x.dueDate, t) < -14);
+  let h = pageHead('اقساط و سررسیدها', 'جدول اقساط فاکتورهای نسیه و سررسیدهای پرداخت‌نشده؛ پرداخت هر قسط از همین‌جا انجام می‌شود.',
     '<a class="btn btn-primary btn-sm" href="#/sales/new">' + icon('plus') + ' فاکتور جدید</a>');
   h += '<section class="grid-kpi small-kpis">';
-  h += statCard('alert', 'سررسید گذشته', faNum(overdue.length) + ' فاکتور', 'red', money(overdue.reduce((a, x) => a + x.rem, 0)));
-  h += statCard('clock', '۱۴ روز آینده', faNum(soon.length) + ' فاکتور', 'amber', money(soon.reduce((a, x) => a + x.rem, 0)));
-  h += statCard('calendar', 'پس از آن', faNum(future.length) + ' فاکتور', 'blue', money(future.reduce((a, x) => a + x.rem, 0)));
+  h += statCard('alert', 'سررسید گذشته', faNum(overdue.length) + ' مورد', 'red', money(overdue.reduce((a, x) => a + x.amount, 0)));
+  h += statCard('clock', '۱۴ روز آینده', faNum(soon.length) + ' مورد', 'amber', money(soon.reduce((a, x) => a + x.amount, 0)));
+  h += statCard('calendar', 'پس از آن', faNum(future.length) + ' مورد', 'blue', money(future.reduce((a, x) => a + x.amount, 0)));
   h += '</section>';
   const group = (title, tone, items) => {
     if (!items.length) return '';
-    let g = '<section class="card"><div class="card-head"><h3><span class="mini-ic tone-' + tone + '">' + icon('calendar') + '</span> ' + title + '</h3>' + badge(faNum(items.length) + ' فاکتور', 'b-gray') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>فاکتور</th><th>سررسید</th><th>مانده</th><th></th></tr></thead><tbody>';
+    let g = '<section class="card"><div class="card-head"><h3><span class="mini-ic tone-' + tone + '">' + icon('calendar') + '</span> ' + title + '</h3>' + badge(faNum(items.length) + ' مورد', 'b-gray') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>فاکتور</th><th>قسط</th><th>سررسید</th><th>مبلغ قابل دریافت</th><th></th></tr></thead><tbody>';
     items.forEach((x) => {
+      const over = x.dueDate ? daysDiff(x.dueDate, t) : -9999;
       g += '<tr><td><a href="#/customers/' + x.s.customerId + '">' + esc(x.cust ? x.cust.name : '—') + '</a></td><td><a href="#/sales/' + x.s.id + '">فاکتور ' + esc(x.s.number) + '</a></td>' +
-        '<td>' + (x.s.dueDate ? fmtDate(x.s.dueDate) : '—') + (x.over > 0 ? ' <span class="text-danger small">(' + faNum(x.over) + ' روز گذشته)</span>' : x.over <= 0 && x.over >= -14 ? ' <span class="text-warn small">(' + faNum(-x.over) + ' روز مانده)</span>' : '') + '</td>' +
-        '<td class="num">' + money(x.rem) + '</td><td><a class="btn btn-primary btn-sm" href="#/payment/sale/' + x.s.id + '">دریافت</a></td></tr>';
+        '<td>' + (x.inst ? 'قسط ' + faNum(x.inst) + ' از ' + faNum(x.instCount) : '—') + '</td>' +
+        '<td>' + (x.dueDate ? fmtDate(x.dueDate) : '—') + (over > 0 ? ' <span class="text-danger small">(' + faNum(over) + ' روز گذشته)</span>' : over <= 0 && over >= -14 ? ' <span class="text-warn small">(' + faNum(-over) + ' روز مانده)</span>' : '') + '</td>' +
+        '<td class="num">' + money(x.amount) + '</td><td>' + (x.inst ? '<button type="button" class="btn btn-primary btn-sm" data-action="pay-installment" data-id="' + x.s.id + '" data-value="' + x.inst + '">دریافت قسط</button>' : '<a class="btn btn-primary btn-sm" href="#/payment/sale/' + x.s.id + '">دریافت</a>') + '</td></tr>';
     });
     return g + '</tbody></table></div></section>';
   };
   h += group('سررسید گذشته', 'red', overdue) + group('سررسید در ۱۴ روز آینده', 'amber', soon) + group('سررسیدهای بعدی', 'blue', future);
-  if (!open.length) h += emptyState('checkCircle', 'قسط باز وجود ندارد', 'همه فاکتورهای نسیه تسویه شده‌اند.');
+  if (!rows.length) h += emptyState('checkCircle', 'قسط باز وجود ندارد', 'همه فاکتورهای نسیه تسویه شده‌اند.');
   return h;
 }
 

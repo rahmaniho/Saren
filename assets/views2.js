@@ -169,6 +169,38 @@ function financePanelHTML() {
     h += '</section>';
   }
 
+  else if (kind === 'ratios') {
+    const balsR = accountBalances();
+    const bOf = (code) => (balsR[code] ? balsR[code].balance : 0);
+    const sumP = (p) => Object.keys(balsR).filter((c2) => c2.indexOf(p) === 0).reduce((a, c2) => a + balsR[c2].balance, 0);
+    const CA = sumP('11'), TA = sumP('1');
+    const CL = -sumP('21'), TL = -sumP('2');
+    const cashR = bOf('1101') + bOf('1102');
+    const quickR = cashR + bOf('1103') + bOf('1104');
+    const ratioTxt = (n, d) => (d > 0 ? faNum(Math.round((n / d) * 100) / 100) : '—');
+    const pctTxt = (n, d) => (d > 0 ? faNum(Math.round((n / d) * 1000) / 10) + '٪' : '—');
+    const incCodes = ['4101', '4102', '4103', '4201', '4202'].filter((c2) => agg[c2]);
+    const incTot = incCodes.reduce((a, c2) => a + (agg[c2].credit - agg[c2].debit), 0);
+    const cogsR = (agg['5101'] ? agg['5101'].netDebit : 0) - (agg['5102'] ? -agg['5102'].netDebit : 0);
+    const expCodesR = Object.keys(agg).filter((c2) => (ACCOUNTS[c2] || {}).type === 'expense');
+    const expTotR = expCodesR.reduce((a, c2) => a + agg[c2].netDebit, 0);
+    const grossR = incTot - cogsR;
+    const netR = grossR - expTotR;
+    const rowsR = [
+      ['نسبت جاری', ratioTxt(CA, CL), 'دارایی جاری ÷ بدهی جاری — مطلوب: بالای ۱٫۵'],
+      ['نسبت آنی', ratioTxt(quickR, CL), 'بدون موجودی کالا: نقد + بانک + دریافتنی + اسناد'],
+      ['نسبت نقدی', ratioTxt(cashR, CL), 'صندوق و بانک ÷ بدهی جاری'],
+      ['نسبت بدهی به دارایی', pctTxt(TL, TA), 'جمع بدهی‌ها ÷ کل دارایی‌ها'],
+      ['حاشیه سود ناخالص', pctTxt(grossR, incTot), 'در بازه گزارش'],
+      ['حاشیه سود خالص', pctTxt(netR, incTot), 'سود خالص بازه ÷ درآمد بازه'],
+      ['بازده دارایی‌ها (ROA)', pctTxt(netR, TA), 'سود خالص بازه ÷ کل دارایی‌ها'],
+    ];
+    h += '<section class="card"><h3 class="card-title">' + icon('chart') + ' نسبت‌های مالی</h3>';
+    h += '<p class="muted small">نسبت‌های ترازنامه‌ای از مانده‌های لحظه‌ای دفاتر و نسبت‌های سودآوری از بازه گزارش (' + esc(rangeLabel(preset)) + ') محاسبه می‌شوند.</p>';
+    h += '<div class="table-wrap"><table class="tbl report-tbl"><thead><tr><th>نسبت</th><th>مقدار</th><th>توضیح</th></tr></thead><tbody>';
+    rowsR.forEach((r) => { h += '<tr><td><strong>' + r[0] + '</strong></td><td class="num">' + r[1] + '</td><td class="muted small">' + r[2] + '</td></tr>'; });
+    h += '</tbody></table></div></section>';
+  }
   else if (kind === 'trial') {
     let td = 0, tc = 0;
     const rows = Object.values(agg).filter((a) => Math.abs(a.netDebit) > 0.5).sort((a, b) => a.code.localeCompare(b.code));
@@ -465,12 +497,17 @@ function viewCash() {
 }
 /* ================= ثبت دریافت / پرداخت ================= */
 function viewPayment(kind, id) {
-  let title = '', sub = '', back = '#/more', partyName = '', defAmt = 0, partyId = '', saleId = '', purchaseId = '', partyType = '';
+  let title = '', sub = '', back = '#/more', partyName = '', defAmt = 0, partyId = '', saleId = '', purchaseId = '', partyType = '', instNo = '';
   if (kind === 'sale') {
     const s = findSale(id); if (!s) return emptyState('wallet', 'فاکتور یافت نشد', 'این فاکتور وجود ندارد.');
     partyType = 'customer'; partyId = s.customerId; saleId = s.id; defAmt = Math.max(saleRemaining(s), 0);
     partyName = (findCustomer(s.customerId) || {}).name || '';
     title = 'ثبت دریافت — فاکتور ' + s.number; sub = 'از ' + partyName + ' · مانده فاکتور ' + money(defAmt); back = '#/sales/' + s.id;
+    if (ui.preselectInst && ui.preselectInst.saleId === s.id) {
+      const inst = saleInstallments(s).find((x) => x.no == ui.preselectInst.no);
+      if (inst) { defAmt = inst.remaining; instNo = inst.no; title += ' — قسط ' + faNum(inst.no) + ' از ' + faNum((s.installments || []).length); sub += ' · سررسید قسط: ' + fmtDate(inst.dueDate); }
+      ui.preselectInst = null;
+    }
   } else if (kind === 'customer') {
     const c = findCustomer(id); if (!c) return emptyState('wallet', 'مشتری یافت نشد', 'این مشتری وجود ندارد.');
     partyType = 'customer'; partyId = c.id; defAmt = Math.max(customerBalance(c.id), 0);
@@ -487,7 +524,7 @@ function viewPayment(kind, id) {
   }
   let h = backLink(back, 'بازگشت');
   h += pageHead(title, sub);
-  h += '<form id="paymentForm" class="card form-card" data-type="' + partyType + '" data-party="' + partyId + '" data-sale="' + saleId + '" data-purchase="' + purchaseId + '">';
+  h += '<form id="paymentForm" class="card form-card" data-type="' + partyType + '" data-party="' + partyId + '" data-sale="' + saleId + '" data-purchase="' + purchaseId + '" data-inst="' + instNo + '">';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="pay-amount" class="inp" type="text" inputmode="numeric" required value="' + (defAmt ? faNum(defAmt) : '') + '"></label>';
   h += '<label class="fld"><span>روش ' + (partyType === 'customer' ? 'دریافت' : 'پرداخت') + '</span><select id="pay-method" class="inp"><option>نقد</option><option>حواله بانکی</option><option>کارت</option><option>چک</option></select></label>';
@@ -507,7 +544,7 @@ function bindPayment() {
     e.preventDefault();
     const amt = parseNum($('#pay-amount').value);
     if (amt <= 0) { toast('مبلغ را وارد کنید', 'error'); return; }
-    recordReceipt({ type: form.dataset.type, partyId: form.dataset.party, saleId: form.dataset.sale, purchaseId: form.dataset.purchase, amount: amt, method: methodSel.value, date: $('#pay-date').value || todayISO(), chequeDue: methodSel.value === 'چک' ? $('#pay-cheque-due').value : '', note: $('#pay-note').value.trim() });
+    recordReceipt({ type: form.dataset.type, partyId: form.dataset.party, saleId: form.dataset.sale, purchaseId: form.dataset.purchase, amount: amt, method: methodSel.value, date: $('#pay-date').value || todayISO(), chequeDue: methodSel.value === 'چک' ? $('#pay-cheque-due').value : '', installmentNo: form.dataset.inst || '', note: $('#pay-note').value.trim() });
     toast(form.dataset.type === 'customer' ? 'دریافت ثبت شد' : 'پرداخت ثبت شد');
     history.back();
   });
@@ -539,11 +576,20 @@ function viewReorder() {
   h += '<section class="card"><div class="card-head"><h3>' + icon('cart') + ' سفارش‌های پیشنهادی (' + faNum(suggested.length) + ' قلم)</h3></div>';
   if (!suggested.length) h += '<p class="muted pad">موجودی همه کالاها برای دورهٔ پوشش کافی است؛ پیشنهادی لازم نیست.</p>';
   else {
-    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>موجودی</th><th>مصرف روزانه</th><th>نقطه سفارش</th><th>پیشنهاد خرید</th><th></th></tr></thead><tbody>';
-    suggested.forEach((r) => {
-      h += '<tr><td><strong>' + esc(r.product.name) + '</strong><small class="cell-sub">' + esc(r.product.category) + ' · ' + esc(r.product.unit) + '</small></td><td>' + faNum(r.stock) + '</td><td>' + faNum(Math.round(r.daily * 100) / 100) + '</td><td>' + faNum(Math.round(r.point)) + '</td><td><strong class="text-warn">' + faNum(r.suggested) + ' ' + esc(r.product.unit) + '</strong></td><td><button class="btn btn-primary btn-sm" data-action="order-product" data-id="' + r.product.id + '">ثبت سفارش خرید</button></td></tr>';
+    const groups = {};
+    suggested.forEach((r) => { const k = r.product.supplierId || ''; if (!groups[k]) groups[k] = []; groups[k].push(r); });
+    Object.keys(groups).forEach((k) => {
+      const sup = k ? findSupplier(k) : null;
+      const gitems = groups[k];
+      const gTotal = gitems.reduce((a, r2) => a + r2.suggested * (r2.product.purchasePrice || 0), 0);
+      h += '<div class="reorder-group"><div class="card-head"><h3>' + icon('truck') + ' ' + (sup ? esc(sup.name) : 'بدون تأمین‌کننده مشخص') + '</h3>' + badge('تخمین سفارش: ' + money(gTotal), 'b-amber') + '</div>';
+      h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>موجودی</th><th>مصرف روزانه</th><th>نقطه سفارش</th><th>پیشنهاد خرید</th><th></th></tr></thead><tbody>';
+      gitems.forEach((r) => {
+        h += '<tr><td><strong>' + esc(r.product.name) + '</strong><small class="cell-sub">' + esc(r.product.category) + ' · ' + esc(r.product.unit) + '</small></td><td>' + faNum(r.stock) + '</td><td>' + faNum(Math.round(r.daily * 100) / 100) + '</td><td>' + faNum(Math.round(r.point)) + '</td><td><strong class="text-warn">' + faNum(r.suggested) + ' ' + esc(r.product.unit) + '</strong></td><td><button class="btn btn-primary btn-sm" data-action="order-product" data-id="' + r.product.id + '">ثبت سفارش خرید</button></td></tr>';
+      });
+      h += '</tbody></table></div>';
+      h += '<div class="form-actions"><button type="button" class="btn btn-primary" data-action="order-group" data-id="' + k + '">' + icon('truck') + ' ثبت سفارش خرید همه اقلام (' + faNum(gitems.length) + ' قلم)</button></div></div>';
     });
-    h += '</tbody></table></div>';
   }
   h += '</section>';
   h += '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' همه کالاها — محاسبه نقطه سفارش</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>حالت</th><th>موجودی</th><th>زمان تأمین</th><th>موجودی ایمنی</th><th>نقطه سفارش</th></tr></thead><tbody>';

@@ -36,6 +36,14 @@ function viewWarehouse() {
   });
   h += '</div>';
   if (tab === 'بچ‌ها') {
+    if (expSoon.length) {
+      const riskVal = expSoon.reduce((a, r) => a + r.value, 0);
+      h += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' بچ‌های در آستانه انقضاء</h3>' + badge('ارزش در معرض خطر: ' + money(riskVal), 'b-red') + '</div><ul class="mini-list">';
+      expSoon.slice().sort((a, b) => (a.dExp === null ? 9999 : a.dExp) - (b.dExp === null ? 9999 : b.dExp)).slice(0, 5).forEach((r) => {
+        h += '<li><a href="#/products/' + r.p.id + '"><span class="mini-ic tone-red">' + icon('alert') + '</span><span><strong>' + esc(r.p.name) + '</strong><small>بچ ' + esc(r.b.batchNo) + ' · ' + (r.dExp === null ? 'بدون تاریخ انقضاء' : r.dExp < 0 ? 'منقضی شده' : faNum(r.dExp) + ' روز مانده') + ' · موجودی ' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</small></span><strong>' + money(r.value) + '</strong></a></li>';
+      });
+      h += '</ul><p class="muted tiny pad">فروش FEFO خودکار اول همین بچ‌ها را خارج می‌کند؛ برای بچ منقضی فروش سریع یا برگشت به تأمین‌کننده را در نظر بگیرید.</p></section>';
+    }
     h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ</th><th>موجودی بچ</th><th>بهای واحد</th><th>ارزش بچ</th><th>انقضاء</th><th></th></tr></thead><tbody>';
     if (!rows.length) h += '<tr><td colspan="7">' + emptyStatePlain('بچ فعالی در انبار نیست') + '</td></tr>';
     rows.forEach((r) => {
@@ -237,7 +245,7 @@ function viewHelp() {
 /* ================= قفل صفحه (خروج) ================= */
 function viewLock() {
   return '<div class="lock-wrap"><div class="card lock-card">' +
-    '<span class="lock-ic">' + icon('shield') + '</span>' +
+    '<img class="lock-logo" src="assets/logo-saren.jpg" alt="لوگوی ساران">' +
     '<h2>صفحه قفل شد</h2><p class="muted small">برای ورود دوباره رمز را وارد کنید.<br>رمز پیش‌فرض: <b dir="ltr">1234</b> (از بخش امنیت قابل تغییر است)</p>' +
     '<form id="lockForm"><label class="fld"><span>رمز ورود</span><input id="lock-pin" class="inp" type="password" inputmode="numeric" autocomplete="off" placeholder="رمز را وارد کنید"></label>' +
     '<button class="btn btn-primary wide-btn" type="submit">' + icon('key') + ' ورود به سامانه</button></form>' +
