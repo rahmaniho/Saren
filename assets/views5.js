@@ -1,0 +1,491 @@
+/* Saren — فاز ۳: مدیریت چک‌ها، هوش انبار، بازدید باغ، باشگاه مشتریان، اقساط، پیش‌فاکتورها، لیست برگشت از خرید */
+'use strict';
+
+Object.assign(ui, {
+  chequeKind: 'همه انواع', chequeStatus: 'همه',
+  whPreset: 'thisMonth', whStagnation: 90,
+  dashMoreOpen: false,
+  visitFilter: 'همه بازدیدها',
+  prReason: 'همه', prQuery: '',
+  purchaseFrom: '', purchaseTo: '',
+  productStatus: 'همه',
+  proformaPreset: 'all', proformaShowFilters: false,
+  menuQuery: '',
+});
+
+/* ================= مدیریت چک‌ها ================= */
+function allChequesUnified() {
+  const list = (state.cheques || []).map((c2) => Object.assign({}, c2, { _src: 'cheque' }));
+  state.receipts.filter((r) => r.method === 'چک').forEach((r) => {
+    const cust = r.type === 'customer' ? findCustomer(r.partyId) : findSupplier(r.partyId);
+    const sale = r.saleId ? findSale(r.saleId) : null;
+    const purch = r.purchaseId ? state.purchases.find((x) => x.id === r.purchaseId) : null;
+    list.push({
+      id: r.id, _src: 'receipt', number: r.note || '—', kind: r.type === 'customer' ? 'دریافتی' : 'پرداختی',
+      partyType: r.type === 'customer' ? 'customer' : 'supplier', partyId: r.partyId,
+      partyName: cust ? cust.name : '', bank: '—', amount: r.amount, date: r.date, dueDate: r.chequeDue || '',
+      status: r.cleared ? 'وصول‌شده' : 'در جریان',
+      refId: r.saleId || r.purchaseId || '', refLabel: sale ? 'فاکتور ' + sale.number : (purch ? 'خرید ' + purch.number : ''),
+      note: r.note || '', cleared: r.cleared,
+    });
+  });
+  return list.sort((a, b) => (b.dueDate || b.date).localeCompare(a.dueDate || a.date));
+}
+function chequeStatusBadge(status) {
+  const map = {
+    'در انتظار': 'b-blue', 'در جریان': 'b-blue', 'وصول‌شده': 'b-green',
+    'برگشت-خورده': 'b-red', 'ابطال': 'b-gray',
+  };
+  return badge(status, map[status] || 'b-gray');
+}
+function viewCheques() {
+  const t = chequeTotals();
+  const kind = ui.chequeKind || 'همه انواع', st = ui.chequeStatus || 'همه';
+  let h = pageHead('مدیریت چک‌ها', 'چک‌های دریافتی و پرداختی');
+  h += '<p class="muted small page-note">ثبت چک به تنهایی ماندهٔ مشتری را تغییر نمی‌دهد؛ اثر مالی هنگام وصول ثبت می‌شود.</p>';
+  h += '<a class="btn btn-primary wide-btn" href="#/cheques/new">' + icon('plus') + ' ثبت چک جدید</a>';
+  h += '<section class="grid-kpi cheque-kpis">';
+  h += statCard('trend', 'چک‌های دریافتی', money(t.inTotal), 'green', faNum(t.inCount) + ' فقره در جریان');
+  h += statCard('trendDown', 'چک‌های پرداختی', money(t.outTotal), 'red', faNum(t.outCount) + ' فقره در جریان');
+  h += statCard('clock', 'این هفته', faNum(t.thisWeek) + ' فقره', 'blue', 'سررسید در ۷ روز آینده');
+  h += statCard('alert', 'معوق', faNum(t.overdue) + ' فقره', t.overdue ? 'red' : 'gray', 'سررسید گذشته و تسویه‌نشده');
+  h += '</section>';
+  h += '<section class="card cheque-filters">';
+  h += '<div class="seg-row">' + ['همه انواع', 'دریافتی', 'پرداختی'].map((k2) => '<button type="button" class="seg-btn' + (kind === k2 ? ' active' : '') + '" data-action="cheque-kind" data-value="' + k2 + '">' + k2 + '</button>').join('') + '</div>';
+  h += '<div class="seg-row wrap">' + ['همه', 'در انتظار', 'در جریان', 'وصول‌شده', 'برگشت'].map((k2) => {
+    const val = k2 === 'برگشت' ? 'برگشت-خورده' : k2;
+    return '<button type="button" class="seg-btn' + (st === val ? ' active' : '') + '" data-action="cheque-status-filter" data-value="' + val + '">' + k2 + '</button>';
+  }).join('') + '</div>';
+  h += '</section>';
+  const list = allChequesUnified().filter((c2) =>
+    (kind === 'همه انواع' || c2.kind === kind) && (st === 'همه' || c2.status === st));
+  h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>نوع</th><th>شماره چک</th><th>بانک</th><th>طرف حساب</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th><th></th></tr></thead><tbody>';
+  if (!list.length) h += '<tr><td colspan="8">' + emptyStatePlain('چکی با این فیلتر یافت نشد') + '</td></tr>';
+  list.forEach((c2) => {
+    const editable = c2._src === 'cheque' && c2.status !== 'وصول‌شده' && c2.status !== 'ابطال';
+    h += '<tr><td>' + badge(c2.kind, c2.kind === 'دریافتی' ? 'b-green' : 'b-red') + '</td>' +
+      '<td dir="ltr">' + esc(c2.number || '—') + '</td><td>' + esc(c2.bank || '—') + '</td>' +
+      '<td>' + esc(c2.partyName || '—') + (c2.refLabel ? '<small class="cell-sub">' + esc(c2.refLabel) + '</small>' : (c2.note && c2._src === 'cheque' ? '<small class="cell-sub">' + esc(c2.note) + '</small>' : '')) + '</td>' +
+      '<td class="num">' + money(c2.amount) + '</td>' +
+      '<td>' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + '</td>' +
+      '<td>' + chequeStatusBadge(c2.status) + '</td>' +
+      '<td class="row-actions">' +
+      (editable ? '<button type="button" class="icon-btn" data-action="cheque-edit" data-id="' + c2.id + '" aria-label="ویرایش">' + icon('pencil') + '</button>' +
+        '<button type="button" class="icon-btn danger-ghost" data-action="cheque-del" data-id="' + c2.id + '" aria-label="حذف">' + icon('trash') + '</button>' : '') +
+      (c2._src === 'receipt' && !c2.cleared ? '<button type="button" class="btn btn-primary btn-sm" data-action="clear-cheque" data-id="' + c2.id + '">وصول</button>' : '') +
+      '</td></tr>';
+  });
+  h += '</tbody></table></div></section>';
+  return h;
+}
+function viewChequeForm(id) {
+  const ch = id ? (state.cheques || []).find((c2) => c2.id === id) : null;
+  let h = backLink('#/cheques', 'بازگشت به چک‌ها');
+  h += pageHead(ch ? 'ویرایش چک' : 'ثبت چک جدید', 'ثبت چک به تنهایی مانده را تغییر نمی‌دهد؛ اثر مالی هنگام وصول ثبت می‌شود.');
+  h += '<form id="chequeForm" class="card form-card" data-id="' + (ch ? ch.id : '') + '"><div class="form-grid">';
+  h += '<label class="fld"><span>نوع چک</span><select id="ch-kind" class="inp"><option' + (!ch || ch.kind === 'دریافتی' ? ' selected' : '') + '>دریافتی</option><option' + (ch && ch.kind === 'پرداختی' ? ' selected' : '') + '>پرداختی</option></select></label>';
+  h += '<label class="fld"><span>طرف حساب (دستی)</span><input id="ch-party" class="inp" value="' + esc(ch ? (ch.partyName || '') : '') + '" placeholder="نام شخص / شرکت"></label>';
+  h += '<label class="fld"><span>مشتری / تأمین‌کننده مرتبط</span><select id="ch-party-sel" class="inp"><option value="">— بدون ارتباط —</option>' +
+    '<optgroup label="مشتریان">' + state.customers.map((c2) => '<option value="customer:' + c2.id + '"' + (ch && ch.partyType === 'customer' && ch.partyId === c2.id ? ' selected' : '') + '>' + esc(c2.name) + '</option>').join('') + '</optgroup>' +
+    '<optgroup label="تأمین‌کنندگان">' + state.suppliers.map((s2) => '<option value="supplier:' + s2.id + '"' + (ch && ch.partyType === 'supplier' && ch.partyId === s2.id ? ' selected' : '') + '>' + esc(s2.name) + '</option>').join('') + '</optgroup></select></label>';
+  h += '<label class="fld"><span>بانک</span><input id="ch-bank" class="inp" value="' + esc(ch ? (ch.bank || '') : '') + '" placeholder="مثلاً بانک ملی"></label>';
+  h += '<label class="fld"><span>شماره چک *</span><input id="ch-number" class="inp" dir="ltr" required value="' + esc(ch ? (ch.number || '') : '') + '" placeholder="۰۱۲۳۴۵"></label>';
+  h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="ch-amount" class="inp" type="text" inputmode="numeric" required value="' + (ch ? faNum(ch.amount) : '') + '"></label>';
+  h += '<label class="fld"><span>تاریخ ثبت</span><input id="ch-date" class="inp" type="date" value="' + esc(ch ? ch.date : todayISO()) + '"></label>';
+  h += '<label class="fld"><span>تاریخ سررسید</span><input id="ch-due" class="inp" type="date" value="' + esc(ch ? (ch.dueDate || '') : '') + '"></label>';
+  h += '<label class="fld grow"><span>توضیحات</span><input id="ch-note" class="inp" value="' + esc(ch ? (ch.note || '') : '') + '" placeholder="مثلاً بابت فاکتور … (دستی، بدون فاکتور)"></label>';
+  h += '</div>';
+  if (ch && ch.status !== 'وصول‌شده') {
+    h += '<div class="fld"><span>تغییر وضعیت</span><div class="method-chips">' +
+      '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="وصول‌شده">وصول شد</button>' +
+      '<button type="button" class="mchip danger" data-action="cheque-set" data-id="' + ch.id + '" data-value="برگشت-خورده">برگشت خورد</button>' +
+      '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="ابطال">ابطال</button></div></div>';
+  }
+  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ' + (ch ? 'ذخیره تغییرات' : 'ثبت چک') + '</button></div></form>';
+  return h;
+}
+function bindChequeForm() {
+  const f = $('#chequeForm'); if (!f) return;
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = f.dataset.id;
+    const amt = parseNum($('#ch-amount').value);
+    if (!$('#ch-number').value.trim() || amt <= 0) { toast('شماره چک و مبلغ را وارد کنید', 'error'); return; }
+    const sel = $('#ch-party-sel').value;
+    const parts = sel ? sel.split(':') : ['', ''];
+    if (id) {
+      const ch = state.cheques.find((c2) => c2.id === id);
+      if (!ch) return;
+      ch.kind = $('#ch-kind').value; ch.bank = $('#ch-bank').value.trim(); ch.number = toEnDigits($('#ch-number').value.trim());
+      ch.amount = amt; ch.date = $('#ch-date').value || todayISO(); ch.dueDate = $('#ch-due').value || '';
+      ch.note = $('#ch-note').value.trim();
+      if (parts[1]) { ch.partyType = parts[0]; ch.partyId = parts[1]; const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); ch.partyName = p ? p.name : ch.partyName; }
+      else { ch.partyType = 'manual'; ch.partyId = ''; ch.partyName = $('#ch-party').value.trim(); }
+      saveState(); toast('چک به‌روز شد');
+    } else {
+      createCheque({
+        kind: $('#ch-kind').value, bank: $('#ch-bank').value.trim(), number: toEnDigits($('#ch-number').value.trim()),
+        amount: amt, date: $('#ch-date').value || todayISO(), dueDate: $('#ch-due').value || '',
+        note: $('#ch-note').value.trim(), partyType: parts[1] ? parts[0] : 'manual', partyId: parts[1] || '',
+        partyName: parts[1] ? '' : $('#ch-party').value.trim(),
+      });
+      toast('چک ثبت شد؛ اثر مالی هنگام وصول ثبت می‌شود');
+    }
+    location.hash = '#/cheques'; render();
+  });
+}
+
+/* ================= هوش انبار ================= */
+function whStatusWord(score, goodAt, midAt) {
+  if (score >= goodAt) return ['مطلوب', 'good'];
+  if (score >= (midAt || 0)) return ['متوسط', 'mid'];
+  return ['ضعیف', 'bad'];
+}
+function whCard(ic, tone, title, valueHTML, beforeHTML, statusHTML, footHTML, topBorder) {
+  return '<article class="card wh-card' + (topBorder ? ' border-' + topBorder : '') + '" tabindex="0">' +
+    '<div class="wh-top"><span class="mini-ic tone-' + tone + '">' + icon(ic) + '</span>' +
+    '<span class="wh-tools"><button type="button" class="icon-btn sm" data-action="wh-info" data-value="' + esc(title) + '" aria-label="توضیح شاخص"><b>i</b></button>' + icon('chevL') + '</span></div>' +
+    '<div class="wh-title">' + esc(title) + '</div>' +
+    '<div class="wh-value">' + valueHTML + '</div>' +
+    '<div class="wh-before">' + beforeHTML + ' ' + (statusHTML || '') + '</div>' +
+    (footHTML ? '<div class="wh-foot">' + footHTML + '</div>' : '') +
+    '</article>';
+}
+function sparklineSVG(values, color) {
+  const w = 260, hgt = 46, max = Math.max(1, ...values), min = Math.min(0, ...values);
+  const rng = (max - min) || 1;
+  const pts = values.map((v, i) => ((i / Math.max(values.length - 1, 1)) * (w - 8) + 4) + ',' + (hgt - 6 - ((v - min) / rng) * (hgt - 14))).join(' ');
+  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + hgt + '" preserveAspectRatio="none"><polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linejoin="round"/><line x1="4" y1="' + (hgt - 6) + '" x2="' + (w - 4) + '" y2="' + (hgt - 6) + '" stroke="#cbd5e1" stroke-width="1"/></svg>';
+}
+function viewWarehouseAI() {
+  const preset = ui.whPreset || 'thisMonth';
+  const stagn = ui.whStagnation || 90;
+  const k = warehouseKPIs(preset, stagn);
+  const rd = k.period;
+  const trend = warehouseTrend6m();
+  const turnSt = whStatusWord(k.turnover, 4, 1.5);
+  const wasteSt = k.wasteRate <= 2 ? ['مطلوب', 'good'] : (k.wasteRate <= 5 ? ['متوسط', 'mid'] : ['ضعیف', 'bad']);
+  const stagnSt = k.stagnantShare <= 20 ? ['مطلوب', 'good'] : (k.stagnantShare <= 50 ? ['متوسط', 'mid'] : ['ضعیف', 'bad']);
+  const accSt = k.accuracy === null ? null : whStatusWord(k.accuracy, 98, 90);
+  const shortageSt = k.shortageRate <= 5 ? ['مطلوب', 'good'] : (k.shortageRate <= 20 ? ['متوسط', 'mid'] : ['ضعیف', 'bad']);
+  const stBadge = (s) => s ? '<span class="wh-badge ' + s[1] + '">● ' + s[0] + '</span>' : '';
+  let h = pageHead('هوش انبار', 'شش شاخص کلیدی انبارداری؛ روی هر کارت بزنید تا جزئیاتش را ببینید',
+    '<a class="btn btn-primary btn-sm" href="#/warehouse-ai/count">' + icon('checkSquare') + ' انبارگردانی</a><button type="button" class="btn btn-ghost btn-sm" data-action="wh-refresh">' + icon('refresh') + ' به‌روزرسانی</button>');
+  h += '<section class="card wh-range"><h3 class="card-title">' + icon('calendar') + ' بازه</h3>';
+  h += '<div class="seg-row wrap">' + [['today', 'امروز'], ['7d', 'این هفته'], ['thisMonth', 'این ماه'], ['30d', 'ماه گذشته'], ['3m', 'سه‌ماهه'], ['thisYear', 'امسال'], ['custom', 'بازه دلخواه']].map((p) =>
+    '<button type="button" class="seg-btn' + (preset === p[0] ? ' active' : '') + '" data-action="wh-preset" data-value="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
+  h += '<div class="wh-stagn"><span>آستانه رکود</span>' + [30, 60, 90, 180].map((d2) =>
+    '<button type="button" class="seg-btn' + (stagn === d2 ? ' active' : '') + '" data-action="wh-stagnation" data-value="' + d2 + '">' + faNum(d2) + ' روز</button>').join('') + '</div>';
+  h += '<p class="muted tiny">بازه: ' + esc(rangeLabel(preset)) + ' (' + fmtDate(rd.from) + ' تا ' + fmtDate(rd.to) + ')</p></section>';
+  h += '<div class="wh-grid">';
+  h += whCard('refresh', 'red', 'گردش موجودی', faNum(Math.round(k.turnover * 10) / 10) + ' <small>بار</small>',
+    '<span>قبل: —</span>' + stBadge(turnSt),
+    'بهای فروش‌رفته: <strong>' + money(k.cogs) + '</strong> — معیار مطلوب: ' + faNum(4), 'red');
+  h += whCard('box', 'gray', 'نرخ کسری موجودی', faNum(Math.round(k.shortageRate)) + '٪',
+    '<span>ناموجود: ' + faNum(k.zeroStock) + ' از ' + faNum(k.totalProducts) + ' کالا</span>' + stBadge(shortageSt),
+    'کالاهای صفر موجودی در انبار', k.shortageRate > 20 ? 'red' : '');
+  h += whCard('checkSquare', 'gray', 'دقت موجودی',
+    k.accuracy === null ? '—' : faNum(Math.round(k.accuracy)) + '٪',
+    k.accuracy === null ? '<span>—</span>' : '<span>آخرین شمارش: ' + fmtDate(k.lastCount.date) + '</span>' + stBadge(accSt),
+    k.accuracy === null ? 'هنوز انبارگردانی نکرده‌اید؛ برای محاسبه، یک شمارش ثبت کنید' : 'دقت آخرین شمارش انبار بر اساس موجودی دفتری', '');
+  h += whCard('trash', 'gray', 'نرخ ضایعات', faNum(Math.round(k.wasteRate * 10) / 10) + '٪',
+    '<span>قبل: ' + faNum(Math.round(k.wasteRate)) + '٪</span>' + stBadge(wasteSt),
+    'ارزش ضایعات: <strong class="text-danger">' + money(k.wasteCost) + '</strong>', k.wasteRate > 5 ? 'red' : '');
+  h += whCard('box', 'purple', 'سرمایه خوابیده (کالای راکد)', money(k.stagnantValue),
+    '<span>—</span>' + stBadge(stagnSt),
+    faNum(k.stagnantCount) + ' کالا از ' + faNum(k.totalProducts) + ' — سهم از انبار: ' + faNum(Math.round(k.stagnantShare)) + '٪', k.stagnantShare > 50 ? 'red' : '');
+  h += whCard('wallet', 'blue', 'ارزش کل موجودی', money(k.stockValue),
+    '<span>قبل: ' + money(k.beforeValue) + '</span>',
+    'برآورد فروش ازدست‌رفته از کسری: <strong>' + money(k.lostSales) + '</strong>', '');
+  h += '</div>';
+  // روندها
+  const tVals = trend.map((x) => x.turnover), vVals = trend.map((x) => x.value);
+  const tMin = Math.min(...tVals, 0), tMax = Math.max(...tVals, 0.0001);
+  const vMin = Math.min(...vVals), vMax = Math.max(...vVals, 1);
+  h += '<section class="card wh-trend"><div class="card-head"><h3>' + icon('chart') + ' روند گردش موجودی</h3><a class="link-arrow" href="#/reports" data-action="goto-finance" data-value="balance">جزئیات ' + icon('chevL') + '</a></div><p class="muted small">۶ ماه اخیر · بار در ماه</p>' +
+    sparklineSVG(tVals, '#16a34a') +
+    '<div class="trend-months">' + trend.map((x) => '<span>' + esc(x.label) + '</span>').join('') + '</div>' +
+    '<p class="muted small">کمینه: ' + faNum(Math.round(tMin * 10) / 10) + ' — بیشینه: ' + faNum(Math.round(tMax * 10) / 10) + '</p></section>';
+  h += '<section class="card wh-trend"><div class="card-head"><h3>' + icon('wallet') + ' روند ارزش موجودی</h3><a class="link-arrow" href="#/reports">جزئیات ' + icon('chevL') + '</a></div><p class="muted small">۶ ماه اخیر · سرمایه خوابیده در انبار</p>' +
+    sparklineSVG(vVals, '#7c3aed') +
+    '<div class="trend-months">' + trend.map((x) => '<span>' + esc(x.label) + '</span>').join('') + '</div>' +
+    '<p class="muted small">کمینه: ' + money(vMin) + ' — بیشینه: ' + money(vMax) + '</p></section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('box') + ' کالاهای راکد (بدون فروش ' + faNum(stagn) + ' روز)</h3></div>';
+  const stagnantList = state.products.filter((p) => productStock(p) > 0).map((p) => {
+    const ss = state.sales.filter((s) => s.status === 'تأییدشده' && s.kind === 'sale' && s.items.some((i) => i.productId === p.id)).map((s) => s.date).sort();
+    return { p, last: ss.length ? ss[ss.length - 1] : '' };
+  }).filter((x) => !x.last || daysDiff(x.last, todayISO()) > stagn);
+  if (!stagnantList.length) h += emptyStatePlain('کالای راکدی با این آستانه نیست');
+  else h += '<ul class="mini-list">' + stagnantList.slice(0, 8).map((x) =>
+    '<li><a href="#/products/' + x.p.id + '"><span class="mini-ic tone-purple">' + icon('box') + '</span><span><strong>' + esc(x.p.name) + '</strong><small>' + (x.last ? 'آخرین فروش: ' + fmtDate(x.last) : 'بدون فروش از ابتدا') + '</small></span><strong>' + money(batchCostValue(x.p)) + '</strong></a></li>').join('') + '</ul>';
+  h += '</section>';
+  return h;
+}
+function viewStockCountForm() {
+  let h = backLink('#/warehouse-ai', 'بازگشت به هوش انبار');
+  h += pageHead('انبارگردانی', 'موجودی دفتری هر کالا را با شمارش واقعی مقایسه کنید؛ اختلاف به حساب ۵۹۰۳ سند می‌خورد.');
+  h += '<form id="stockCountForm" class="card form-card"><div class="form-grid">';
+  h += '<label class="fld"><span>تاریخ شمارش</span><input id="sc-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+  h += '<label class="fld grow"><span>یادداشت</span><input id="sc-note" class="inp" placeholder="مثلاً انبارگردانی پایان آذر"></label>';
+  h += '</div>';
+  h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>موجودی دفتری</th><th>شمارش واقعی</th></tr></thead><tbody>';
+  state.products.forEach((p) => {
+    h += '<tr><td><strong>' + esc(p.name) + '</strong><small class="cell-sub">' + esc(p.unit) + '</small></td><td>' + faNum(productStock(p)) + '</td>' +
+      '<td><input class="inp sc-qty" type="number" min="0" data-pid="' + p.id + '" data-book="' + productStock(p) + '" placeholder="همان دفتری"></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<p class="muted tiny">خانه خالی یعنی «بدون تغییر». اختلاف بهای موجودی خودکار با سند اختلافات موجودی (۵۹۰۳) ثبت می‌شود و دقت موجودی برای هوش انبار محاسبه می‌گردد.</p>';
+  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('check') + ' ثبت شمارش و سند اختلاف</button></div></form>';
+  return h;
+}
+function bindStockCountForm() {
+  const f = $('#stockCountForm'); if (!f) return;
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const lines = [];
+    $$('.sc-qty').forEach((inp) => {
+      if (inp.value === '' || inp.value === null) return;
+      lines.push({ productId: inp.dataset.pid, bookQty: +inp.dataset.book, actualQty: +inp.value });
+    });
+    if (!lines.length) { toast('حداقل برای یک کالا شمارش واقعی وارد کنید', 'error'); return; }
+    recordStockCount(lines, $('#sc-date').value || todayISO(), $('#sc-note').value.trim());
+    toast('انبارگردانی ثبت شد؛ اختلاف در دفتر سند خورد');
+    location.hash = '#/warehouse-ai'; render();
+  });
+}
+
+/* ================= اقساط ================= */
+function viewInstallments() {
+  const t = todayISO();
+  const open = state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده' && saleRemaining(s) > 0)
+    .map((s) => ({ s, rem: saleRemaining(s), cust: findCustomer(s.customerId), over: s.dueDate ? daysDiff(s.dueDate, t) : -9999 }))
+    .sort((a, b) => (a.s.dueDate || '').localeCompare(b.s.dueDate || ''));
+  const overdue = open.filter((x) => x.over > 0);
+  const soon = open.filter((x) => x.over <= 0 && x.over >= -14);
+  const future = open.filter((x) => x.over < -14);
+  let h = pageHead('اقساط و سررسیدها', 'فاکتورهای نسیه بر اساس سررسید؛ پرداخت از پرونده مشتری یا فاکتور انجام می‌شود.',
+    '<a class="btn btn-primary btn-sm" href="#/sales/new">' + icon('plus') + ' فاکتور جدید</a>');
+  h += '<section class="grid-kpi small-kpis">';
+  h += statCard('alert', 'سررسید گذشته', faNum(overdue.length) + ' فاکتور', 'red', money(overdue.reduce((a, x) => a + x.rem, 0)));
+  h += statCard('clock', '۱۴ روز آینده', faNum(soon.length) + ' فاکتور', 'amber', money(soon.reduce((a, x) => a + x.rem, 0)));
+  h += statCard('calendar', 'پس از آن', faNum(future.length) + ' فاکتور', 'blue', money(future.reduce((a, x) => a + x.rem, 0)));
+  h += '</section>';
+  const group = (title, tone, items) => {
+    if (!items.length) return '';
+    let g = '<section class="card"><div class="card-head"><h3><span class="mini-ic tone-' + tone + '">' + icon('calendar') + '</span> ' + title + '</h3>' + badge(faNum(items.length) + ' فاکتور', 'b-gray') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>فاکتور</th><th>سررسید</th><th>مانده</th><th></th></tr></thead><tbody>';
+    items.forEach((x) => {
+      g += '<tr><td><a href="#/customers/' + x.s.customerId + '">' + esc(x.cust ? x.cust.name : '—') + '</a></td><td><a href="#/sales/' + x.s.id + '">فاکتور ' + esc(x.s.number) + '</a></td>' +
+        '<td>' + (x.s.dueDate ? fmtDate(x.s.dueDate) : '—') + (x.over > 0 ? ' <span class="text-danger small">(' + faNum(x.over) + ' روز گذشته)</span>' : x.over <= 0 && x.over >= -14 ? ' <span class="text-warn small">(' + faNum(-x.over) + ' روز مانده)</span>' : '') + '</td>' +
+        '<td class="num">' + money(x.rem) + '</td><td><a class="btn btn-primary btn-sm" href="#/payment/sale/' + x.s.id + '">دریافت</a></td></tr>';
+    });
+    return g + '</tbody></table></div></section>';
+  };
+  h += group('سررسید گذشته', 'red', overdue) + group('سررسید در ۱۴ روز آینده', 'amber', soon) + group('سررسیدهای بعدی', 'blue', future);
+  if (!open.length) h += emptyState('checkCircle', 'قسط باز وجود ندارد', 'همه فاکتورهای نسیه تسویه شده‌اند.');
+  return h;
+}
+
+/* ================= پیش‌فاکتورها ================= */
+function viewProformas() {
+  const preset = ui.proformaPreset || 'all';
+  let h = pageHead('پیش‌فاکتورها', faNum(state.sales.filter((s) => s.status === 'پیش‌فاکتور').length) + ' پیش‌فاکتور ثبت‌شده',
+    '<a class="btn btn-primary" href="#/sales/new">' + icon('plus') + ' پیش‌فاکتور جدید</a>');
+  h += '<section class="card"><h3 class="card-title">' + icon('calendar') + ' بازه گزارش: ' + esc(rangeLabel(preset)) + '</h3>';
+  h += '<div class="chips scroll-chips">' + [['today', 'امروز'], ['thisMonth', 'این ماه'], ['3m', 'سه ماه اخیر'], ['thisYear', 'امسال'], ['all', 'همه'], ['custom', 'بازه دلخواه']].map((p) =>
+    '<button type="button" class="chip' + (preset === p[0] ? ' active' : '') + '" data-action="proforma-preset" data-value="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>';
+  if (preset === 'custom') {
+    h += '<form id="proformaRangeForm" class="inline-form"><label class="fld"><span>از تاریخ</span><input id="pf3-from" class="inp" type="date" value="' + esc(ui.customFrom) + '"></label><label class="fld"><span>تا تاریخ</span><input id="pf3-to" class="inp" type="date" value="' + esc(ui.customTo) + '"></label><button class="btn btn-primary" type="submit">اعمال بازه</button></form>';
+  }
+  h += '</section>';
+  h += '<button type="button" class="btn btn-ghost wide-btn" data-action="proforma-filters-toggle">' + icon('sliders') + ' فیلترها ' + icon(ui.proformaShowFilters ? 'chevL' : 'chevR') + '</button>';
+  let list = state.sales.filter((s) => s.status === 'پیش‌فاکتور' && inRange(s.date, preset, { from: ui.customFrom, to: ui.customTo }));
+  if (ui.proformaShowFilters) list = list;
+  h += '<div class="list-stack">';
+  if (!list.length) h += emptyState('cart', 'هیچ پیش‌فاکتوری ثبت نشده', 'اولین سند را از دکمهٔ بالا ثبت کنید.');
+  else h += list.sort((a, b) => b.date.localeCompare(a.date)).map((s) => {
+    const c = saleCalc(s);
+    const cust = findCustomer(s.customerId);
+    return '<a class="list-card" href="#/sales/' + s.id + '"><span class="list-ic tone-amber">' + icon('doc') + '</span><span class="list-main"><span class="list-title">پیش‌فاکتور ' + esc(s.number) + ' — ' + esc(cust ? cust.name : '—') + ' ' + badge('پیش‌فاکتور', 'b-amber') + '</span><span class="list-sub">' + s.items.map((i) => esc(i.name) + ' × ' + faNum(i.qty)).join('، ') + '</span><span class="list-sub muted">' + fmtDate(s.date) + '</span></span><span class="list-side"><strong>' + money(c.total) + '</strong><span class="muted tiny">قابل تبدیل به فاکتور</span></span>' + icon('chevL') + '</a>';
+  }).join('');
+  h += '</div>';
+  return h;
+}
+function bindProformas() {
+  const f = $('#proformaRangeForm');
+  if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.customFrom = $('#pf3-from').value; ui.customTo = $('#pf3-to').value; render(); });
+}
+
+/* ================= لیست برگشت از خرید ================= */
+function viewPurchaseReturns() {
+  const reasons = ['همه', 'آسیب‌دیده', 'تاریخ‌گذشته', 'کالای اشتباه', 'کیفیت نامناسب', 'مازاد بر نیاز', 'سایر'];
+  const q = (ui.prQuery || '').trim();
+  const reason = ui.prReason || 'همه';
+  let list = (state.purchaseReturns || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  if (reason !== 'همه') list = list.filter((x) => (x.reason || 'سایر') === reason);
+  if (q) list = list.filter((x) => x.number.includes(q) || (findSupplier(x.supplierId) || {}).name?.includes(q));
+  const total = list.reduce((a, x) => a + x.total, 0);
+  let h = backLink('#/purchases', 'بازگشت به خریدها');
+  h += pageHead('برگشت از خرید', 'مرجوعی کالا به تأمین‌کننده؛ موجودی و بدهی با هم اصلاح می‌شوند',
+    '<a class="btn btn-primary btn-sm" href="#/purchase-returns/new">' + icon('plus') + ' مرجوعی جدید</a>');
+  h += '<div class="search-box">' + icon('search') + '<input id="prSearch" type="search" placeholder="جستجوی شماره مرجوعی..." value="' + esc(ui.prQuery || '') + '"></div>';
+  h += '<div class="chips scroll-chips">' + reasons.map((r) => '<button type="button" class="chip' + (reason === r ? ' active' : '') + '" data-action="pr-reason" data-value="' + r + '">' + r + '</button>').join('') + '</div>';
+  h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>شماره مرجوعی</th><th>سفارش خرید</th><th>تأمین‌کننده</th><th>دلیل</th><th>مبلغ</th></tr></thead><tbody>';
+  if (!list.length) h += '<tr><td colspan="5">' + emptyStatePlain('مرجوعی‌ای با این فیلتر یافت نشد') + '</td></tr>';
+  list.forEach((x) => {
+    const purch = state.purchases.find((p) => p.id === x.purchaseId);
+    const sup = findSupplier(x.supplierId);
+    h += '<tr><td><span class="jv-num" dir="ltr">' + esc(x.number) + '</span><small class="cell-sub">' + fmtDate(x.date) + '</small></td>' +
+      '<td>' + (purch ? '<a href="#/purchases/' + purch.id + '" dir="ltr">PO-' + String(purch.number).padStart(5, '0') + '</a>' : '—') + '</td>' +
+      '<td>' + esc(sup ? sup.name : '—') + '</td>' +
+      '<td>' + badge(x.reason || 'سایر', (x.reason === 'آسیب‌دیده' || x.reason === 'تاریخ‌گذشته') ? 'b-red' : 'b-amber') + '</td>' +
+      '<td class="num">' + money(x.total) + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="tbl-total-line"><span>' + faNum(list.length) + ' مرجوعی · مجموع</span><strong>' + money(total) + '</strong></div></section>';
+  return h;
+}
+function viewPurchaseReturnNew() {
+  let h = backLink('#/purchase-returns', 'بازگشت به لیست مرجوعی‌ها');
+  h += pageHead('مرجوعی جدید', 'سفارش خرید را انتخاب کنید تا اقلام آن برای برگشت باز شود.');
+  h += '<form id="prnForm" class="card form-card"><div class="form-grid">';
+  h += '<label class="fld grow"><span>سفارش خرید *</span><select id="prn-purchase" class="inp" required><option value="">انتخاب سفارش…</option>' +
+    state.purchases.slice().sort((a, b) => b.date.localeCompare(a.date)).map((p) =>
+      '<option value="' + p.id + '">PO-' + String(p.number).padStart(5, '0') + ' — ' + esc((findSupplier(p.supplierId) || {}).name || '—') + ' (' + fmtDate(p.date) + ')</option>').join('') + '</select></label>';
+  h += '</div><div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('undo') + ' ادامه و ثبت اقلام برگشتی</button></div></form>';
+  return h;
+}
+function bindPurchaseReturnNew() {
+  const f = $('#prnForm'); if (!f) return;
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = $('#prn-purchase').value;
+    if (!id) { toast('سفارش خرید را انتخاب کنید', 'error'); return; }
+    location.hash = '#/purchases/' + id + '/return';
+    render();
+  });
+}
+
+/* ================= باشگاه مشتریان ================= */
+function viewClub() {
+  const levels = (state.clubLevels || []).slice().sort((a, b) => a.minPoints - b.minPoints);
+  const rules = state.clubRules || [];
+  let h = pageHead('باشگاه مشتریان', 'مدیریت سطوح و قوانین امتیازدهی');
+  h += '<div class="info-card green-note"><span class="info-ic tone-green">' + icon('sparkles') + '</span><div><strong>باشگاه مشتریان چیست؟</strong><p>با تعریف قوانین امتیازدهی و سطوح مختلف، مشتریان وفادار خود را تشویق کنید. هر خرید امتیاز کسب می‌کند و با رسیدن به حد نصاب، وارد سطح بالاتر شده و از تخفیف‌های ویژه بهره‌مند می‌شود.</p></div></div>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' سطوح باشگاه</h3><span class="muted small">' + faNum(levels.length) + ' سطح تعریف شده</span></div>';
+  if (!levels.length) h += emptyState('layers', 'هنوز سطحی تعریف نشده', '', '<button type="button" class="btn btn-primary" data-action="club-add-level">تعریف سطح جدید</button>');
+  else {
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>سطح</th><th>حد نصاب امتیاز</th><th>تخفیف ویژه</th><th>مشتریان</th></tr></thead><tbody>';
+    levels.forEach((l) => {
+      const cnt = state.customers.filter((c2) => { const lv = clubLevelForCustomer(c2.id); return lv && lv.id === l.id; }).length;
+      h += '<tr><td><strong>' + esc(l.name) + '</strong></td><td>' + faNum(l.minPoints) + ' امتیاز</td><td>' + faNum(l.discountPercent || 0) + '٪</td><td>' + faNum(cnt) + ' نفر</td></tr>';
+    });
+    h += '</tbody></table></div>';
+    h += '<button type="button" class="btn btn-ghost btn-sm" data-action="club-add-level">' + icon('plus') + ' تعریف سطح جدید</button>';
+  }
+  h += '</section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('star') + ' قوانین امتیازدهی</h3><span class="muted small">' + faNum(rules.filter((r) => r.active).length) + ' قانون فعال</span></div>';
+  if (!rules.length) h += emptyStatePlain('قانونی تعریف نشده است');
+  else h += '<ul class="mini-list">' + rules.map((r) =>
+    '<li><span class="mini-ic ' + (r.active ? 'tone-green' : 'tone-gray') + '">' + icon('star') + '</span><span><strong>' + esc(r.title) + '</strong><small>' + esc(r.kind) + ' ← ' + faNum(r.points) + ' امتیاز</small></span>' + badge(r.active ? 'فعال' : 'غیرفعال', r.active ? 'b-green' : 'b-gray') + '</li>').join('') + '</ul>';
+  h += '<button type="button" class="btn btn-ghost btn-sm" data-action="club-add-rule">' + icon('plus') + ' افزودن قانون</button>';
+  h += '</section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('users') + ' امتیاز مشتریان</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>امتیاز</th><th>سطح فعلی</th></tr></thead><tbody>' +
+    state.customers.map((c2) => ({ c: c2, pts: clubPointsForCustomer(c2.id), lv: clubLevelForCustomer(c2.id) })).sort((a, b) => b.pts - a.pts).map((x) =>
+      '<tr><td><a href="#/customers/' + x.c.id + '">' + esc(x.c.name) + '</a></td><td>' + faNum(x.pts) + ' امتیاز</td><td>' + (x.lv ? badge(x.lv.name, 'b-purple') : '—') + '</td></tr>').join('') +
+    '</tbody></table></div></section>';
+  return h;
+}
+
+/* ================= بازدید باغ ================= */
+function visitStats() {
+  const t = todayISO();
+  const visits = state.visits || [];
+  const inWeek = (dstr) => dstr && dstr >= addDaysISO(-7) && dstr <= t;
+  const nextWeek = (dstr) => dstr && dstr > t && dstr <= addDaysISO(7);
+  return {
+    all: visits.length,
+    open: visits.filter((v) => v.status === 'باز').length,
+    overdue: visits.filter((v) => v.status === 'باز' && v.nextVisitDate && v.nextVisitDate < t).length,
+    thisWeek: visits.filter((v) => inWeek(v.date)).length,
+    lastWeek: visits.filter((v) => v.date && v.date < addDaysISO(-7) && v.date >= addDaysISO(-14)).length,
+    upcoming: visits.filter((v) => nextWeek(v.nextVisitDate)).length,
+    followed: visits.filter((v) => v.status === 'پیگیری‌شده').length,
+  };
+}
+function viewVisits() {
+  const st = visitStats();
+  const t = todayISO();
+  const filter = ui.visitFilter || 'همه بازدیدها';
+  const cards = [
+    ['همه بازدیدها', st.all, 'sprout', 'green'],
+    ['پیگیری‌های باز', st.open, 'calendar', 'blue'],
+    ['عقب‌افتاده', st.overdue, 'alert', 'red'],
+    ['هفته جاری', st.thisWeek, 'calendar', 'amber'],
+    ['هفته گذشته', st.lastWeek, 'history', 'amber'],
+    ['مراجعه‌های آینده', st.upcoming, 'calendar', 'purple'],
+    ['پیگیری‌شده', st.followed, 'checkCircle', 'green'],
+  ];
+  let h = pageHead('بازدید باغ', 'گزارش‌های کارشناسی و پیگیری مراجعه بعدی',
+    '<a class="btn btn-primary" href="#/visits/new">' + icon('plus') + ' ثبت بازدید جدید</a>');
+  h += '<div class="visit-stats">' + cards.map((c2) =>
+    '<button type="button" class="visit-stat' + (filter === c2[0] ? ' active' : '') + '" data-action="visit-filter" data-value="' + c2[0] + '"><span class="mini-ic tone-' + c2[3] + '">' + icon(c2[2]) + '</span><span><strong>' + faNum(c2[1]) + ' مورد</strong><small>' + c2[0] + '</small></span></button>').join('') + '</div>';
+  let list = (state.visits || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  if (filter === 'پیگیری‌های باز') list = list.filter((v) => v.status === 'باز');
+  else if (filter === 'عقب‌افتاده') list = list.filter((v) => v.status === 'باز' && v.nextVisitDate && v.nextVisitDate < t);
+  else if (filter === 'هفته جاری') list = list.filter((v) => v.date >= addDaysISO(-7) && v.date <= t);
+  else if (filter === 'هفته گذشته') list = list.filter((v) => v.date < addDaysISO(-7) && v.date >= addDaysISO(-14));
+  else if (filter === 'مراجعه‌های آینده') list = list.filter((v) => v.nextVisitDate && v.nextVisitDate > t && v.nextVisitDate <= addDaysISO(7));
+  else if (filter === 'پیگیری‌شده') list = list.filter((v) => v.status === 'پیگیری‌شده');
+  h += '<div class="list-stack">';
+  if (!list.length) h += emptyState('sprout', 'بازدیدی در این دسته نیست', 'با «ثبت بازدید جدید» اولین گزارش کارشناسی را ثبت کنید.');
+  else h += list.map((v) => {
+    const cust = findCustomer(v.customerId);
+    const due = v.nextVisitDate && v.nextVisitDate < t && v.status === 'باز';
+    return '<article class="card visit-card"><div class="visit-main"><span class="mini-ic tone-green">' + icon('sprout') + '</span><div><strong>' + esc(v.farmName || (cust ? cust.name : 'مزرعه')) + '</strong>' +
+      '<small>' + esc(cust ? cust.name : '') + ' · ' + esc(v.location || '') + ' · ' + esc(v.crop || '') + (v.stage ? ' — ' + esc(v.stage) : '') + '</small>' +
+      '<p class="visit-findings">' + esc(v.findings || '') + '</p>' +
+      (v.recommendation ? '<p class="visit-rec">' + icon('sparkles') + ' ' + esc(v.recommendation) + '</p>' : '') +
+      '</div></div><div class="visit-side">' + badge(v.status, v.status === 'باز' ? (due ? 'b-red' : 'b-blue') : 'b-green') +
+      '<small>' + fmtDate(v.date) + (v.expert ? ' · ' + esc(v.expert) : '') + '</small>' +
+      (v.nextVisitDate ? '<small class="' + (due ? 'text-danger' : '') + '">مراجعه بعدی: ' + fmtDate(v.nextVisitDate) + '</small>' : '') +
+      '<span class="visit-btns">' +
+      (v.status === 'باز' ? '<button type="button" class="btn btn-ghost btn-sm" data-action="visit-follow" data-id="' + v.id + '">پیگیری شد</button>' : '') +
+      (cust ? '<a class="btn btn-ghost btn-sm" href="#/customers/' + cust.id + '">پرونده مشتری</a>' : '') +
+      '</span></div></article>';
+  }).join('');
+  h += '</div>';
+  return h;
+}
+function viewVisitForm() {
+  let h = backLink('#/visits', 'بازگشت به بازدیدها');
+  h += pageHead('ثبت بازدید باغ', 'گزارش کارشناسی مزرعه و زمان مراجعه بعدی');
+  h += '<form id="visitForm" class="card form-card"><div class="form-grid">';
+  h += '<label class="fld"><span>مشتری *</span><select id="vs-customer" class="inp" required><option value="">انتخاب مشتری…</option>' + state.customers.map((c2) => '<option value="' + c2.id + '">' + esc(c2.name) + '</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>نام مزرعه / گلخانه</span><input id="vs-farm" class="inp" placeholder="مثلاً مزرعه گندم علی‌آباد"></label>';
+  h += '<label class="fld"><span>منطقه / شهر</span><input id="vs-location" class="inp"></label>';
+  h += '<label class="fld"><span>تاریخ بازدید</span><input id="vs-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+  h += '<label class="fld"><span>محصول کشت‌شده</span><input id="vs-crop" class="inp" placeholder="گندم، یونجه، خیار گلخانه‌ای…"></label>';
+  h += '<label class="fld"><span>مرحله رشد</span><input id="vs-stage" class="inp" placeholder="سبز شدن، ساقه‌رفتن، باردهی…"></label>';
+  h += '<label class="fld"><span>کارشناس</span><input id="vs-expert" class="inp" value="' + esc((state.user || {}).name || '') + '"></label>';
+  h += '<label class="fld"><span>تاریخ مراجعه بعدی</span><input id="vs-next" class="inp" type="date"></label>';
+  h += '</div>';
+  h += '<label class="fld"><span>مشاهدات کارشناسی (آفات، بیماری، کمبود عناصر)</span><textarea id="vs-findings" class="inp" rows="3"></textarea></label>';
+  h += '<label class="fld"><span>توصیه کود / سم / برنامه بعدی</span><textarea id="vs-rec" class="inp" rows="2"></textarea></label>';
+  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ثبت بازدید</button></div></form>';
+  return h;
+}
+function bindVisitForm() {
+  const f = $('#visitForm'); if (!f) return;
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!$('#vs-customer').value) { toast('مشتری را انتخاب کنید', 'error'); return; }
+    state.visits.push({
+      id: uid('V'), customerId: $('#vs-customer').value, farmName: $('#vs-farm').value.trim(),
+      location: $('#vs-location').value.trim(), date: $('#vs-date').value || todayISO(),
+      crop: $('#vs-crop').value.trim(), stage: $('#vs-stage').value.trim(), expert: $('#vs-expert').value.trim(),
+      findings: $('#vs-findings').value.trim(), recommendation: $('#vs-rec').value.trim(),
+      nextVisitDate: $('#vs-next').value || '', status: 'باز',
+    });
+    saveState(); toast('بازدید باغ ثبت شد');
+    location.hash = '#/visits'; render();
+  });
+}

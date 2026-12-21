@@ -1,0 +1,522 @@
+/* Saren — هسته برنامه: روتینگ، پوسته، مودال، توست و رویدادهای سراسری */
+'use strict';
+
+/* ============ توست ============ */
+function toast(msg, type) {
+  const root = $('#toastRoot'); if (!root) return;
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-ok');
+  el.innerHTML = icon(type === 'error' ? 'alert' : 'check') + '<span>' + esc(msg) + '</span>';
+  root.appendChild(el);
+  setTimeout(() => { el.classList.add('show'); }, 10);
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 350); }, 3600);
+}
+
+/* ============ مودال ============ */
+let _modalResolve = null;
+function openModal(html) {
+  const root = $('#modalRoot');
+  root.innerHTML = '<div class="modal-overlay" data-modal-overlay><div class="modal-card">' + html + '</div></div>';
+  const card = $('.modal-card', root);
+  if (card) card.classList.add('show');
+}
+function closeModal(result) {
+  const root = $('#modalRoot');
+  root.innerHTML = '';
+  if (_modalResolve) { const r = _modalResolve; _modalResolve = null; r(result); }
+}
+function confirmDialog(title, text, confirmLabel) {
+  return new Promise((resolve) => {
+    _modalResolve = resolve;
+    openModal('<h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><div class="modal-actions"><button class="btn btn-ghost" data-modal-result="false">انصراف</button><button class="btn btn-primary" data-modal-result="true">' + esc(confirmLabel || 'تأیید') + '</button></div>');
+  });
+}
+function promptDialog(title, label, initial) {
+  return new Promise((resolve) => {
+    _modalResolve = resolve;
+    openModal('<form id="promptForm"><h3>' + esc(title) + '</h3><label class="fld"><span>' + esc(label) + '</span><input id="promptInput" class="inp" dir="ltr" value="' + esc(initial || '') + '"></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-modal-result="__cancel__">انصراف</button><button type="submit" class="btn btn-primary">ذخیره</button></div></form>');
+    const f = $('#promptForm');
+    if (f) f.addEventListener('submit', (e) => { e.preventDefault(); closeModal($('#promptInput').value.trim()); });
+  });
+}
+document.addEventListener('click', (e) => {
+  const mr = e.target.closest('[data-modal-result]');
+  if (mr) {
+    const v = mr.dataset.modalResult;
+    closeModal(v === '__cancel__' ? null : v === 'true');
+    return;
+  }
+  if (e.target.matches('[data-modal-overlay]')) closeModal(false);
+});
+
+/* ============ چاپ ============ */
+function printWithPageStyle(sizeCss) {
+  let st = $('#printStyle');
+  if (!st) { st = document.createElement('style'); st.id = 'printStyle'; document.head.appendChild(st); }
+  st.textContent = '@page { size: ' + sizeCss + '; margin: 10mm; }';
+  document.body.classList.add('printing');
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => { document.body.classList.remove('printing'); }, 600);
+  }, 60);
+}
+function printInvoice() {
+  const tpl = state.invoiceTemplate;
+  let size = 'A4 ' + (tpl.orientation === 'افقی' ? 'landscape' : 'portrait');
+  if (tpl.paper === 'A5') size = 'A5 ' + (tpl.orientation === 'افقی' ? 'landscape' : 'portrait');
+  if (tpl.paper === 'رسید') size = '80mm 200mm';
+  printWithPageStyle(size);
+}
+function printPage() { printWithPageStyle('A4 portrait'); }
+
+/* ============ روتینگ ============ */
+function parseRoute() {
+  const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
+  return h.split('/').filter((s) => s !== '');
+}
+function resolveView(seg) {
+  const a = seg[0] || 'dashboard';
+  const b = seg[1] || '';
+  const c = seg[2] || '';
+  if (a === 'sales') {
+    if (b === 'new') return { html: viewSaleNew(), bind: bindSaleForm, nav: 'sales' };
+    if (b) {
+      if (c === 'print') return { html: viewSalePrint(b), nav: 'sales' };
+      if (c === 'return') return { html: viewSaleReturn(b), bind: () => bindSaleReturn(b), nav: 'sales' };
+      return { html: viewSaleDetail(b), nav: 'sales' };
+    }
+    return { html: viewSales(), bind: bindSalesList, nav: 'sales' };
+  }
+  if (a === 'products') {
+    if (b === 'new') return { html: viewProductForm(null), bind: bindProductForm, nav: 'products' };
+    if (b && c === 'edit') return { html: viewProductForm(b), bind: bindProductForm, nav: 'products' };
+    if (b) return { html: viewProductDetail(b), bind: bindProductDetail, nav: 'products' };
+    return { html: viewProducts(), bind: bindProductsList, nav: 'products' };
+  }
+  if (a === 'customers') {
+    if (b === 'new') return { html: viewCustomerForm(null), bind: bindCustomerForm, nav: 'customers' };
+    if (b && c === 'edit') return { html: viewCustomerForm(b), bind: bindCustomerForm, nav: 'customers' };
+    if (b) return { html: viewCustomerDetail(b), nav: 'customers' };
+    return { html: viewCustomers(), bind: bindCustomersList, nav: 'customers' };
+  }
+  if (a === 'suppliers') {
+    if (b === 'new') return { html: viewSupplierForm('new'), bind: bindSupplierForm, nav: 'purchases' };
+    if (b && c === 'edit') return { html: viewSupplierForm(b), bind: bindSupplierForm, nav: 'purchases' };
+    if (b) return { html: viewSupplierDetail(b), nav: 'purchases' };
+    return { html: viewSuppliers(), nav: 'purchases' };
+  }
+  if (a === 'purchases') {
+    if (b === 'new') return { html: viewPurchaseNew(), bind: bindPurchaseForm, nav: 'purchases' };
+    if (b && c === 'return') return { html: viewPurchaseReturnForm(b), bind: bindPurchaseReturnForm, nav: 'purchases' };
+    if (b) return { html: viewPurchaseDetail(b), nav: 'purchases' };
+    return { html: viewPurchases(), bind: bindPurchases, nav: 'purchases' };
+  }
+  if (a === 'payment' && b && c) return { html: viewPayment(b, c), bind: bindPayment, nav: b === 'sale' ? 'sales' : (b === 'purchase' || b === 'supplier' ? 'purchases' : 'customers') };
+  if (a === 'cheques') {
+    if (b === 'new') return { html: viewChequeForm(null), bind: bindChequeForm, nav: 'more' };
+    if (b) return { html: viewChequeForm(b), bind: bindChequeForm, nav: 'more' };
+    return { html: viewCheques(), nav: 'more' };
+  }
+  if (a === 'warehouse-ai') {
+    if (b === 'count') return { html: viewStockCountForm(), bind: bindStockCountForm, nav: 'products' };
+    return { html: viewWarehouseAI(), nav: 'products' };
+  }
+  if (a === 'installments') return { html: viewInstallments(), nav: 'sales' };
+  if (a === 'proformas') return { html: viewProformas(), bind: bindProformas, nav: 'sales' };
+  if (a === 'purchase-returns') {
+    if (b === 'new') return { html: viewPurchaseReturnNew(), bind: bindPurchaseReturnNew, nav: 'purchases' };
+    return { html: viewPurchaseReturns(), nav: 'purchases' };
+  }
+  if (a === 'club') return { html: viewClub(), nav: 'customers' };
+  if (a === 'visits') {
+    if (b === 'new') return { html: viewVisitForm(), bind: bindVisitForm, nav: 'customers' };
+    return { html: viewVisits(), nav: 'customers' };
+  }
+  if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
+  if (a === 'accounting') {
+    if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
+    if (b === 'suppliers') return { html: viewAccountingSuppliers(), nav: 'accounting' };
+    if (b === 'partners') return { html: viewAccountingPartners(), bind: bindPartners, nav: 'accounting' };
+    if (b === 'chart') return { html: viewChart(), nav: 'accounting' };
+    if (b === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
+    if (b === 'ledger' && c) return { html: viewLedger(c), bind: bindLedger, nav: 'accounting' };
+    if (b === 'ledger') return { html: viewLedger(''), bind: bindLedger, nav: 'accounting' };
+    if (b === 'subsidiary') return { html: viewSubsidiary(), bind: bindSubsidiary, nav: 'accounting' };
+    if (b === 'voucher') return { html: viewVoucherForm(), bind: bindVoucherForm, nav: 'accounting' };
+    if (b === 'ei') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
+    if (b === 'banks') return { html: viewBanks(), bind: bindBanks, nav: 'accounting' };
+    if (b === 'cash-close') return { html: viewCashClosing(), bind: bindCashClosing, nav: 'accounting' };
+    if (b === 'reports') return { html: viewAccReports(), bind: bindAccReports, nav: 'reports' };
+    return { html: viewAccountingOverview(), nav: 'accounting' };
+  }
+  if (a === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
+  if (a === 'cash') return { html: viewCash(), nav: 'more' };
+  if (a === 'expenses' && b === 'new') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
+  if (a === 'alerts') return { html: viewAlerts(), nav: 'dashboard' };
+  if (a === 'reorder') return { html: viewReorder(), nav: 'products' };
+  if (a === 'more') return { html: viewMore(), nav: 'more' };
+  if (a === 'settings') {
+    if (b === 'profile') return { html: viewProfile(), bind: bindProfile, nav: 'settings' };
+    if (b === 'shop') return { html: viewShopSettings(), bind: bindShopSettings, nav: 'settings' };
+    if (b === 'appearance') return { html: viewAppearance(), bind: bindAppearance, nav: 'settings' };
+    if (b === 'dashboard') return { html: viewDashboardCustom(), bind: bindDashboardCustom, nav: 'settings' };
+    if (b === 'security') return { html: viewSecurity(), nav: 'settings' };
+    if (b === 'users' && c === 'new') return { html: viewUserForm(), bind: bindUserForm, nav: 'settings' };
+    if (b === 'users') return { html: viewUsers(), nav: 'settings' };
+    if (b === 'invoice-template') return { html: viewInvoiceTemplate(), bind: bindInvoiceTemplate, nav: 'settings' };
+    if (b === 'warehouse') return { html: viewWarehouseSettings(), bind: bindWarehouseSettings, nav: 'settings' };
+    if (b === 'import') return { html: viewImport(), bind: bindImport, nav: 'settings' };
+    if (b === 'plan') return { html: viewPlan(), nav: 'settings' };
+    return { html: viewSettingsHub(), nav: 'settings' };
+  }
+  return { html: viewDashboard(), nav: 'dashboard' };
+}
+let _lastHash = '';
+function render() {
+  if (!state) return;
+  syncCurrency();
+  const seg = parseRoute();
+  const r = resolveView(seg);
+  const app = $('#app');
+  if (app) app.innerHTML = '<div class="page">' + r.html + '</div>';
+  document.body.classList.remove('drawer-open');
+  renderShell(r.nav);
+  if (r.bind) { try { r.bind(); } catch (err) { console.error(err); } }
+  if (location.hash !== _lastHash) { _lastHash = location.hash; window.scrollTo({ top: 0 }); }
+}
+
+/* ============ پوسته ============ */
+function applyTheme() {
+  document.documentElement.dataset.theme = (state.appearance && state.appearance.theme) || 'light';
+  const btn = $('#themeBtn');
+  if (btn) btn.innerHTML = icon(state.appearance.theme === 'dark' ? 'sun' : 'moon');
+}
+function renderShell(activeNav) {
+  // نام فروشگاه و کاربر
+  $$('.js-shop-name').forEach((el) => { el.textContent = state.shop.name; });
+  const av = $('#sidebarAvatar');
+  if (av) av.innerHTML = avatarHTML(state.user);
+  const un = $('#sidebarUserName');
+  if (un) un.textContent = state.user.name;
+  const badgeEl = $('#bellBadge');
+  if (badgeEl) {
+    const n = alertsList().length;
+    badgeEl.textContent = faNum(n);
+    badgeEl.style.display = n ? '' : 'none';
+  }
+  $$('[data-nav]').forEach((el) => { el.classList.toggle('active', el.dataset.nav === activeNav); });
+  applyTheme();
+}
+window.addEventListener('hashchange', render);
+
+/* ============ رویدادهای سراسری ============ */
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const act = el.dataset.action;
+  const id = el.dataset.id || '';
+  switch (act) {
+    case 'theme': {
+      state.appearance.theme = state.appearance.theme === 'dark' ? 'light' : 'dark';
+      saveState(); applyTheme();
+      break;
+    }
+    case 'menu': document.body.classList.toggle('drawer-open'); break;
+    case 'back': if (history.length > 1) history.back(); else location.hash = '#/dashboard'; break;
+    case 'close-drawer': document.body.classList.remove('drawer-open'); break;
+    case 'chip': {
+      const g = el.dataset.group;
+      if (g === 'salesFilter') ui.salesFilter = el.dataset.value;
+      if (g === 'productCat') ui.productCat = el.dataset.value;
+      if (g === 'customerType') ui.customerType = el.dataset.value;
+      if (g === 'productStatus') ui.productStatus = el.dataset.value;
+      render();
+      break;
+    }
+    case 'preset': ui.reportPreset = el.dataset.value; ui.drillAccount = ''; render(); break;
+    case 'report-tab': ui.reportTab = el.dataset.value; render(); break;
+    case 'finance-report': ui.financeReport = el.dataset.value; ui.drillAccount = ''; render(); break;
+    case 'goto-finance': {
+      e.preventDefault();
+      ui.financeReport = el.dataset.value;
+      if ((location.hash || '').includes('/reports')) { render(); }
+      else location.hash = '#/reports';
+      setTimeout(() => { const p = $('#financePanel'); if (p) p.scrollIntoView({ behavior: 'smooth' }); }, 80);
+      break;
+    }
+    case 'toggle-custom-report': ui.showCustomReport = !ui.showCustomReport; render(); break;
+    case 'export-report': exportReport(el.dataset.kind); break;
+    case 'export-custom': {
+      const t = ($('#rep-type') || {}).value || 'sales';
+      exportReport({ sales: 'custom-sales', profit: 'profit', stock: 'custom-stock', customers: 'custom-customers', purchases: 'custom-purchases' }[t]);
+      break;
+    }
+    case 'print-page': printPage(); break;
+    case 'print-invoice': printInvoice(); break;
+    case 'drill': ui.drillAccount = el.dataset.code; render(); setTimeout(() => { const d = $('.drill-card'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); break;
+    case 'clear-drill': ui.drillAccount = ''; render(); break;
+    case 'vat-settle': {
+      const st = periodStats(ui.reportPreset, { from: ui.customFrom, to: ui.customTo });
+      const settle = Math.min(st.vatSales, st.vatBuy);
+      if (settle <= 0) { toast('در این بازه مالیات خرید و فروشی برای تهاتر وجود ندارد', 'error'); break; }
+      const ok = await confirmDialog('ثبت سند تهاتر دوره', 'مبلغ ' + money(settle) + ' از مالیات خرید (1107) با مالیات فروش (2103) تهاتر می‌شود. ادامه می‌دهید؟', 'ثبت سند تهاتر');
+      if (!ok) break;
+      postJournal(todayISO(), 'سند تهاتر ارزش افزوده دوره (' + rangeLabel(ui.reportPreset) + ')', [
+        { code: '2103', debit: settle }, { code: '1107', credit: settle },
+      ], 'تهاتر ارزش افزوده');
+      saveState();
+      toast('سند تهاتر دوره ثبت شد');
+      render();
+      break;
+    }
+    case 'confirm-sale': {
+      const s = findSale(id);
+      if (!s) break;
+      try { confirmSale(s); toast('فاکتور ' + s.number + ' تأیید و موجودی کم شد'); render(); }
+      catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'delete-sale': {
+      const ok = await confirmDialog('حذف پیش‌فاکتور', 'پیش‌فاکتور انتخاب‌شده حذف می‌شود. ادامه می‌دهید؟', 'حذف پیش‌فاکتور');
+      if (!ok) break;
+      state.sales = state.sales.filter((s) => s.id !== id);
+      saveState(); toast('پیش‌فاکتور حذف شد');
+      location.hash = '#/sales';
+      break;
+    }
+    case 'delete-product': {
+      const p = findProduct(id);
+      const used = state.sales.some((s) => s.items.some((i) => i.productId === id)) || state.purchases.some((x) => x.items.some((i) => i.productId === id));
+      if (used) { toast('این کالا در فاکتور یا خرید استفاده شده و قابل حذف نیست؛ آن را ویرایش کنید.', 'error'); break; }
+      const ok = await confirmDialog('حذف کالا', 'کالای «' + p.name + '» برای همیشه حذف می‌شود.', 'حذف کالا');
+      if (!ok) break;
+      state.products = state.products.filter((x) => x.id !== id);
+      saveState(); toast('کالا حذف شد');
+      location.hash = '#/products';
+      break;
+    }
+    case 'adjust-batch': {
+      const f = $('#batchAdjustForm');
+      if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const d = $('#ba-delta'); if (d) d.focus(); }
+      break;
+    }
+    case 'prefill-product': ui.preselectProduct = id; { const p = findProduct(id); if (p) ui.preselectSupplier = p.supplierId || ''; } break;
+    case 'prefill-product-sale': ui.preselectProduct = id; break;
+    case 'new-sale-for': ui.preselectCustomer = id; location.hash = '#/sales/new'; break;
+    case 'new-purchase-for': ui.preselectSupplier = id; location.hash = '#/purchases/new'; break;
+    case 'order-product': {
+      ui.preselectProduct = id;
+      const p = findProduct(id); if (p) ui.preselectSupplier = p.supplierId || '';
+      location.hash = '#/purchases/new';
+      break;
+    }
+    case 'new-sale-for-customer': ui.preselectCustomer = id; location.hash = '#/sales/new'; break;
+    case 'clear-cheque': {
+      const r = state.receipts.find((x) => x.id === id);
+      if (!r || r.cleared) break;
+      const cust = findCustomer(r.partyId);
+      postJournal(todayISO(), 'وصول چک مشتری' + (cust ? ' — ' + cust.name : ''), [
+        { code: '1101', debit: r.amount }, { code: '1104', credit: r.amount },
+      ], 'وصول چک');
+      r.cleared = true; r.clearedDate = todayISO();
+      saveState(); toast('چک وصول و به صندوق اضافه شد');
+      render();
+      break;
+    }
+    case 'reset-user-pass': {
+      const u = state.users.find((x) => x.id === id);
+      const temp = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000);
+      _modalResolve = () => {};
+      openModal('<h3>' + icon('key') + ' بازنشانی رمز عبور</h3><p>رمز موقت برای <strong>' + esc(u ? u.name : '') + '</strong> ساخته شد:</p><div class="temp-pass" dir="ltr">' + temp + '</div><p class="muted small">این رمز را از طریق کانال امن به کاربر برسانید؛ در اولین ورود باید آن را تغییر دهد.</p><div class="modal-actions"><button class="btn btn-primary" data-modal-result="true">متوجه شدم</button></div>');
+      break;
+    }
+    case 'edit-username': {
+      const u = state.users.find((x) => x.id === id);
+      if (!u) break;
+      const v = await promptDialog('تغییر نام کاربری', 'شماره موبایل جدید', u.mobile);
+      if (!v) break;
+      const mob = toEnDigits(v);
+      if (!/^09\d{9}$/.test(mob)) { toast('شماره موبایل معتبر وارد کنید', 'error'); break; }
+      if (state.users.some((x) => x.mobile === mob && x.id !== u.id)) { toast('کاربری با این شماره وجود دارد', 'error'); break; }
+      u.mobile = mob;
+      if (state.users[0] && u.id === state.users[0].id) state.user.mobile = mob;
+      saveState(); toast('نام کاربری به‌روز شد'); render();
+      break;
+    }
+    case 'toggle-user': {
+      const u = state.users.find((x) => x.id === id);
+      if (u) { u.active = !u.active; saveState(); toast(u.active ? 'کاربر فعال شد' : 'کاربر غیرفعال شد'); render(); }
+      break;
+    }
+    case 'destroy-session': {
+      const li = el.closest('li');
+      if (li) li.remove();
+      toast('نشست بسته شد');
+      break;
+    }
+    case 'import-tab': ui.importKind = el.dataset.value; ui.importParsed = null; render(); break;
+    case 'download-sample': downloadSample(el.dataset.value); break;
+    case 'confirm-import': confirmImport(); break;
+    case 'cancel-import': ui.importParsed = null; render(); break;
+    case 'plan-info': toast('پلن نامحدود فروشگاه ' + state.shop.name + ' فعال است'); break;
+    case 'journal-detail': {
+      e.preventDefault();
+      openJournalDetail(id);
+      break;
+    }
+    case 'stop-link': e.preventDefault(); break;
+    case 'chart-filter': ui.chartFilter = el.dataset.value; render(); break;
+    case 'acc-group-filter': ui.chartFilter = el.dataset.value; break;
+    case 'sub-goto': ui.subAccount = el.dataset.value; ui.subSynced = true; break;
+    case 'sub-sync': {
+      ui.subSynced = true;
+      toast('تاریخچه طرف‌حساب‌ها از روی اسناد همگام شد');
+      render();
+      break;
+    }
+    case 'voucher-add-row': {
+      e.preventDefault();
+      ui.voucherRows = collectVoucherRows();
+      ui.voucherRows.push({ code: '', debit: '', credit: '', desc: '' });
+      render();
+      break;
+    }
+    case 'voucher-del-row': {
+      e.preventDefault();
+      ui.voucherRows = collectVoucherRows();
+      const ix = +el.dataset.index;
+      if (ui.voucherRows.length > 1) ui.voucherRows.splice(ix, 1);
+      render();
+      break;
+    }
+    case 'voucher-info': {
+      e.preventDefault();
+      const ok = await confirmDialog('سند حسابداری چیست؟', 'سند، ردیف‌های بدهکار و بستانکار یک رویداد مالی است. برای انتقال بین صندوق و بانک: بدهکار بانک 1102 و بستانکار صندوق 1101. برای ثبت وام: بدهکار صندوق/بانک و بستانکار وام بانکی 2201. برای برداشت صاحب سرمایه: بدهکار 3103 و بستانکار صندوق. جمع بدهکار و بستانکار همیشه باید برابر باشد.', 'متوجه شدم');
+      break;
+    }
+    case 'ei-kind': ui.eiKind = el.dataset.value || 'expense'; render(); break;
+    case 'ei-method': ui.eiMethod = el.dataset.value || 'نقد'; render(); break;
+    case 'add-category': e.preventDefault(); addCategoryPrompt(); break;
+    case 'bank-new-toggle': {
+      const f = $('#bankForm');
+      if (f) { f.style.display = f.style.display === 'none' ? '' : 'none'; if (f.style.display !== 'none') { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = $('#bk-name'); if (i) i.focus(); } }
+      break;
+    }
+    case 'ledger-clear-range': ui.ledgerFrom = ''; ui.ledgerTo = ''; render(); break;
+    case 'acc-drawer-toggle': {
+      const sub = el.nextElementSibling;
+      if (sub) sub.classList.toggle('open');
+      el.classList.toggle('open');
+      break;
+    }
+    case 'cheque-kind': ui.chequeKind = el.dataset.value; render(); break;
+    case 'cheque-status-filter': ui.chequeStatus = el.dataset.value; render(); break;
+    case 'cheque-edit': location.hash = '#/cheques/' + id; render(); break;
+    case 'cheque-del': {
+      const ch = (state.cheques || []).find((c2) => c2.id === id);
+      if (!ch) break;
+      const ok = await confirmDialog('حذف چک', 'چک ' + ch.number + ' (' + money(ch.amount) + ') حذف می‌شود. سند ثبت آن هم در صورت وجود خنثی خواهد شد.', 'حذف چک');
+      if (!ok) break;
+      if (ch.posted) {
+        const lines = ch.kind === 'دریافتی'
+          ? [{ code: ch.postedCredit || '2104', debit: ch.amount }, { code: '1104', credit: ch.amount }]
+          : [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit || '1106', credit: ch.amount }];
+        postJournal(todayISO(), 'حذف چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
+      }
+      state.cheques = state.cheques.filter((c2) => c2.id !== id);
+      saveState(); toast('چک حذف شد'); render();
+      break;
+    }
+    case 'cheque-set': {
+      const st = el.dataset.value;
+      const ch = (state.cheques || []).find((c2) => c2.id === id);
+      const labels = { 'وصول‌شده': 'وصول شد', 'برگشت-خورده': 'برگشت خورد', 'ابطال': 'ابطال' };
+      const ok = await confirmDialog('تغییر وضعیت چک', 'چک ' + (ch ? ch.number : '') + ' به وضعیت «' + (labels[st] || st) + '» تغییر می‌کند و سند مالی آن در دفتر ثبت می‌شود.', 'ثبت تغییر وضعیت');
+      if (!ok) break;
+      try { setChequeStatus(id, st); toast('وضعیت چک به‌روز شد'); location.hash = '#/cheques'; render(); }
+      catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'wh-preset': ui.whPreset = el.dataset.value; render(); break;
+    case 'wh-stagnation': ui.whStagnation = +el.dataset.value; render(); break;
+    case 'wh-refresh': render(); toast('شاخص‌های انبار به‌روز شد'); break;
+    case 'wh-info': {
+      const infos = {
+        'گردش موجودی': 'بهای فروش‌رفتهٔ دوره تقسیم بر میانگین ارزش موجودی. معیار مطلوب در این نسخه ۴ بار در دوره است؛ عدد بالاتر یعنی سرمایه سریع‌تر می‌چرخد.',
+        'نرخ کسری موجودی': 'سهم کالاهای با موجودی صفر از کل کالاها. کسری بالا یعنی قفسه خالی و فروش ازدست‌رفته.',
+        'دقت موجودی': 'از آخرین انبارگردانی محاسبه می‌شود: ۱۰۰ منهای درصد اختلاف شمارش واقعی با موجودی دفتری.',
+        'نرخ ضایعات': 'ارزش ضایعات انبار (حساب ۵۹۰۲) نسبت به فروش دوره. کمتر از ۲ درصد مطلوب است.',
+        'سرمایه خوابیده (کالای راکد)': 'ارزش کالاهایی که در آستانهٔ رکود (پیش‌فرض ۹۰ روز) فروشی نداشته‌اند.',
+        'ارزش کل موجودی': 'بهای تمام‌شدهٔ موجودی فعلی انبار بر اساس بچ‌ها؛ «قبل» یعنی ارزش ابتدای بازه.',
+      };
+      toast(infos[el.dataset.value] || 'شاخص کلیدی انبارداری', 'info');
+      break;
+    }
+    case 'visit-filter': ui.visitFilter = el.dataset.value; render(); break;
+    case 'visit-follow': {
+      const v = (state.visits || []).find((x) => x.id === id);
+      if (v) { v.status = 'پیگیری‌شده'; saveState(); toast('بازدید پیگیری‌شده علامت خورد'); render(); }
+      break;
+    }
+    case 'pr-reason': ui.prReason = el.dataset.value; render(); break;
+    case 'proforma-preset': ui.proformaPreset = el.dataset.value; render(); break;
+    case 'proforma-filters-toggle': ui.proformaShowFilters = !ui.proformaShowFilters; render(); break;
+    case 'purchase-clear-filter': ui.purchaseFrom = ''; ui.purchaseTo = ''; render(); break;
+    case 'dash-more-toggle': ui.dashMoreOpen = !ui.dashMoreOpen; render(); break;
+    case 'print-labels': printLabelsHTML(); break;
+    case 'acc-overview-preset': ui.accOverviewPreset = el.dataset.value; render(); break;
+    case 'acc-refresh': render(); toast('دفاتر به‌روز شد'); break;
+    case 'club-add-level': {
+      const name = await promptDialog('تعریف سطح باشگاه', 'نام سطح (مثلاً مشتری VIP)', '');
+      if (!name) break;
+      const pts = await promptDialog('حد نصاب امتیاز', 'حداقل امتیاز ورود به این سطح', '0');
+      if (pts === null || pts === undefined) break;
+      const disc = await promptDialog('تخفیف ویژه سطح (٪)', 'درصد تخفیف اعضای این سطح', '0');
+      if (disc === null || disc === undefined) break;
+      state.clubLevels.push({ id: uid('cl'), name: name.trim(), minPoints: parseNum(pts) || 0, discountPercent: parseNum(disc) || 0 });
+      saveState(); toast('سطح «' + name.trim() + '» تعریف شد'); render();
+      break;
+    }
+    case 'club-add-rule': {
+      const title = await promptDialog('قانون امتیازدهی جدید', 'عنوان قانون (مثلاً امتیاز پرداخت نقدی)', '');
+      if (!title) break;
+      const per = await promptDialog('مبلغ مبنا (تومان)', 'به ازای هر چند تومان؟', '100000');
+      if (per === null || per === undefined) break;
+      const pts = await promptDialog('امتیاز', 'چند امتیاز به ازای مبلغ مبنا؟', '1');
+      if (pts === null || pts === undefined) break;
+      state.clubRules.push({ id: uid('cr'), title: title.trim(), kind: title.trim(), perAmount: parseNum(per) || 100000, points: parseNum(pts) || 1, active: true });
+      saveState(); toast('قانون امتیازدهی افزوده شد'); render();
+      break;
+    }
+    case 'reset-demo': {
+      const ok = await confirmDialog('بازنشانی داده‌ها', 'همه داده‌های فعلی (فاکتور، کالا، مشتری و اسناد) حذف و داده نمونه جایگزین می‌شود.', 'بازنشانی');
+      if (!ok) break;
+      resetState();
+      toast('داده‌های نمونه بازنشانی شد');
+      location.hash = '#/dashboard';
+      render();
+      break;
+    }
+  }
+});
+
+/* جستجوی منوی سایدبار */
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'menuSearch') return;
+  const q = e.target.value.trim();
+  $$('#sidebar .side-nav a, #sidebar .side-nav button').forEach((el) => {
+    const txt = el.textContent || '';
+    el.style.display = !q || txt.includes(q) ? '' : 'none';
+  });
+  $$('#sidebar .nav-label').forEach((el) => { el.style.display = q ? 'none' : ''; });
+});
+
+/* بستن دراور موبایل با کلیک روی لینک‌های ناوبری */
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#sidebar a')) document.body.classList.remove('drawer-open');
+});
+
+/* ============ شروع ============ */
+loadState();
+applyTheme();
+render();
