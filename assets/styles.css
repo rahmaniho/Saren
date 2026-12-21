@@ -911,3 +911,158 @@ body.pwa-standalone .side-install { display: none !important; }
   .quick-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .page-head h1 { font-size: 19px; }
 }
+
+
+/* ===== منوی شیشه‌ای شناور مدرن (سبک کارن‌یار / SwiftHub) ===== */
+/* پس‌زمینه محیطی بسیار ملایم تا شیشه‌مورفی منو دیده شود */
+body {
+  background-image:
+    radial-gradient(640px 420px at 88% -6%, color-mix(in srgb, var(--primary2) 16%, transparent), transparent 62%),
+    radial-gradient(760px 520px at -12% 112%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 62%),
+    radial-gradient(520px 380px at 112% 55%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* سایدبار: کارت شناور شیشه‌ای جدا از لبه‌های صفحه */
+#sidebar {
+  margin: 12px;
+  width: 276px;
+  overflow: visible;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--surface) 55%, transparent);
+  background: linear-gradient(165deg, color-mix(in srgb, var(--surface) 88%, transparent), color-mix(in srgb, var(--surface2) 72%, transparent));
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 24px 60px -18px rgba(10, 30, 22, .35), inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent);
+  padding: 16px 12px;
+}
+[data-theme="dark"] #sidebar {
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+/* اسکرول داخلی منو (تا فلای‌اوت و دکمه لبه بیرون بزنند و بریده نشوند) */
+.side-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+}
+.side-scroll::-webkit-scrollbar { width: 5px; }
+.side-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 99px; }
+.side-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* برند */
+.side-brand { border-bottom: none; padding: 2px 6px 12px; margin-bottom: 0; }
+.side-brand .shop-logo { box-shadow: 0 8px 20px -8px rgba(10, 30, 22, .45); border-radius: 14px; }
+
+/* دکمه شناور جمع‌کردن روی لبه منو */
+.side-collapse-fab {
+  position: absolute; top: 78px; inset-inline-end: -15px; z-index: 140;
+  width: 28px; height: 28px; border-radius: 50%; display: none; place-items: center;
+  border: 1px solid var(--border); background: var(--surface); color: var(--primary);
+  box-shadow: 0 8px 18px -6px rgba(10, 30, 22, .4); cursor: pointer;
+}
+.side-collapse-fab .ic { width: 15px; height: 15px; transition: transform .25s ease; }
+.side-collapse-fab:hover { background: var(--surface2); color: var(--primary2); }
+body.side-collapsed .side-collapse-fab .ic { transform: rotate(180deg); }
+@media (min-width: 1024px) { .side-collapse-fab { display: grid; } }
+
+/* جست‌وجوی منو: قرص شیشه‌ای */
+.menu-search {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 14px; padding: 9px 12px; margin-bottom: 4px;
+}
+.menu-search:focus-within { border-color: var(--primary2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary2) 22%, transparent); }
+.menu-search .ic { color: var(--muted); width: 18px; height: 18px; }
+.menu-kbd {
+  font-family: inherit; font-size: 11px; line-height: 1; color: var(--muted);
+  border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px;
+  padding: 2px 6px; background: var(--surface); flex: none;
+}
+
+/* برچسب گروه‌ها با خط محو شونده */
+.nav-label { display: flex; align-items: center; gap: 10px; padding: 16px 12px 7px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.nav-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to left, color-mix(in srgb, var(--border) 85%, transparent), transparent); }
+
+/* آیتم‌های منو */
+.side-nav a { position: relative; border-radius: 14px; padding: 9px 10px; gap: 10px; }
+.side-nav a .ic { width: 20px; height: 20px; color: color-mix(in srgb, var(--muted) 88%, var(--text)); transition: color .15s ease; }
+.side-nav a:hover { background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.side-nav a:hover .ic { color: var(--primary2); }
+.side-nav a.active {
+  background: linear-gradient(120deg, var(--primary), var(--primary2));
+  color: #fff; font-weight: 700;
+  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--primary) 65%, transparent);
+}
+.side-nav a.active .ic { color: #fff; }
+.nav-dot {
+  position: absolute; top: 9px; inset-inline-end: 11px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* حسابداری: هم‌سبک با بقیه آیتم‌ها */
+.nav-acc-toggle { border-radius: 14px; padding: 9px 10px; gap: 10px; color: inherit; }
+.nav-acc-toggle .ic:first-child { width: 20px; height: 20px; color: color-mix(in srgb, var(--muted) 88%, var(--text)); }
+.nav-acc-toggle:hover { background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.nav-acc-toggle.active { background: linear-gradient(120deg, var(--primary), var(--primary2)); color: #fff; box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--primary) 65%, transparent); }
+.nav-acc-toggle.active .ic { color: #fff; }
+.nav-acc-sub { padding-inline-start: 30px; gap: 2px; }
+.nav-acc-sub a { font-size: 13px; padding: 7px 10px; border-radius: 10px; }
+.nav-acc-sub a.active { background: color-mix(in srgb, var(--primary2) 16%, transparent); color: var(--primary-dark); box-shadow: none; font-weight: 800; }
+
+/* فلای‌اوت حسابداری در حالت آیکونی */
+.acc-flyout {
+  position: fixed; z-index: 150; min-width: 224px; max-width: 264px; padding: 8px;
+  border-radius: 18px; background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  box-shadow: 0 24px 50px -16px rgba(10, 30, 22, .45);
+  animation: accFlyIn .16s ease both;
+}
+@keyframes accFlyIn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+.acc-flyout-link { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 11px; font-size: 13px; color: var(--text); }
+.acc-flyout-link:hover { background: var(--surface2); }
+.acc-flyout-link.active { background: linear-gradient(120deg, var(--primary), var(--primary2)); color: #fff; font-weight: 700; }
+
+/* دکمه‌های پایین منو و کارت کاربر */
+.side-logout { width: 100%; margin: 6px 0 2px; border-radius: 14px; padding: 10px 12px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.side-logout.side-install { color: var(--primary-dark); border-color: color-mix(in srgb, var(--primary2) 35%, transparent); background: color-mix(in srgb, var(--primary2) 12%, transparent); }
+.side-logout.side-install:hover { background: color-mix(in srgb, var(--primary2) 20%, transparent); }
+.side-logout:not(.side-install) { border-color: color-mix(in srgb, var(--danger) 30%, transparent); background: color-mix(in srgb, var(--danger) 7%, transparent); }
+.side-logout:not(.side-install):hover { background: color-mix(in srgb, var(--danger) 13%, transparent); }
+.side-user {
+  margin: 8px 0 0; padding: 10px 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+}
+.side-user:hover { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+
+/* هدر شیشه‌ای‌تر */
+.appbar {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* فاصله محتوا با سایدبار شناور */
+@media (min-width: 1024px) {
+  .shell { margin-inline-start: 300px; }
+  body.side-collapsed .shell { margin-inline-start: 108px; }
+  body.side-collapsed .side-user { background: transparent; border-color: transparent; }
+}
+
+/* کشوی موبایل/تبلت: شناور و دور از لبه */
+@media (max-width: 1023px) {
+  [dir="rtl"] #sidebar { transform: translateX(calc(100% + 28px)); }
+  body.drawer-open #sidebar { transform: translateX(0) !important; }
+  .bottom-nav {
+    margin: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px; overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--surface) 50%, transparent);
+    box-shadow: 0 18px 40px -14px rgba(10, 30, 22, .35);
+  }
+}
+@media (max-width: 640px) {
+  #sidebar { width: min(84vw, 300px); }
+}
+
+@media print { .side-collapse-fab, .acc-flyout { display: none !important; } }
