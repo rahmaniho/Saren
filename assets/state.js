@@ -121,6 +121,7 @@ function ensureStateDefaults() {
   if (!state.tickets) state.tickets = seedTicketsDefault();
   if (!state.counters.ticket) state.counters.ticket = 10001;
   if (!state.lockPin) state.lockPin = '1234';
+  if (state.user && !state.user.password) state.user.password = '123456';
 }
 function migrateV1(old) {
   const map = { '1112': '1103', '1106': '1104', '2104': '2102', '3011': '3101', '4102': '4201', '6101': '5904', '6102': '5204', '6103': '5201', '6104': '5205' };
@@ -317,7 +318,7 @@ function seedState() {
   J.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((j, i) => { j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   return {
     shop: { name: 'ساران', phone: '021-12345678', email: 'info@saran-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
-    user: { name: 'مدیر ساران', mobile: '', email: '', avatar: 'flower' },
+    user: { name: 'مدیر ساران', mobile: '', email: '', avatar: 'flower', password: '123456' },
     users: [
       { id: 'u1', name: 'مدیر ساران', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
     ],
@@ -1000,6 +1001,27 @@ function warehouseTrend6m() {
   return months;
 }
 function turnoverOf(cogs, value) { return value > 0 ? cogs / value : 0; }
+function adjustBatch(productId, batchNo, delta, reason) {
+  // تعدیل مستقیم یک بچ: مقدار مثبت = موجودی بیشتر از دفتر پیدا شده، منفی = کسری/ضایعات
+  const p = findProduct(productId);
+  if (!p) return null;
+  const b = (p.batches || []).find((x) => x.batchNo === batchNo || x.id === batchNo);
+  if (!b) return null;
+  const before = b.qty;
+  const after = Math.max(0, before + (delta || 0));
+  const applied = after - before;
+  if (applied === 0) return { applied: 0, before, after, product: p, batch: b };
+  b.qty = after;
+  const cost = b.cost || p.purchasePrice || 0;
+  recordStockEvent(p.id, 'تعدیل', applied, 'تعدیل بچ ' + b.batchNo + (reason ? ' — ' + reason : ''));
+  const v = Math.abs(applied) * cost;
+  if (v > 0) {
+    if (applied < 0) postJournal(todayISO(), 'کسری تعدیل انبار: ' + p.name + ' (بچ ' + b.batchNo + ')', [{ code: '5903', debit: v }, { code: '1105', credit: v }], 'تعدیل انبار', 'تعدیل انبار');
+    else postJournal(todayISO(), 'اضافی تعدیل انبار: ' + p.name + ' (بچ ' + b.batchNo + ')', [{ code: '1105', debit: v }, { code: '5903', credit: v }], 'تعدیل انبار', 'تعدیل انبار');
+  }
+  saveState();
+  return { applied, before, after, product: p, batch: b };
+}
 function recordStockCount(lines, date, note) {
   // lines: [{productId, bookQty, actualQty}]
   const rec = { id: uid('SC'), date: date || todayISO(), note: note || '', by: (state.user && state.user.name) || 'مدیر', lines };

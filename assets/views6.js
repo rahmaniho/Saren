@@ -5,6 +5,8 @@ Object.assign(ui, {
   ticketFilter: 'همه',
   helpOpen: '',
   warehouseTab: 'بچ‌ها',
+  adjustProduct: '',
+  adjustBatch: '',
 });
 
 /* ================= انبار (موجودی به تفکیک بچ) ================= */
@@ -43,9 +45,17 @@ function viewWarehouse() {
         '<td dir="ltr">' + esc(r.b.batchNo) + '</td><td>' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</td>' +
         '<td>' + money(r.b.cost) + '</td><td class="num">' + money(r.value) + '</td>' +
         '<td>' + (r.b.expiryDate ? fmtDate(r.b.expiryDate) + ' ' + (expired ? badge('منقضی', 'b-red') : soon ? badge(faNum(r.dExp) + ' روز مانده', 'b-amber') : '') : '—') + '</td>' +
-        '<td><a class="btn btn-ghost btn-sm" href="#" data-action="adjust-batch" data-id="' + r.p.id + '">تعدیل</a></td></tr>';
+        '<td><a class="btn btn-ghost btn-sm" href="#" data-action="adjust-batch" data-id="' + r.p.id + '" data-batch="' + esc(r.b.batchNo) + '">تعدیل</a></td></tr>';
     });
     h += '</tbody></table></div></section>';
+    h += '<form id="batchAdjustForm" class="card form-card"><h3>' + icon('sliders') + ' تعدیل موجودی بچ</h3>';
+    h += '<p class="muted small">مقدار مثبت یعنی موجودی بیشتر از دفتر پیدا شده و منفی یعنی کسری/ضایعات. اختلاف با بهای بچ به حساب ۵۹۰۳ (اختلافات موجودی) سند می‌خورد و در «رویدادهای اخیر» ثبت می‌شود.</p>';
+    h += '<div class="form-grid">';
+    h += '<label class="fld"><span>کالا *</span><select id="ba-product" class="inp">' + state.products.filter((p) => (p.batches || []).length).map((p) => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select></label>';
+    h += '<label class="fld"><span>بچ *</span><select id="ba-batch" class="inp"></select></label>';
+    h += '<label class="fld"><span>مقدار تعدیل (+/−) *</span><input id="ba-delta" class="inp" type="number" step="1" required dir="ltr" placeholder="مثلاً ‎-3 یا 2"></label>';
+    h += '<label class="fld"><span>علت تعدیل</span><input id="ba-reason" class="inp" placeholder="شکستگی، کسری شمارش، بار برگشتی…"></label>';
+    h += '</div><div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('check') + ' ثبت تعدیل</button></div></form>';
   } else if (tab === 'رویدادهای اخیر') {
     const evs = (state.stockEvents || []).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 30);
     h += '<section class="card">';
@@ -156,6 +166,9 @@ function viewTicketDetail(id) {
     h += '<div class="tk-msg ' + (isUser ? 'mine' : 'support') + '"><div class="tk-msg-head">' + icon(isUser ? 'user' : 'shield') + '<strong>' + (isUser ? 'شما' : 'پشتیبانی') + '</strong><small>' + fmtDate(m.date) + '</small></div><p>' + esc(m.text) + '</p></div>';
   });
   h += '</div>';
+  if (tk.status === 'بسته') {
+    h += '<section class="card"><p class="muted small">این تیکت بسته شده است؛ برای ادامه گفتگو آن را بازگشایی کنید.</p><button type="button" class="btn btn-primary" data-action="ticket-reopen" data-id="' + tk.id + '">' + icon('refresh') + ' بازگشایی تیکت</button></section>';
+  }
   if (tk.status !== 'بسته') {
     h += '<form id="ticketReplyForm" class="card form-card" data-id="' + tk.id + '"><label class="fld"><span>پاسخ کارشناسان / تغییر وضعیت</span><textarea id="tk-reply" class="inp" rows="3" placeholder="متن پاسخ را بنویسید…"></textarea></label>';
     h += '<div class="form-grid"><label class="fld"><span>وضعیت جدید</span><select id="tk-status" class="inp"><option>بدون تغییر</option><option>باز</option><option>در حال بررسی</option><option>حل‌شده</option><option>بسته</option></select></label></div>';
@@ -246,4 +259,29 @@ function bindLock() {
     }
   });
   const inp = $('#lock-pin'); if (inp) inp.focus();
+}
+
+function bindWarehouse() {
+  const ps = $('#ba-product');
+  if (!ps) return;
+  const bs = $('#ba-batch');
+  function fillBatches() {
+    const p = findProduct(ps.value);
+    const batches = p ? (p.batches || []) : [];
+    bs.innerHTML = batches.map((b) => '<option value="' + esc(b.batchNo) + '"' + (ui.adjustBatch === b.batchNo ? ' selected' : '') + '>بچ ' + esc(b.batchNo) + ' — موجودی ' + faNum(b.qty) + ' ' + esc(p.unit) + ' — انقضاء ' + (b.expiryDate ? fmtDate(b.expiryDate) : '—') + '</option>').join('') || '<option value="">بچ ندارد</option>';
+  }
+  if (ui.adjustProduct) ps.value = ui.adjustProduct;
+  fillBatches();
+  ps.addEventListener('change', fillBatches);
+  const form = $('#batchAdjustForm');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const delta = parseInt($('#ba-delta').value, 10);
+    if (!delta) { toast('مقدار تعدیل را وارد کنید (مثبت یا منفی)', 'error'); return; }
+    const res = adjustBatch(ps.value, bs.value, delta, $('#ba-reason').value.trim());
+    if (!res) { toast('بچ انتخاب‌شده یافت نشد', 'error'); return; }
+    ui.adjustProduct = ''; ui.adjustBatch = '';
+    toast(res.applied === 0 ? 'تغییری ایجاد نشد؛ موجودی این بچ صفر است' : 'تعدیل ثبت شد؛ بچ ' + res.batch.batchNo + ' از ' + faNum(res.before) + ' به ' + faNum(res.after) + ' رسید');
+    render();
+  });
 }
