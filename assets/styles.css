@@ -1227,3 +1227,15 @@ body.side-collapsed .side-support { justify-content: center; }
 
 /* مبلغ + وضعیت پرداخت در لیست‌ها */
 .mini-amt { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+
+
+/* ===== جلوگیری از سرریز افقی نمودارهای میله‌ای داشبورد (min-content گرید) ===== */
+.bars, .gb-bars, .trend-bars { min-width: 0; }
+.bar-col, .tb-col { min-width: 0; }
+.dash-charts > * { min-width: 0; }
+@media (max-width: 640px) {
+  .bento-value { font-size: clamp(11px, 3.2vw, 14px); }
+  .bars-daily { overflow-x: auto; scrollbar-width: none; padding-bottom: 6px; }
+  .bars-daily::-webkit-scrollbar { display: none; }
+  .bars-daily .bar-col { flex: 0 0 28px; }
+}
