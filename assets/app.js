@@ -239,6 +239,12 @@ function renderShell(activeNav) {
   }
   const navDot = $('#navAlertsDot');
   if (navDot) navDot.hidden = !alertsList().length;
+  const ad = $('#appbarDate');
+  if (ad) { try { ad.textContent = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch (e) { void e; ad.textContent = fmtDate(todayISO()); } }
+  const aav = $('#appbarAvatar'); if (aav) aav.innerHTML = avatarHTML(state.user);
+  const aun = $('#appbarUserName'); if (aun) aun.textContent = state.user.name;
+  const aur = $('#appbarUserRole'); if (aur) aur.textContent = state.user.role || 'مدیر';
+  $$('.js-shop-phone').forEach((el) => { el.textContent = state.shop.phone || ''; el.style.display = state.shop.phone ? '' : 'none'; });
   $$('[data-nav]').forEach((el) => { el.classList.toggle('active', el.dataset.nav === activeNav); });
   applyTheme();
 }
@@ -616,6 +622,45 @@ document.addEventListener('input', (e) => {
   $$('#sidebar .nav-label').forEach((el) => { el.style.display = q ? 'none' : ''; });
 });
 
+/* جست‌وجوی سراسری هدر */
+function gsNormalize(v) { return String(v ?? '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase(); }
+function globalSearch(q) {
+  const nq = gsNormalize(q).trim();
+  if (nq.length < 2) return [];
+  const pick = (arr, fields, map) => arr.filter((x) => fields.some((f) => gsNormalize(x[f]).includes(nq))).slice(0, 5).map(map);
+  const groups = [
+    { t: 'مشتریان', items: pick(state.customers, ['name', 'mobile', 'city'], (c) => ({ label: c.name, sub: c.mobile || '', href: '#/customers/' + c.id })) },
+    { t: 'کالاها', items: pick(state.products, ['name', 'code'], (p) => ({ label: p.name, sub: p.code || '', href: '#/products/' + p.id })) },
+    { t: 'تأمین‌کنندگان', items: pick(state.suppliers, ['name', 'mobile'], (s2) => ({ label: s2.name, sub: s2.mobile || '', href: '#/suppliers/' + s2.id })) },
+    { t: 'فاکتورها', items: state.sales.filter((s) => gsNormalize(s.number).includes(nq)).slice(0, 5).map((s) => { const c = findCustomer(s.customerId); return { label: 'فاکتور ' + s.number, sub: c ? c.name : '', href: '#/sales/' + s.id }; }) },
+  ];
+  return groups.filter((g) => g.items.length);
+}
+function gsRender() {
+  const inp = $('#globalSearch'); const box = $('#globalSearchResults');
+  if (!inp || !box) return;
+  const groups = globalSearch(inp.value);
+  if (!groups.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = groups.map((g) => '<div class="gs-group">' + esc(g.t) + '</div>' + g.items.map((it) => '<a class="gs-item" href="' + it.href + '"><span class="gs-item-tx"><strong>' + esc(it.label) + '</strong>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span></a>').join('')).join('');
+  box.hidden = false;
+}
+function gsHide() { const box = $('#globalSearchResults'); if (box) box.hidden = true; }
+document.addEventListener('input', (e) => { if (e.target.id === 'globalSearch') gsRender(); });
+document.addEventListener('click', (e) => {
+  if (!e.target.closest || !e.target.closest('.appbar-search')) gsHide();
+  if (e.target.closest && e.target.closest('.gs-results a')) gsHide();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.id === 'globalSearch') {
+    if (e.key === 'Escape') { gsHide(); e.target.blur(); }
+    if (e.key === 'Enter') {
+      const first = document.querySelector('#globalSearchResults a');
+      if (first) { e.preventDefault(); location.hash = first.getAttribute('href'); gsHide(); }
+    }
+  }
+});
+window.addEventListener('hashchange', gsHide);
+
 /* فلای‌اوت زیرمنوی حسابداری در حالت آیکونی (جمع‌شده) */
 let _accFlyoutTimer = null;
 function closeAccFlyout() {
@@ -651,7 +696,9 @@ document.addEventListener('keydown', (e) => {
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   if ((e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 'k')) {
-    const inp = $('#menuSearch');
+    let inp = $('#menuSearch');
+    const gs = $('#globalSearch');
+    if (gs) { const wrap = gs.closest('.appbar-search'); let disp = ''; try { disp = wrap ? window.getComputedStyle(wrap).display : 'none'; } catch (e) { void e; } if (disp !== 'none') inp = gs; }
     if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
   }
 });

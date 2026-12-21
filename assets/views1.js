@@ -111,6 +111,19 @@ function dashDelta(cur, prev, goodWhenUp) {
   const cls = pct === 0 ? 'neutral' : (up === !!goodWhenUp ? 'up' : 'down');
   return '<span class="kpi-delta ' + cls + '">' + (up ? '▲' : '▼') + ' ' + faDecStr(Math.abs(pct)) + '٪</span>';
 }
+function dashSparklineHTML(vals) {
+  const clean = (vals || []).filter((v) => typeof v === 'number' && !isNaN(v));
+  if (clean.length < 2) return '';
+  const max = Math.max.apply(null, clean), min = Math.min.apply(null, clean);
+  const range = (max - min) || 1;
+  const W = 100, H = 28, pad = 3;
+  const pts = clean.map((v, i) => {
+    const x = pad + i * (W - 2 * pad) / (clean.length - 1);
+    const y = H - pad - ((v - min) / range) * (H - 2 * pad);
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  return '<svg class="bento-spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
 function dashBentoKpisHTML() {
   const preset = ui.dashPreset || 'thisMonth';
   const R = dashRange(preset);
@@ -130,13 +143,24 @@ function dashBentoKpisHTML() {
   const stockVal = state.products.reduce((a, p2) => a + batchCostValue(p2), 0);
   const debtors = state.customers.filter((c) => customerBalance(c.id) > 0).length;
   const curLabel = (dashPresetDefs().find((p) => p[0] === preset) || [])[1] || '';
-  const card = (ic, tone, label, value, deltaHtml, sub, href) =>
-    '<a class="bento-kpi" href="' + href + '"><span class="bento-ic tone-' + tone + '">' + icon(ic) + '</span><span class="bento-main"><span class="bento-label">' + label + '</span><strong class="bento-value" title="' + money(value) + '">' + money(value) + '</strong><span class="bento-sub">' + (deltaHtml || '') + '<small>' + sub + '</small></span></span></a>';
+  const mSeries = dashMonthlySeries();
+  const daily14 = [], buys14 = [];
+  for (let i = 13; i >= 0; i--) {
+    const d = addDaysISO(-i);
+    daily14.push(state.sales.filter((s) => s.status === 'تأییدشده' && s.date === d).reduce((a, s) => a + (s.kind === 'return' ? -saleCalc(s).revenue : saleCalc(s).revenue), 0));
+    buys14.push(buySum(buysBetween(d, d)));
+  }
+  const sparkSalesDay = dashSparklineHTML(daily14);
+  const sparkSalesMonth = dashSparklineHTML(mSeries.map((x) => x.sales));
+  const sparkBuysDay = dashSparklineHTML(buys14);
+  const sparkGross = dashSparklineHTML(mSeries.map((x) => x.gross));
+  const card = (ic, tone, label, value, deltaHtml, sub, href, spark) =>
+    '<a class="bento-kpi tone-' + tone + '" href="' + href + '"><span class="bento-ic tone-' + tone + '">' + icon(ic) + '</span><span class="bento-main"><span class="bento-label">' + label + '</span><strong class="bento-value" title="' + money(value) + '">' + money(value) + '</strong><span class="bento-sub">' + (deltaHtml || '') + '<small>' + sub + '</small></span>' + (spark || '') + '</span></a>';
   return '<div class="bento-grid">' +
-    card('trend', 'green', 'فروش امروز', salesToday.netRev, dashDelta(salesToday.netRev, salesYest.netRev, true), faNum(salesToday.count) + ' فاکتور · دلتا از دیروز', '#/sales') +
-    card('chart', 'blue', 'فروش این ماه', monthNow.netRev, dashDelta(monthNow.netRev, monthPrev.netRev, true), faNum(monthNow.count) + ' فاکتور · دلتا از ماه قبل', '#/sales') +
-    card('truck', 'amber', 'خرید امروز', buySum(buysToday), dashDelta(buySum(buysToday), buySum(buysYest), false), faNum(buysToday.length) + ' سفارش · دلتا از دیروز', '#/purchases') +
-    card('wallet', 'purple', 'سود ناخالص ' + curLabel, cur.grossProfit, dashDelta(cur.grossProfit, prev.grossProfit, true), 'حاشیه سود ' + faNum(Math.round(cur.margin)) + '٪', '#/reports') +
+    card('trend', 'green', 'فروش امروز', salesToday.netRev, dashDelta(salesToday.netRev, salesYest.netRev, true), faNum(salesToday.count) + ' فاکتور · دلتا از دیروز', '#/sales', sparkSalesDay) +
+    card('chart', 'blue', 'فروش این ماه', monthNow.netRev, dashDelta(monthNow.netRev, monthPrev.netRev, true), faNum(monthNow.count) + ' فاکتور · دلتا از ماه قبل', '#/sales', sparkSalesMonth) +
+    card('truck', 'amber', 'خرید امروز', buySum(buysToday), dashDelta(buySum(buysToday), buySum(buysYest), false), faNum(buysToday.length) + ' سفارش · دلتا از دیروز', '#/purchases', sparkBuysDay) +
+    card('wallet', 'purple', 'سود ناخالص ' + curLabel, cur.grossProfit, dashDelta(cur.grossProfit, prev.grossProfit, true), 'حاشیه سود ' + faNum(Math.round(cur.margin)) + '٪', '#/reports', sparkGross) +
     card('users', 'red', 'مطالبات مشتریان', totalCustomerDebt(), '', faNum(debtors) + ' مشتری بدهکار', '#/customers') +
     card('truck', 'amber', 'بدهی تأمین‌کنندگان', totalSupplierDebt(), '', faNum(state.suppliers.length) + ' تأمین‌کننده', '#/suppliers') +
     card('box', 'purple', 'ارزش موجودی انبار', stockVal, '', faNum(state.products.length) + ' قلم کالا', '#/products') +
@@ -257,9 +281,7 @@ function viewDashboard() {
   const custNew = state.customers.filter((c) => inRange(c.createdDate || addDaysISO(-10), 'thisMonth')).length;
   const series = dashMonthlySeries();
 
-  let h = '<div class="dash-hero card">';
-  h += '<div class="dash-hero-right">' + logoHTML('lg') + '<div><h2>' + esc(state.shop.name) + '</h2><p>شرکت پخش کود، سم و بذرهای کشاورزی</p></div></div>';
-  h += '<div class="dash-hero-left">' + badge('امروز: ' + fmtDate(todayISO()), 'b-green') + '<span class="muted small">' + esc(state.user.name) + ' — ' + esc(state.user.role || 'مدیر') + '</span></div></div>';
+  let h = '<section class="dash-hero-banner"><div class="dash-hero-overlay"><div class="dash-hero-brand">' + logoHTML('lg') + '<div><h2>' + esc(state.shop.name) + '</h2><p>سامانه مدیریت پخش نهاده‌های کشاورزی</p></div></div><p class="dash-hero-slogan">رشد کشاورزی، آینده‌ای سبزتر…</p></div></section>';
 
   h += '<div class="dash-preset-row"><span class="muted small"><strong>بازه داشبورد:</strong></span><div class="chips scroll-chips">' +
     dashPresetDefs().map((p) => '<button type="button" class="chip' + (preset === p[0] ? ' active' : '') + '" data-action="dash-preset" data-value="' + p[0] + '">' + esc(p[1]) + '</button>').join('') + '</div></div>';
@@ -317,7 +339,7 @@ function viewDashboard() {
     h += '<div class="grid-2">';
     h += '<section class="card"><div class="card-head"><h3>' + icon('doc') + ' آخرین فاکتورهای فروش</h3><a class="link-arrow" href="#/sales">همه ' + icon('chevL') + '</a></div>';
     if (!lastSales.length) h += '<p class="muted pad">فاکتور تأییدشده‌ای ثبت نشده است.</p>';
-    else h += '<ul class="mini-list">' + lastSales.map((s) => { const cst = findCustomer(s.customerId); return '<li><a href="#/sales/' + s.id + '"><span class="mini-ic tone-green">' + icon('doc') + '</span><span><strong>فاکتور ' + esc(s.number) + ' — ' + esc(cst ? cst.name : '') + '</strong><small>' + fmtDate(s.date) + ' · ' + faNum(s.items.length) + ' قلم</small></span><strong>' + money(saleCalc(s).total) + '</strong></a></li>'; }).join('') + '</ul>';
+    else h += '<ul class="mini-list">' + lastSales.map((s) => { const cst = findCustomer(s.customerId); const tot = saleCalc(s).total; const paid = state.receipts.filter((r) => r.saleId === s.id && r.type === 'customer').reduce((a2, r) => a2 + (r.amount || 0), 0); const payBadge = tot > 0 && paid >= tot ? badge('تسویه‌شده', 'b-green') : paid > 0 ? badge('پرداخت ناقص', 'b-amber') : badge('باز', 'b-red'); return '<li><a href="#/sales/' + s.id + '"><span class="mini-ic tone-green">' + icon('doc') + '</span><span><strong>فاکتور ' + esc(s.number) + ' — ' + esc(cst ? cst.name : '') + '</strong><small>' + fmtDate(s.date) + ' · ' + faNum(s.items.length) + ' قلم</small></span><span class="mini-amt"><strong>' + money(tot) + '</strong>' + payBadge + '</span></a></li>'; }).join('') + '</ul>';
     h += '</section>';
     h += '<section class="card"><div class="card-head"><h3>' + icon('truck') + ' آخرین خریدها</h3><a class="link-arrow" href="#/purchases">همه ' + icon('chevL') + '</a></div>';
     if (!lastBuys.length) h += '<p class="muted pad">خریدی ثبت نشده است.</p>';
@@ -335,7 +357,7 @@ function viewDashboard() {
     }
     if (prefs.alerts && alerts.length) {
       side += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' هشدارهای مهم</h3><a class="link-arrow" href="#/alerts">همه ' + icon('chevL') + '</a></div><ul class="mini-list">';
-      alerts.slice(0, 5).forEach((a) => { side += '<li><a href="' + a.link + '"><span class="mini-ic tone-red">' + icon(a.type === 'expiry' ? 'clock' : a.type === 'cheque' ? 'doc' : a.type === 'overdue' ? 'alert' : 'box') + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
+      alerts.slice(0, 5).forEach((a) => { side += '<li><a href="' + a.link + '"><span class="mini-ic ' + (a.type === 'expiry' ? 'tone-amber' : a.type === 'cheque' ? 'tone-purple' : 'tone-red') + '">' + icon(a.type === 'expiry' ? 'clock' : a.type === 'cheque' ? 'doc' : a.type === 'overdue' ? 'alert' : 'box') + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
       side += '</ul></section>';
     }
     if (side) h += '<div class="grid-2">' + side + '</div>';
