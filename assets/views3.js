@@ -31,11 +31,10 @@ function viewMore() {
     settingsRow('landmark', 'blue', 'بانک‌ها و بستن صندوق', 'حساب بانکی جدید و تطابق روزانه صندوق', '#/accounting/banks') +
     settingsRow('receipt', 'amber', 'ثبت هزینه / درآمد', 'سند خودکار در دفتر', '#/accounting/ei') +
     settingsRow('chart', 'purple', 'گزارش‌های مالی', 'تراز، سود و زیان، ارزش افزوده', '#/accounting/reports'));
-  h += settingsGroup('shield', 'سیستم و پشتیبانی', 'کاربران، آموزش و تیکت‌های پشتیبانی', faNum(4) + ' بخش',
+  h += settingsGroup('shield', 'سیستم', 'کاربران، ورود اطلاعات و آموزش', faNum(3) + ' بخش',
     settingsRow('shield', 'red', 'کاربران و دسترسی‌ها', 'حساب کاربری و نقش‌ها', '#/settings/users') +
     settingsRow('upload', 'blue', 'ورود اطلاعات', 'کالاها و مشتریان با CSV یا Excel', '#/settings/import') +
-    settingsRow('book', 'purple', 'راهنما و آموزش', 'آموزش بخش‌های سامانه', '#/help') +
-    settingsRow('send', 'green', 'پشتیبانی', 'ثبت تیکت و پیگیری پاسخ کارشناسان', '#/support'));
+    settingsRow('book', 'purple', 'راهنما و آموزش', 'آموزش بخش‌های سامانه', '#/help'));
   h += settingsGroup('sliders', 'تنظیمات', 'حساب کاربری، فروشگاه، ظاهر و داشبورد', faNum(2) + ' بخش',
     settingsRow('sliders', 'gray', 'همه تنظیمات', 'حساب کاربری، قالب فاکتور، کاربران و انبار', '#/settings') +
     settingsRow('upload', 'green', 'ورود داده از فایل', 'کالاها و مشتریان با CSV یا Excel', '#/settings/import'));

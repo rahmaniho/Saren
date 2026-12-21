@@ -137,8 +137,6 @@ function ensureStateDefaults() {
   if (!state.clubLevels) state.clubLevels = defaultClubLevels();
   if (!state.clubRules) state.clubRules = defaultClubRules();
   if (!state.counters.cheque) state.counters.cheque = 1001;
-  if (!state.tickets) state.tickets = seedTicketsDefault();
-  if (!state.counters.ticket) state.counters.ticket = 10001;
   if (!state.lockPin) state.lockPin = '1234';
   if (!state.assets) state.assets = seedAssetsDefault();
   if (!state.fiscal) state.fiscal = {};
@@ -356,8 +354,8 @@ function seedState() {
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: seedCheques, visits: seedVisits, stockEvents: seedStockEvents, stockCounts: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
-    tickets: seedTicketsDefault(), lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
-    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005, ticket: 10004 },
+    lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
+    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005 },
   };
 }
 
@@ -443,6 +441,17 @@ function accountBalances() {
 
 /* ================= عملیات فروش ================= */
 function applyStockOut(items) {
+  // اعتبارسنجی موجودی پیش از هر کسر: فروش ناموفق نباید انبار را خالی کند
+  const needByProduct = {};
+  items.forEach((item) => {
+    if (!findProduct(item.productId)) throw new Error('کالا یافت نشد');
+    needByProduct[item.productId] = (needByProduct[item.productId] || 0) + (item.qty || 0);
+  });
+  Object.keys(needByProduct).forEach((pid) => {
+    const p = findProduct(pid);
+    const avail = (p.batches || []).reduce((a, b) => a + Math.max(0, b.qty || 0), 0);
+    if (avail < needByProduct[pid]) throw new Error('موجودی «' + p.name + '» کافی نیست');
+  });
   // FEFO: نزدیک‌ترین انقضاء اول خارج می‌شود — حیاتی برای سم و بذر
   items.forEach((item) => {
     const p = findProduct(item.productId);
@@ -1168,55 +1177,4 @@ function recordStockCount(lines, date, note) {
   }
   saveState();
   return rec;
-}
-
-/* ================= فاز ۴ (باقی‌مانده‌های دراور مرجع): پشتیبانی و تیکت‌ها ================= */
-function seedTicketsDefault() {
-  return [
-    {
-      id: 'TK10001', number: '10001', title: 'چاپ فاکتور فروش روی کاغذ A5 انجام نمی‌شود', category: 'چاپ و فاکتور', priority: 'عادی',
-      status: 'باز', date: addDaysISO(-3), customer: 'ساران',
-      messages: [
-        { from: 'user', text: 'سلام، وقتی قالب را روی A5 می‌گذارم خروجی چاپ به‌هم‌ریخته است. راهنمایی می‌کنید؟', date: addDaysISO(-3) },
-        { from: 'support', text: 'سلام و وقت بخیر. اندازه کاغذ را در تنظیمات قالب فاکتور روی A5 افقی بگذارید و یک بار پیش‌نمایش را باز کنید. اگر باز هم به‌هم‌ریخت، فایل PDF خروجی را همین‌جا ضمیمه کنید.', date: addDaysISO(-2) },
-      ],
-    },
-    {
-      id: 'TK10002', number: '10002', title: 'محاسبه مالیات ارزش افزوده در گزارش دوره', category: 'حسابداری', priority: 'فوری',
-      status: 'در حال بررسی', date: addDaysISO(-6), customer: 'ساران',
-      messages: [
-        { from: 'user', text: 'در گزارش ارزش افزوده، مالیات خریدِ برگشت از خرید کسر نمی‌شود. مال سال قبل است؟', date: addDaysISO(-6) },
-        { from: 'support', text: 'بررسی شد: برگشت از خرید اعتبار مالیاتی را برمی‌گرداند و در سند آن (بستانکار ۱۱۰۷) دیده می‌شود. اگر بازه گزارش را روی تاریخ برگشت بگذارید درست محاسبه می‌شود.', date: addDaysISO(-5) },
-      ],
-    },
-    {
-      id: 'TK10003', number: '10003', title: 'افزودن ستون «شماره بچ» به خروجی اکسل موجودی', category: 'گزارش‌ها', priority: 'کم',
-      status: 'حل‌شده', date: addDaysISO(-12), customer: 'ساران',
-      messages: [
-        { from: 'user', text: 'برای انبارگردانی دستی، خروجی موجودی با ستون بچ لازم داریم.', date: addDaysISO(-12) },
-        { from: 'support', text: 'در نسخه جدید اضافه شد؛ از گزارش انبار، خروجی Excel بگیرید (ستون بچ و انقضاء دارد).', date: addDaysISO(-10) },
-      ],
-    },
-  ];
-}
-function createTicket(data) {
-  if (!state.counters.ticket) state.counters.ticket = 10001;
-  const num = String(state.counters.ticket++);
-  const tk = {
-    id: 'TK' + num, number: num, title: data.title || 'بدون موضوع', category: data.category || 'عمومی',
-    priority: data.priority || 'عادی', status: 'باز', date: todayISO(), customer: (state.shop && state.shop.name) || 'ساران',
-    messages: [{ from: 'user', text: data.text || '', date: todayISO() }],
-  };
-  state.tickets.push(tk);
-  saveState();
-  return tk;
-}
-function ticketReply(id, text, status) {
-  const tk = (state.tickets || []).find((t) => t.id === id);
-  if (!tk) throw new Error('تیکت یافت نشد');
-  if (text && text.trim()) tk.messages.push({ from: 'support', text: text.trim(), date: todayISO() });
-  if (status) tk.status = status;
-  else if (tk.status === 'حل‌شده') tk.status = 'باز';
-  saveState();
-  return tk;
 }
