@@ -10,6 +10,8 @@ const ui = {
   customFrom: '', customTo: '', drillAccount: '',
   importKind: 'کالاها', importRows: null, importFileName: '',
   preselectCustomer: '', preselectProduct: '', preselectSupplier: '',
+  preselectInst: null, preselectPurchaseItems: null,
+  dashPreset: 'thisMonth', dashMoreOpen: false,
 };
 
 /* ---------- کامپوننت‌های مشترک ---------- */
@@ -89,56 +91,140 @@ function jalaliMonthRanges6() {
   }
   return months;
 }
-function dashSquareKPIHTML() {
+function dashPresetDefs() {
+  return [['today', 'امروز'], ['7d', '۷ روز اخیر'], ['30d', '۳۰ روز اخیر'], ['thisMonth', 'این ماه']];
+}
+function dashRange(preset) {
+  const rd = rangeDates(preset, {});
+  const len = Math.max(0, Math.round((Date.parse(rd.to) - Date.parse(rd.from)) / 86400000));
+  const prevTo = addDaysISO(-1, rd.from);
+  const prevFrom = addDaysISO(-len, prevTo);
+  return { from: rd.from, to: rd.to, prevFrom, prevTo };
+}
+function faDecStr(n) {
+  return String(n).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]).replace('.', '٫');
+}
+function dashDelta(cur, prev, goodWhenUp) {
+  if (!prev) return '<span class="kpi-delta neutral">—</span>';
+  const pct = Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
+  const up = pct >= 0;
+  const cls = pct === 0 ? 'neutral' : (up === !!goodWhenUp ? 'up' : 'down');
+  return '<span class="kpi-delta ' + cls + '">' + (up ? '▲' : '▼') + ' ' + faDecStr(Math.abs(pct)) + '٪</span>';
+}
+function dashBentoKpisHTML() {
+  const preset = ui.dashPreset || 'thisMonth';
+  const R = dashRange(preset);
+  const cur = periodStats('custom', { from: R.from, to: R.to });
+  const prev = periodStats('custom', { from: R.prevFrom, to: R.prevTo });
+  const t = todayISO(), yest = addDaysISO(-1);
+  const salesToday = periodStats('custom', { from: t, to: t });
+  const salesYest = periodStats('custom', { from: yest, to: yest });
+  const months6 = jalaliMonthRanges6();
+  const monthNow = periodStats('custom', { from: months6[5].from, to: months6[5].to });
+  const monthPrev = periodStats('custom', { from: months6[4].from, to: months6[4].to });
+  const buysBetween = (from, to) => state.purchases.filter((p) => p.date >= from && p.date <= to);
+  const buysToday = buysBetween(t, t), buysYest = buysBetween(yest, yest);
+  const buySum = (arr) => arr.reduce((a, p) => a + purchaseCalc(p).total, 0);
   const balMap = accountBalances();
   const cash = balanceOf('1101', balMap) + balanceOf('1102', balMap);
-  const cashCard = (label, value, sub, ic, tone) =>
-    '<div class="sq-kpi"><span class="sq-ic tone-' + tone + '">' + icon(ic) + '</span><span class="sq-label">' + label + '</span><strong class="sq-value" title="' + money(value) + '">' + money(value) + '</strong><small class="sq-sub">' + sub + '</small></div>';
   const stockVal = state.products.reduce((a, p2) => a + batchCostValue(p2), 0);
-  return '<div class="sq-kpis">' +
-    cashCard('نقد و بانک', cash, 'صندوق ' + money(balanceOf('1101', balMap)), 'wallet', 'green') +
-    cashCard('بدهی به تأمین‌کنندگان', totalSupplierDebt(), faNum(state.suppliers.length) + ' تأمین‌کننده', 'truck', 'amber') +
-    cashCard('طلب از مشتریان', totalCustomerDebt(), 'مانده حساب دریافتنی', 'users', 'blue') +
-    cashCard('ارزش موجودی کالا', stockVal, 'بهای تمام‌شده انبار', 'box', 'purple') +
+  const debtors = state.customers.filter((c) => customerBalance(c.id) > 0).length;
+  const curLabel = (dashPresetDefs().find((p) => p[0] === preset) || [])[1] || '';
+  const card = (ic, tone, label, value, deltaHtml, sub, href) =>
+    '<a class="bento-kpi" href="' + href + '"><span class="bento-ic tone-' + tone + '">' + icon(ic) + '</span><span class="bento-main"><span class="bento-label">' + label + '</span><strong class="bento-value" title="' + money(value) + '">' + money(value) + '</strong><span class="bento-sub">' + (deltaHtml || '') + '<small>' + sub + '</small></span></span></a>';
+  return '<div class="bento-grid">' +
+    card('trend', 'green', 'فروش امروز', salesToday.netRev, dashDelta(salesToday.netRev, salesYest.netRev, true), faNum(salesToday.count) + ' فاکتور · دلتا از دیروز', '#/sales') +
+    card('chart', 'blue', 'فروش این ماه', monthNow.netRev, dashDelta(monthNow.netRev, monthPrev.netRev, true), faNum(monthNow.count) + ' فاکتور · دلتا از ماه قبل', '#/sales') +
+    card('truck', 'amber', 'خرید امروز', buySum(buysToday), dashDelta(buySum(buysToday), buySum(buysYest), false), faNum(buysToday.length) + ' سفارش · دلتا از دیروز', '#/purchases') +
+    card('wallet', 'purple', 'سود ناخالص ' + curLabel, cur.grossProfit, dashDelta(cur.grossProfit, prev.grossProfit, true), 'حاشیه سود ' + faNum(Math.round(cur.margin)) + '٪', '#/reports') +
+    card('users', 'red', 'مطالبات مشتریان', totalCustomerDebt(), '', faNum(debtors) + ' مشتری بدهکار', '#/customers') +
+    card('truck', 'amber', 'بدهی تأمین‌کنندگان', totalSupplierDebt(), '', faNum(state.suppliers.length) + ' تأمین‌کننده', '#/suppliers') +
+    card('box', 'purple', 'ارزش موجودی انبار', stockVal, '', faNum(state.products.length) + ' قلم کالا', '#/products') +
+    card('wallet', 'green', 'نقد و بانک', cash, '', 'صندوق ' + money(balanceOf('1101', balMap)) + ' + بانک ' + money(balanceOf('1102', balMap)), '#/cash') +
     '</div>';
 }
-function dashPeriodPerfHTML() {
-  // عملکرد دوره: درآمد/هزینه/سود این ماه + نمودار ۶ ماه اخیر
-  const agg = journalAgg('thisMonth', {});
-  let income = 0, cogs = 0, exp = 0;
-  Object.values(agg).forEach((a) => {
-    const t = accountType(a.code);
-    if (t === 'income' || t === 'contra-income') income += -(a.debit - a.credit);
-    if (t === 'cogs' || t === 'contra-cogs') cogs += a.netDebit;
-    if (t === 'expense') exp += a.netDebit;
+function dashDailyChartHTML(preset) {
+  const R = dashRange(preset);
+  let days = [];
+  let d = R.from, guard = 0;
+  while (d <= R.to && guard++ < 40) { days.push(d); d = addDaysISO(1, d); }
+  if (days.length < 2) { days = []; for (let i = 6; i >= 0; i--) days.push(addDaysISO(-i)); }
+  const vals = days.map((iso) => state.sales.filter((s) => s.status === 'تأییدشده' && s.date === iso)
+    .reduce((a, s) => a + (s.kind === 'return' ? -saleCalc(s).revenue : saleCalc(s).revenue), 0));
+  const max = Math.max.apply(null, [1].concat(vals.map((v) => Math.abs(v))));
+  const total = vals.reduce((a, b) => a + b, 0);
+  return '<section class="card"><div class="card-head"><h3>' + icon('chart') + ' نمودار فروش روزانه</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>' +
+    '<div class="legend-row"><span><i class="dot deep"></i>فروش خالص بازه نمودار: <strong>' + money(total) + '</strong></span></div>' +
+    '<div class="bars">' + days.map((iso, i) => {
+      const v = vals[i];
+      const lab = fmtDate(iso).split('/').slice(1).join('/');
+      return '<div class="bar-col" title="' + fmtDate(iso) + ' — ' + money(v) + '"><span class="bar-val">' + (v ? (Math.abs(v) >= 1000000 ? faNum(Math.round(v / 1000000)) + ' م' : faNum(Math.round(v / 1000)) + ' هـ') : '') + '</span><div class="bar' + (v < 0 ? ' neg' : '') + '" style="height:' + Math.max(3, Math.round(Math.abs(v) / max * 100)) + '%"></div><span class="bar-lab">' + esc(lab) + '</span></div>';
+    }).join('') + '</div>' +
+    '<p class="muted tiny">فروش خالص روزانه بدون مالیات ارزش افزوده؛ میله قرمز یعنی برگشت آن روز بیشتر بوده است.</p></section>';
+}
+function dashMonthlySeries() {
+  return jalaliMonthRanges6().map((mo) => {
+    const st = periodStats('custom', { from: mo.from, to: mo.to });
+    return { label: mo.label, sales: st.netRev, buys: st.purchasesTotal, gross: st.grossProfit };
   });
-  const profit = income - cogs - exp;
-  const months = jalaliMonthRanges6();
-  const series = months.map((mo) => {
-    let inc = 0, cost = 0;
-    state.journal.forEach((j) => {
-      if (j.date < mo.from || j.date > mo.to) return;
-      j.lines.forEach((l) => {
-        const t = accountType(l.code);
-        if (t === 'income' || t === 'contra-income') inc += -(l.debit - l.credit);
-        if (t === 'cogs' || t === 'contra-cogs' || t === 'expense') cost += (l.debit || 0) - (l.credit || 0);
-      });
+}
+function dashBuySellHTML(series) {
+  const max = Math.max.apply(null, [1].concat(series.reduce((a, x) => a.concat([Math.abs(x.sales), Math.abs(x.buys)]), [])));
+  const totS = series.reduce((a, x) => a + x.sales, 0);
+  const totB = series.reduce((a, x) => a + x.buys, 0);
+  return '<section class="card"><div class="card-head"><h3>' + icon('trend') + ' مقایسه خرید و فروش ماهانه</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>' +
+    '<div class="legend-row"><span><i class="dot deep"></i>فروش خالص <strong>' + money(totS) + '</strong></span><span><i class="dot accent"></i>خرید <strong>' + money(totB) + '</strong></span></div>' +
+    '<div class="gb-bars">' + series.map((x) => '<div class="gb-col" title="' + esc(x.label) + ' — فروش ' + money(x.sales) + ' · خرید ' + money(x.buys) + '"><div class="gb-pair"><span class="gb-bar sell" style="height:' + Math.max(3, Math.round(Math.abs(x.sales) / max * 100)) + '%"></span><span class="gb-bar buy" style="height:' + Math.max(3, Math.round(Math.abs(x.buys) / max * 100)) + '%"></span></div><span class="bar-lab">' + esc(x.label) + '</span></div>').join('') + '</div>' +
+    '<p class="muted tiny">۶ ماه اخیر شمسی — میله سبز فروش خالص، میله طلایی خریدها.</p></section>';
+}
+function dashGrossMonthlyHTML(series) {
+  const max = Math.max.apply(null, [1].concat(series.map((x) => Math.abs(x.gross))));
+  const total = series.reduce((a, x) => a + x.gross, 0);
+  return '<section class="card"><div class="card-head"><h3>' + icon('chart') + ' سود ناخالص ماهانه</h3><a class="link-arrow" href="#/accounting/reports" data-action="goto-finance" data-value="profit">سود و زیان ' + icon('chevL') + '</a></div>' +
+    '<div class="legend-row"><span>جمع ۶ ماه: <strong class="' + (total < 0 ? 'text-danger' : 'text-green') + '">' + money(total) + '</strong></span></div>' +
+    '<div class="bars">' + series.map((x) => '<div class="bar-col" title="' + esc(x.label) + ' — سود ناخالص ' + money(x.gross) + '"><span class="bar-val">' + (x.gross ? faNum(Math.round(x.gross / 1000000)) + ' م' : '') + '</span><div class="bar' + (x.gross < 0 ? ' neg' : '') + '" style="height:' + Math.max(3, Math.round(Math.abs(x.gross) / max * 100)) + '%"></div><span class="bar-lab">' + esc(x.label) + '</span></div>').join('') + '</div>' +
+    '<p class="muted tiny">سود ناخالص هر ماه = درآمد خالص منهای بهای تمام‌شده همان ماه.</p></section>';
+}
+function dashCategoryMixHTML(preset) {
+  const R = dashRange(preset);
+  const order = ['کود', 'سم', 'بذر'];
+  const cats = {};
+  state.sales.filter((s) => s.status === 'تأییدشده' && s.date >= R.from && s.date <= R.to).forEach((s) => {
+    const sign = s.kind === 'return' ? -1 : 1;
+    (s.items || []).forEach((i) => {
+      const p = findProduct(i.productId);
+      const c = (p && p.category) || i.category || 'سایر';
+      cats[c] = (cats[c] || 0) + sign * i.qty * i.unitPrice;
     });
-    return { label: mo.label, income: inc, cost, profit: inc - cost };
   });
-  const all = series.map((x) => x.income).concat(series.map((x) => x.cost)).concat(series.map((x) => x.profit));
-  const max = Math.max(1, ...all.map(Math.abs));
-  const W = 320, H = 120, midY = H / 2;
-  const line = (key) => series.map((x, i) => ((i / (series.length - 1)) * (W - 16) + 8) + ',' + (midY - (x[key] / max) * (midY - 8))).join(' ');
-  const svg = '<svg class="perf-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
-    '<line x1="0" y1="' + midY + '" x2="' + W + '" y2="' + midY + '" stroke="#e2e8f0" stroke-width="1"/>' +
-    '<polyline points="' + line('income') + '" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>' +
-    '<polyline points="' + line('cost') + '" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>' +
-    '<polyline points="' + line('profit') + '" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/></svg>';
-  const axis = '<div class="perf-axis">' + series.map((x) => '<span>' + esc(x.label) + '</span>').join('') + '</div>';
-  return '<section class="card perf-card"><div class="card-head"><h3>' + icon('chart') + ' عملکرد دوره</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>' +
-    '<div class="perf-legend"><span><i class="dot green"></i> درآمد <strong>' + money(income) + '</strong></span><span><i class="dot red"></i> هزینه <strong>' + money(cogs + exp) + '</strong></span><span><i class="dot blue"></i> سود <strong class="' + (profit < 0 ? 'text-danger' : 'text-green') + '">' + money(profit) + '</strong></span></div>' +
-    svg + axis + '</section>';
+  const keys = order.concat(Object.keys(cats).filter((c) => order.indexOf(c) < 0));
+  const total = keys.reduce((a, c) => a + Math.max(cats[c] || 0, 0), 0);
+  const colors = { 'کود': 'var(--cat-fertilizer)', 'سم': 'var(--cat-pesticide)', 'بذر': 'var(--cat-seed)' };
+  const r = 54, C = 2 * Math.PI * r;
+  let off = 0, segs = '';
+  if (total > 0) {
+    keys.forEach((c) => {
+      const v = Math.max(cats[c] || 0, 0);
+      if (!v) return;
+      const len = (v / total) * C;
+      segs += '<circle cx="70" cy="70" r="' + r + '" fill="none" style="stroke:' + (colors[c] || 'var(--accent)') + ';stroke-width:21;stroke-dasharray:' + len.toFixed(1) + ' ' + (C - len).toFixed(1) + ';stroke-dashoffset:' + (-off).toFixed(1) + '" transform="rotate(-90 70 70)"/>';
+      off += len;
+    });
+  } else {
+    segs = '<circle cx="70" cy="70" r="' + r + '" fill="none" style="stroke:var(--border);stroke-width:21"/>';
+  }
+  const legend = keys.map((c) => {
+    const v = Math.max(cats[c] || 0, 0);
+    const pct = total > 0 ? Math.round(v / total * 100) : 0;
+    return '<div class="donut-leg"><span class="dot" style="background:' + (colors[c] || 'var(--accent)') + '"></span><span>' + esc(c) + '</span><span class="dl-pct">' + faNum(pct) + '٪</span><strong>' + money(v) + '</strong></div>';
+  }).join('');
+  const presetLabel = (dashPresetDefs().find((p) => p[0] === preset) || [])[1] || '';
+  return '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' ترکیب فروش کود، سم و بذر</h3><span class="muted tiny">' + esc(presetLabel) + '</span></div>' +
+    '<div class="donut-wrap"><svg class="donut-svg" viewBox="0 0 140 140">' + segs +
+    '<text x="70" y="66" text-anchor="middle" font-size="10.5" style="fill:var(--muted)">' + esc(presetLabel) + '</text>' +
+    '<text x="70" y="84" text-anchor="middle" font-size="13" style="fill:var(--text);font-weight:800">' + faNum(Math.round(total / 1000000)) + ' م.ت</text></svg>' +
+    '<div class="donut-legend">' + legend + '</div></div>' +
+    '<p class="muted tiny">بر مبنای مبلغ اقلام فاکتورهای تأییدشده بازه انتخابی (پیش از تخفیف و مالیات).</p></section>';
 }
 function dashTodaySalesHTML() {
   const t = todayISO();
@@ -164,47 +250,29 @@ function dashTodaySalesHTML() {
   return h + '</section>';
 }
 function viewDashboard() {
-  const m = periodStats('thisMonth');
-  const all = periodStats('all');
+  const preset = ui.dashPreset || 'thisMonth';
   const alerts = alertsList();
   const suggestions = reorderCalculations().filter((r) => r.suggested > 0).slice(0, 4);
   const prefs = state.dashboardPrefs;
   const custNew = state.customers.filter((c) => inRange(c.createdDate || addDaysISO(-10), 'thisMonth')).length;
-
-  // نمودار ۷ روز اخیر
-  let maxDay = 1;
-  const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const iso = addDaysISO(-i);
-    const rev = state.sales.filter((s) => s.status === 'تأییدشده' && s.date === iso)
-      .reduce((a, s) => a + (s.kind === 'return' ? -saleCalc(s).revenue : saleCalc(s).revenue), 0);
-    maxDay = Math.max(maxDay, rev);
-    days.push({ iso, rev, label: fmtDate(iso).split('/').slice(1).join('/') });
-  }
+  const series = dashMonthlySeries();
 
   let h = '<div class="dash-hero card">';
   h += '<div class="dash-hero-right">' + logoHTML('lg') + '<div><h2>' + esc(state.shop.name) + '</h2><p>شرکت پخش کود، سم و بذرهای کشاورزی</p></div></div>';
   h += '<div class="dash-hero-left">' + badge('امروز: ' + fmtDate(todayISO()), 'b-green') + '<span class="muted small">' + esc(state.user.name) + ' — ' + esc(state.user.role || 'مدیر') + '</span></div></div>';
 
+  h += '<div class="dash-preset-row"><span class="muted small"><strong>بازه داشبورد:</strong></span><div class="chips scroll-chips">' +
+    dashPresetDefs().map((p) => '<button type="button" class="chip' + (preset === p[0] ? ' active' : '') + '" data-action="dash-preset" data-value="' + p[0] + '">' + esc(p[1]) + '</button>').join('') + '</div></div>';
+
   if (alerts.length) {
     h += '<a class="alert-banner" href="#/alerts">' + icon('bell') + '<span><strong>' + faNum(alerts.length) + ' هشدار فعال</strong> — موجودی کم، انقضای نزدیک، چک و مطالبات سررسیدگذشته را بررسی کنید.</span>' + icon('chevL') + '</a>';
   }
 
-  if (prefs.salesKpi) {
-    h += '<section class="grid-kpi">';
-    h += statCard('trend', 'فروش خالص این ماه', money(m.netRev), 'green');
-    h += statCard('wallet', 'بهای تمام‌شده', money(m.cogs), 'amber');
-    h += statCard('chart', 'سود ناخالص', money(m.grossProfit), 'blue', 'حاشیه سود ' + faNum(Math.round(m.margin)) + '٪');
-    h += statCard('percent', 'حاشیه سود', faNum(Math.round(m.margin)) + '٪', 'purple', 'متوسط فاکتور: ' + money(m.avgInvoice));
-    h += statCard('cart', 'تعداد فروش', faNum(m.count), 'gray', 'برگشت از فروش: ' + faNum(m.returnCount));
-    h += statCard('undo', 'نرخ برگشت', faNum(Math.round(m.returnRate)) + '٪', 'red', 'برگشت این ماه: ' + money(m.retRev));
-    h += '</section>';
-  }
+  if (prefs.salesKpi) h += dashBentoKpisHTML();
 
   if (prefs.profitChart) {
-    h += '<section class="card chart-card"><div class="card-head"><h3>' + icon('chart') + ' فروش ۷ روز اخیر</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>';
-    h += '<div class="bars">' + days.map((d) => '<div class="bar-col" title="' + money(d.rev) + '"><span class="bar-val">' + (d.rev ? faNum(Math.round(d.rev / 1000000)) + ' م' : '') + '</span><div class="bar" style="height:' + Math.max(3, Math.round((d.rev / maxDay) * 100)) + '%"></div><span class="bar-lab">' + esc(d.label) + '</span></div>').join('') + '</div>';
-    h += '<p class="muted tiny">مبالغ به میلیون تومان — فروش خالص روزانه (بدون مالیات)</p></section>';
+    h += '<div class="grid-2 dash-charts">' + dashDailyChartHTML(preset) + dashCategoryMixHTML(preset) + '</div>';
+    h += '<div class="grid-2 dash-charts">' + dashBuySellHTML(series) + dashGrossMonthlyHTML(series) + '</div>';
   }
 
   h += '<div class="grid-2">';
@@ -217,16 +285,13 @@ function viewDashboard() {
   }
   if (prefs.purchases) {
     h += '<section class="card sum-card"><div class="card-head"><h3>' + icon('wallet') + ' خرید و مالی</h3></div>';
-    h += sumRow('مجموع خرید (همه):', money(all.purchasesTotal));
+    h += sumRow('مجموع خرید (همه):', money(periodStats('all').purchasesTotal));
     h += sumRow('تعداد سفارش خرید:', faNum(state.purchases.length));
     h += sumRow('بدهی به تأمین‌کنندگان:', money(totalSupplierDebt()), 'text-danger');
     h += '<a class="btn btn-ghost btn-sm" href="#/purchases">مشاهده خریدها</a></section>';
   }
   h += '</div>';
 
-  h += dashSquareKPIHTML();
-  h += dashPeriodPerfHTML();
-  // ناموجودها و بدهی تأمین‌کنندگان (مثل عکس داشبورد مرجع)
   {
     const outList = state.products.filter((p2) => productStock(p2) <= 0);
     if (outList.length) {
@@ -246,10 +311,34 @@ function viewDashboard() {
     }
   }
 
-  if (prefs.alerts && alerts.length) {
-    h += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' هشدارهای مهم</h3><a class="link-arrow" href="#/alerts">همه ' + icon('chevL') + '</a></div><ul class="mini-list">';
-    alerts.slice(0, 5).forEach((a) => { h += '<li><a href="' + a.link + '"><span class="mini-ic tone-red">' + icon(a.type === 'expiry' ? 'clock' : a.type === 'cheque' ? 'doc' : a.type === 'overdue' ? 'alert' : 'box') + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
-    h += '</ul></section>';
+  {
+    const lastSales = state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده').slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    const lastBuys = state.purchases.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    h += '<div class="grid-2">';
+    h += '<section class="card"><div class="card-head"><h3>' + icon('doc') + ' آخرین فاکتورهای فروش</h3><a class="link-arrow" href="#/sales">همه ' + icon('chevL') + '</a></div>';
+    if (!lastSales.length) h += '<p class="muted pad">فاکتور تأییدشده‌ای ثبت نشده است.</p>';
+    else h += '<ul class="mini-list">' + lastSales.map((s) => { const cst = findCustomer(s.customerId); return '<li><a href="#/sales/' + s.id + '"><span class="mini-ic tone-green">' + icon('doc') + '</span><span><strong>فاکتور ' + esc(s.number) + ' — ' + esc(cst ? cst.name : '') + '</strong><small>' + fmtDate(s.date) + ' · ' + faNum(s.items.length) + ' قلم</small></span><strong>' + money(saleCalc(s).total) + '</strong></a></li>'; }).join('') + '</ul>';
+    h += '</section>';
+    h += '<section class="card"><div class="card-head"><h3>' + icon('truck') + ' آخرین خریدها</h3><a class="link-arrow" href="#/purchases">همه ' + icon('chevL') + '</a></div>';
+    if (!lastBuys.length) h += '<p class="muted pad">خریدی ثبت نشده است.</p>';
+    else h += '<ul class="mini-list">' + lastBuys.map((p) => { const sup = findSupplier(p.supplierId); return '<li><a href="#/purchases/' + p.id + '"><span class="mini-ic tone-amber">' + icon('truck') + '</span><span><strong>خرید ' + esc(p.number || '') + ' — ' + esc(sup ? sup.name : '') + '</strong><small>' + fmtDate(p.date) + ' · ' + faNum(p.items.length) + ' قلم</small></span><strong>' + money(purchaseCalc(p).total) + '</strong></a></li>'; }).join('') + '</ul>';
+    h += '</section></div>';
+  }
+
+  {
+    const debtors = state.customers.map((c) => ({ c, bal: customerBalance(c.id) })).filter((x) => x.bal > 0).sort((a, b) => b.bal - a.bal).slice(0, 5);
+    let side = '';
+    if (debtors.length) {
+      side += '<section class="card"><div class="card-head"><h3>' + icon('users') + ' بزرگترین بدهکاران</h3><a class="link-arrow" href="#/customers">مشتریان ' + icon('chevL') + '</a></div><ul class="mini-list">';
+      debtors.forEach((x) => { side += '<li><a href="#/customers/' + x.c.id + '"><span class="mini-ic tone-red">' + icon('user') + '</span><span><strong>' + esc(x.c.name) + '</strong><small>مانده بدهی به شرکت</small></span><strong class="text-danger">' + money(x.bal) + '</strong></a></li>'; });
+      side += '</ul></section>';
+    }
+    if (prefs.alerts && alerts.length) {
+      side += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' هشدارهای مهم</h3><a class="link-arrow" href="#/alerts">همه ' + icon('chevL') + '</a></div><ul class="mini-list">';
+      alerts.slice(0, 5).forEach((a) => { side += '<li><a href="' + a.link + '"><span class="mini-ic tone-red">' + icon(a.type === 'expiry' ? 'clock' : a.type === 'cheque' ? 'doc' : a.type === 'overdue' ? 'alert' : 'box') + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
+      side += '</ul></section>';
+    }
+    if (side) h += '<div class="grid-2">' + side + '</div>';
   }
 
   if (suggestions.length) {
@@ -258,7 +347,6 @@ function viewDashboard() {
     h += '</ul></section>';
   }
 
-  // جریان نقدینگی این ماه (صندوق + بانک)
   {
     const rd = rangeDates('thisMonth', {});
     let cashIn = 0, cashOut = 0;
@@ -272,7 +360,6 @@ function viewDashboard() {
     h += sumRow('خالص جریان نقد:', money(cashIn - cashOut), cashIn - cashOut >= 0 ? 'text-green' : 'text-danger');
     h += '</section>';
   }
-  // بیشترین هزینه‌ها (این ماه، از دفتر)
   {
     const agg = journalAgg('thisMonth', {});
     const exps = Object.values(agg).filter((a) => (ACCOUNTS[a.code] || (state.customAccounts || {})[a.code] || {}).type === 'expense' && a.netDebit > 0)
@@ -286,7 +373,6 @@ function viewDashboard() {
       h += '</div></section>';
     }
   }
-  // آخرین فعالیت‌ها (اسناد اخیر)
   {
     const acts = state.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     if (acts.length) {
@@ -317,6 +403,7 @@ function viewDashboard() {
   }
   return h;
 }
+
 function sumRow(label, value, cls) {
   return '<div class="sum-row"><span>' + esc(label) + '</span><strong class="' + (cls || 'text-green') + '">' + value + '</strong></div>';
 }
