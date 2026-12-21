@@ -121,6 +121,8 @@ function ensureStateDefaults() {
   if (!state.tickets) state.tickets = seedTicketsDefault();
   if (!state.counters.ticket) state.counters.ticket = 10001;
   if (!state.lockPin) state.lockPin = '1234';
+  if (!state.assets) state.assets = seedAssetsDefault();
+  if (!state.fiscal) state.fiscal = {};
   if (state.user && !state.user.password) state.user.password = '123456';
 }
 function migrateV1(old) {
@@ -335,7 +337,7 @@ function seedState() {
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: seedCheques, visits: seedVisits, stockEvents: seedStockEvents, stockCounts: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
-    tickets: seedTicketsDefault(), lockPin: '1234',
+    tickets: seedTicketsDefault(), lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
     counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005, ticket: 10004 },
   };
 }
@@ -367,6 +369,16 @@ function purchaseCalc(p) {
 const saleCogs = (s) => (s.items || []).reduce((a, i) => a + (i.allocations || []).reduce((x, al) => x + al.qty * al.unitCost, 0), 0);
 const salePaid = (saleId) => state.receipts.filter((r) => r.type === 'customer' && r.saleId === saleId).reduce((a, r) => a + r.amount, 0);
 const saleRemaining = (s) => (s.kind === 'return' ? saleCalc(s).total - salePaid(s.id) : saleCalc(s).total - salePaid(s.id));
+function saleInstallments(s) {
+  // وضعیت هر قسط از روی مجموع دریافتی‌های فاکتور اشتقاق می‌شود (تخصیص به ترتیب سررسید)
+  if (!s || !s.installments || !s.installments.length) return [];
+  let remain = salePaid(s.id);
+  return s.installments.map((inst) => {
+    const paid = Math.min(inst.amount, Math.max(remain, 0));
+    remain -= paid;
+    return { no: inst.no, dueDate: inst.dueDate, amount: inst.amount, paidAmount: paid, remaining: inst.amount - paid, status: paid >= inst.amount ? 'تسویه‌شده' : paid > 0 ? 'نیمه‌پرداخت' : 'باز' };
+  });
+}
 const purchasePaid = (pid) => state.receipts.filter((r) => r.type === 'supplier' && r.purchaseId === pid).reduce((a, r) => a + r.amount, 0);
 
 function customerBalance(cid) {
@@ -450,6 +462,17 @@ function postSaleJournal(s) {
 function createSale(data, confirmed) {
   const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
   s.number = String(state.counters.sale++);
+  const instN = parseInt(data && data.installmentsCount, 10) || 1;
+  if (instN > 1 && s.kind === 'sale') {
+    const tot = saleCalc(s).total;
+    const base = Math.floor(tot / instN);
+    const firstTerm = parseInt(data && data.termDays, 10) || 30;
+    s.installments = [];
+    for (let ii = 0; ii < instN; ii++) {
+      s.installments.push({ no: ii + 1, dueDate: addDaysISO(firstTerm + ii * 30, s.date), amount: ii === instN - 1 ? tot - base * (instN - 1) : base });
+    }
+    s.dueDate = s.installments[instN - 1].dueDate;
+  }
   if (confirmed) { applyStockOut(s.items); s.items.forEach((i) => recordStockEvent(i.productId, 'فروش', -i.qty, 'فاکتور ' + s.number)); }
   state.sales.push(s);
   if (confirmed) postSaleJournal(s);
@@ -1021,6 +1044,72 @@ function adjustBatch(productId, batchNo, delta, reason) {
   }
   saveState();
   return { applied, before, after, product: p, batch: b };
+}
+function seedAssetsDefault() {
+  return [
+    { id: 'A1', name: 'تجهیزات و قفسه‌بندی فروشگاه', code: '1201', cost: 48000000, lifeMonths: 60, monthsDone: 24, accumulated: 19200000, startDate: addDaysISO(-720) },
+    { id: 'A2', name: 'وانت نیسان تک‌سوز (حمل کود و سم)', code: '1202', cost: 620000000, lifeMonths: 84, monthsDone: 9, accumulated: 66428571, startDate: addDaysISO(-270) },
+    { id: 'A3', name: 'یخچال و قفسه سموم انبار', code: '1201', cost: 95000000, lifeMonths: 96, monthsDone: 0, accumulated: 0, startDate: addDaysISO(-60) },
+  ];
+}
+function runDepreciation(date) {
+  // استهلاک خط مستقیم یک دوره برای همه دارایی‌ها: بدهکار ۵۹۰۱ / بستانکار ۱۲۰۳ استهلاک انباشته
+  date = date || todayISO();
+  let total = 0, count = 0;
+  (state.assets || []).forEach((a) => {
+    const life = Math.max(1, a.lifeMonths || 60);
+    if ((a.monthsDone || 0) >= life) return;
+    const monthly = Math.round((a.cost || 0) / life);
+    const amount = Math.min(monthly, (a.cost || 0) - (a.accumulated || 0));
+    if (amount <= 0) return;
+    a.accumulated = (a.accumulated || 0) + amount;
+    a.monthsDone = (a.monthsDone || 0) + 1;
+    a.lastDep = date;
+    total += amount; count++;
+  });
+  if (total > 0) postJournal(date, 'استهلاک دارایی‌های ثابت دوره (' + faNum(count) + ' قلم)', [{ code: '5901', debit: total }, { code: '1203', credit: total }], 'استهلاک', 'استهلاک دوره‌ای');
+  saveState();
+  return { total, count };
+}
+function postOpeningVoucher(date, entries) {
+  // entries: [{code, amount, side:'debit'|'credit'}] — مانده طرف مقابل خودکار روی ۳۱۰۴ (مانده افتتاحیه)
+  const lines = []; let d = 0, c = 0;
+  (entries || []).forEach((e) => {
+    if (!e.code || !e.amount) return;
+    if (e.side === 'debit') { lines.push({ code: e.code, debit: e.amount }); d += e.amount; }
+    else { lines.push({ code: e.code, credit: e.amount }); c += e.amount; }
+  });
+  if (!lines.length) return null;
+  const diff = d - c;
+  if (diff > 0) lines.push({ code: '3104', credit: diff });
+  else if (diff < 0) lines.push({ code: '3104', debit: -diff });
+  postJournal(date || todayISO(), 'سند افتتاحیه — ثبت مانده‌های اول دوره', lines, 'افتتاحیه', 'سند افتتاحیه');
+  saveState();
+  return { lines: lines.length };
+}
+function closeFiscalYear(date) {
+  // بستن همه حساب‌های درآمد/هزینه (شامل بهای تمام‌شده) و انتقال خالص به سود انباشته ۳۱۰۲
+  date = date || todayISO();
+  const bals = accountBalances();
+  const lines = [];
+  let sumD = 0, sumC = 0;
+  Object.keys(ACCOUNTS).concat(Object.keys(state.customAccounts || {})).forEach((code) => {
+    const meta = accMeta(code);
+    if (!meta || ['income', 'expense', 'cogs'].indexOf(meta.type) < 0) return;
+    const b = bals[code] ? bals[code].balance : 0;
+    if (!b) return;
+    if (b > 0) { lines.push({ code, credit: b }); sumC += b; }
+    else { lines.push({ code, debit: -b }); sumD += -b; }
+  });
+  if (!lines.length) return null;
+  const diff = sumD - sumC; // مثبت = سود، منفی = زیان
+  if (diff > 0) lines.push({ code: '3102', credit: diff });
+  else if (diff < 0) lines.push({ code: '3102', debit: -diff });
+  postJournal(date, 'بستن سال مالی — انتقال خالص سود و زیان به سود انباشته (3102)', lines, 'بستن سال', 'بستن سال مالی');
+  state.fiscal = state.fiscal || {};
+  state.fiscal.lastClose = date;
+  saveState();
+  return { profit: diff, lines: lines.length };
 }
 function recordStockCount(lines, date, note) {
   // lines: [{productId, bookQty, actualQty}]

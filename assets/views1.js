@@ -394,6 +394,7 @@ function viewSaleNew() {
     state.customers.map((c) => '<option value="' + c.id + '"' + (c.id === preCust ? ' selected' : '') + '>' + esc(c.name) + ' — ' + esc(customerTypeIcon(c.type) ? c.type : '') + '</option>').join('') + '</select></label>';
   h += '<label class="fld"><span>تاریخ فاکتور</span><input id="sf-date" class="inp" type="date" value="' + todayISO() + '"></label>';
   h += '<label class="fld"><span>مهلت تسویه (روز) — برای فروش نسیه</span><input id="sf-term" class="inp" type="number" min="0" value="30"></label>';
+  h += '<label class="fld"><span>تعداد اقساط (۱ = پرداخت یک‌جا)</span><input id="sf-instcount" class="inp" type="number" min="1" max="24" value="1"></label>';
   h += '<label class="fld"><span>مبلغ مانده مشتری (اطلاع)</span><input id="sf-custbal" class="inp" type="text" readonly value="—"></label>';
   h += '</div>';
   h += '<div class="form-sec"><h3>اقلام فاکتور</h3><div id="saleItems">' + saleItemRowHTML(0) + saleItemRowHTML(1) + '</div>';
@@ -428,17 +429,21 @@ function updateSaleTotals() {
   const items = readSaleFormItems();
   const sub = items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
   const disc = parseNum($('#sf-discount').value);
+  const custIdNow = $('#sf-customer') ? $('#sf-customer').value : '';
+  const lvlNow = custIdNow ? clubLevelForCustomer(custIdNow) : null;
+  const clubDisc = (!disc && lvlNow && lvlNow.discountPercent) ? Math.round(sub * lvlNow.discountPercent / 100) : 0;
+  const effDisc = disc || clubDisc;
   const ship = parseNum($('#sf-shipping').value);
   const vatRate = parseNum($('#sf-vatrate').value) || 10;
-  const vat = $('#sf-vat').checked ? Math.round(Math.max(sub - disc, 0) * vatRate / 100) : 0;
-  const total = sub - disc + vat + ship;
+  const vat = $('#sf-vat').checked ? Math.round(Math.max(sub - effDisc, 0) * vatRate / 100) : 0;
+  const total = sub - effDisc + vat + ship;
   box.innerHTML = '<div class="t-row"><span>جمع اقلام</span><strong>' + money(sub) + '</strong></div>' +
-    '<div class="t-row"><span>تخفیف</span><strong class="text-danger">− ' + money(disc) + '</strong></div>' +
+    '<div class="t-row"><span>تخفیف' + (clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(effDisc) + '</strong></div>' +
     '<div class="t-row"><span>ارزش افزوده (' + faNum(vatRate) + '٪)</span><strong>' + money(vat) + '</strong></div>' +
     '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div>' +
     '<div class="t-row total"><span>مبلغ قابل پرداخت</span><strong>' + money(total) + '</strong></div>' +
     '<div class="t-words">' + esc(amountWords(total)) + '</div>';
-  return { items, sub, disc, ship, vat, total };
+  return { items, sub, disc: effDisc, ship, vat, total };
 }
 function bindSaleForm() {
   const form = $('#saleForm'); if (!form) return;
@@ -487,6 +492,7 @@ function bindSaleForm() {
       const s = createSale({
         customerId: cid, date: $('#sf-date').value || todayISO(),
         dueDate: addDaysISO(parseInt($('#sf-term').value, 10) || 0, $('#sf-date').value || todayISO()),
+        installmentsCount: parseInt($('#sf-instcount').value, 10) || 1, termDays: parseInt($('#sf-term').value, 10) || 30,
         items: t.items, discountAmount: t.disc, shipping: t.ship, vatRate: parseNum($('#sf-vatrate').value) || 10,
         vatApplies: $('#sf-vat').checked, note: $('#sf-note').value.trim(),
       }, confirmed);
@@ -510,7 +516,7 @@ function invoiceDocHTML(sale, tpl, shop) {
   const paid = sale.id && state.sales.some((x) => x.id === sale.id) ? salePaid(sale.id) : (sale._paid || 0);
   let h = '<div class="invoice-doc" style="--ip:' + esc(tpl.primary) + ';--is:' + esc(tpl.secondary) + '">';
   if (tpl.headerText) h += '<div class="inv-invocation">' + esc(tpl.headerText) + '</div>';
-  h += '<div class="inv-head"><div class="inv-shop">' + (tpl.showLogo ? (shop.logoData ? '<img class="shop-logo lg" src="' + shop.logoData + '" alt="">' : '<span class="shop-logo leaf-logo lg inv-logo">' + icon('leaf') + '</span>') : '') + '<div><strong>' + esc(shop.name || 'فروشگاه') + '</strong>' + (shop.phone ? '<small>شماره تماس: ' + esc(shop.phone) + '</small>' : '') + (shop.address ? '<small>' + esc(shop.address) + '</small>' : '') + '</div></div>';
+  h += '<div class="inv-head"><div class="inv-shop">' + (tpl.showLogo ? (shop.logoData ? '<img class="shop-logo lg" src="' + shop.logoData + '" alt="">' : '<img class="shop-logo lg brand-badge" src="assets/logo-saren.jpg" alt="">') : '') + '<div><strong>' + esc(shop.name || 'فروشگاه') + '</strong>' + (shop.phone ? '<small>شماره تماس: ' + esc(shop.phone) + '</small>' : '') + (shop.address ? '<small>' + esc(shop.address) + '</small>' : '') + '</div></div>';
   h += '<span class="inv-type">' + esc(typeLabel) + '</span></div>';
   h += '<div class="inv-meta"><span>شماره: <b>' + esc(sale.number || '—') + '</b></span><span>تاریخ: <b>' + fmtDate(sale.date) + '</b></span>' + (sale.dueDate && !isReturn ? '<span>سررسید: <b>' + fmtDate(sale.dueDate) + '</b></span>' : '') + (cust ? '<span>مخاطب: <b>' + esc(cust.name) + '</b></span>' : '') + (cust && cust.mobile ? '<span>موبایل: <b dir="ltr">' + esc(cust.mobile) + '</b></span>' : '') + '</div>';
   h += '<table class="inv-table"><thead><tr><th>شرح کالا</th><th>تعداد</th><th>مبلغ</th></tr></thead><tbody>';
@@ -585,6 +591,13 @@ function viewSaleDetail(id) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('wallet') + ' پرداخت‌ها</h3></div><ul class="mini-list">';
     receipts.forEach((r) => { h += '<li><span class="mini-ic tone-green">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</small></span></li>'; });
     h += '</ul></section>';
+  }
+  if (s.kind === 'sale' && s.installments && s.installments.length) {
+    const insts = saleInstallments(s);
+    h += '<section class="card"><div class="card-head"><h3>' + icon('calendar') + ' جدول اقساط</h3>' + badge(faNum(insts.filter((x) => x.remaining > 0).length) + ' قسط باز', 'b-amber') + '</div>';
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>قسط</th><th>سررسید</th><th>مبلغ قسط</th><th>پرداخت‌شده</th><th>مانده</th><th>وضعیت</th></tr></thead><tbody>';
+    insts.forEach((x) => { h += '<tr><td>قسط ' + faNum(x.no) + '</td><td>' + fmtDate(x.dueDate) + '</td><td>' + money(x.amount) + '</td><td>' + money(x.paidAmount) + '</td><td class="num">' + money(x.remaining) + '</td><td>' + badge(x.status, x.status === 'تسویه‌شده' ? 'b-green' : x.status === 'نیمه‌پرداخت' ? 'b-amber' : 'b-gray') + '</td></tr>'; });
+    h += '</tbody></table></div></section>';
   }
   h += '<div class="action-bar">';
   if (s.status === 'پیش‌فاکتور') {
@@ -812,7 +825,7 @@ function viewProductDetail(id) {
     related.forEach((s) => { const i = s.items.find((x) => x.productId === p.id); h += '<li><a href="#/sales/' + s.id + '"><span class="mini-ic tone-green">' + icon('doc') + '</span><span><strong>' + (s.kind === 'return' ? 'برگشت ' : 'فاکتور ') + esc(s.number) + ' — ' + esc((findCustomer(s.customerId) || {}).name || '') + '</strong><small>' + fmtDate(s.date) + ' · ' + (s.kind === 'return' ? '−' : '') + faNum(i.qty) + ' ' + esc(p.unit) + '</small></span>' + icon('chevL') + '</a></li>'; });
     h += '</ul></section>';
   }
-  h += '<div class="action-bar"><a class="btn btn-primary" href="#/purchases/new" data-action="prefill-product" data-pid="' + p.id + '">' + icon('truck') + ' خرید جدید این کالا</a><a class="btn btn-ghost" href="#/sales/new" data-action="prefill-product-sale" data-pid="' + p.id + '">' + icon('doc') + ' فروش این کالا</a></div>';
+  h += '<div class="action-bar"><a class="btn btn-primary" href="#/purchases/new" data-action="prefill-product" data-pid="' + p.id + '">' + icon('truck') + ' خرید جدید این کالا</a><a class="btn btn-ghost" href="#/sales/new" data-action="prefill-product-sale" data-pid="' + p.id + '">' + icon('doc') + ' فروش این کالا</a><a class="btn btn-ghost" href="#/products/' + p.id + '/ledger">' + icon('book') + ' کاردکس کالا</a></div>';
   return h;
 }
 function bindProductDetail() {
@@ -928,6 +941,24 @@ function viewCustomerDetail(id) {
   h += '<div class="balance-line"><span>مانده حساب</span><strong class="' + (bal > 0 ? 'text-danger' : bal < 0 ? 'text-green' : '') + '">' + (bal === 0 ? 'تسویه کامل' : (bal > 0 ? 'بدهکار: ' : 'بستانکار: ') + money(Math.abs(bal))) + '</strong></div>';
   h += '<div class="credit-bar big"><span style="width:' + Math.min(100, used * 100) + '%"></span></div><p class="muted tiny">مصرف سقف اعتبار: ' + faNum(Math.round(used * 100)) + '٪</p>';
   h += '</section>';
+  {
+    const cSales = state.sales.filter((x) => x.customerId === c.id && x.kind === 'sale' && x.status === 'تأییدشده');
+    const cTotal = cSales.reduce((a, x) => a + saleCalc(x).total, 0);
+    const cAvg = cSales.length ? Math.round(cTotal / cSales.length) : 0;
+    const lastSale = cSales.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+    const buckets = [];
+    for (let bi = 5; bi >= 0; bi--) {
+      const fromB = addDaysISO(-30 * (bi + 1) + 1), toB = addDaysISO(-30 * bi);
+      buckets.push(cSales.filter((x) => x.date >= fromB && x.date <= toB).reduce((a, x) => a + saleCalc(x).total, 0));
+    }
+    const bMax = Math.max.apply(null, buckets.concat([1]));
+    h += '<section class="card"><div class="card-head"><h3>' + icon('trend') + ' تحلیل خرید مشتری</h3></div><section class="grid-kpi small-kpis">';
+    h += statCard('cart', 'مجموع خرید (تأییدشده)', money(cTotal), 'green', faNum(cSales.length) + ' فاکتور');
+    h += statCard('doc', 'میانگین هر فاکتور', money(cAvg), 'blue');
+    h += statCard('clock', 'آخرین خرید', lastSale ? fmtDate(lastSale.date) : '—', 'amber', lastSale ? faNum(daysDiff(lastSale.date, todayISO())) + ' روز پیش' : '');
+    h += statCard('star', 'امتیاز باشگاه', faNum(clubPointsForCustomer(c.id)), 'purple', (clubLevelForCustomer(c.id) || {}).name || '');
+    h += '</section><div class="pad"><strong class="small">روند خرید ۶ ماه اخیر (ماهانه)</strong><div class="trend-bars">' + buckets.map((v, i2) => '<div class="tb-col"><div class="tb-bar" style="height:' + Math.max(4, Math.round(v / bMax * 100)) + '%" title="' + money(v) + '"></div><span class="tb-lab">' + (i2 === 5 ? 'این ماه' : faNum(6 - i2) + ' ماه پیش') + '</span></div>').join('') + '</div></div></section>';
+  }
   h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/customer/' + c.id + '">' + icon('wallet') + ' ثبت دریافت</a><button class="btn btn-ghost" data-action="new-sale-for" data-id="' + c.id + '">' + icon('doc') + ' فاکتور جدید برای مشتری</button></div>';
   const rows = ledgerRowsForCustomer(c.id);
   h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' گردش حساب و فاکتورها</h3></div>';
@@ -986,6 +1017,24 @@ function viewSupplierDetail(id) {
   if (s.address) h += '<p class="muted small">' + icon('pin') + ' ' + esc(s.address) + '</p>';
   h += '</section>';
   h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/supplier/' + s.id + '">' + icon('wallet') + ' ثبت پرداخت</a><button class="btn btn-ghost" data-action="new-purchase-for" data-id="' + s.id + '">' + icon('truck') + ' خرید جدید</button></div>';
+  {
+    const totalBuy = buys.reduce((a, p) => a + purchaseCalc(p).total, 0);
+    const avgBuy = buys.length ? Math.round(totalBuy / buys.length) : 0;
+    const lastBuy = buys[0];
+    const itemMap = {};
+    buys.forEach((p) => p.items.forEach((i) => { const kk = i.productId || i.name; if (!itemMap[kk]) itemMap[kk] = { name: i.name, qty: 0, val: 0 }; itemMap[kk].qty += i.qty; itemMap[kk].val += i.qty * i.unitPrice; }));
+    const topItems = Object.values(itemMap).sort((a, b) => b.val - a.val).slice(0, 3);
+    h += '<section class="grid-kpi small-kpis">';
+    h += statCard('truck', 'مجموع خریدها', money(totalBuy), 'blue', faNum(buys.length) + ' سفارش');
+    h += statCard('doc', 'میانگین هر سفارش', money(avgBuy), 'amber');
+    h += statCard('clock', 'آخرین خرید', lastBuy ? fmtDate(lastBuy.date) : '—', 'purple', lastBuy ? faNum(daysDiff(lastBuy.date, todayISO())) + ' روز پیش' : '');
+    h += statCard('wallet', 'بدهی باز', money(Math.max(bal, 0)), bal > 0 ? 'red' : 'green', bal > 0 ? 'تسویه نشده' : 'تسویه کامل');
+    h += '</section>';
+    if (topItems.length) {
+      h += '<section class="card"><div class="card-head"><h3>' + icon('box') + ' پرتکرارترین اقلام خرید</h3></div><ul class="mini-list">' +
+        topItems.map((t) => '<li><span class="mini-ic tone-blue">' + icon('box') + '</span><span><strong>' + esc(t.name) + '</strong><small>' + faNum(t.qty) + ' واحد در مجموع خریدها</small></span><strong>' + money(t.val) + '</strong></li>').join('') + '</ul></section>';
+    }
+  }
   h += '<section class="card"><div class="card-head"><h3>' + icon('doc') + ' خریدها از این تأمین‌کننده</h3></div>';
   if (!buys.length) h += '<p class="muted pad">هنوز خریدی ثبت نشده است.</p>';
   else {
@@ -1032,14 +1081,15 @@ function bindPurchases() {
   const f = $('#purchaseDateFilter');
   if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.purchaseFrom = $('#pd-from').value; ui.purchaseTo = $('#pd-to').value; render(); });
 }
-function purchaseItemRowHTML() {
+function purchaseItemRowHTML(preId, preQty) {
+  const preP = preId ? findProduct(preId) : null;
   return '<div class="item-row purchase-row" data-row>' +
     '<button type="button" class="icon-btn danger-ghost" data-action="remove-row" title="حذف قلم">' + icon('trash') + '</button>' +
     '<label class="fld grow"><span>کالا *</span><select class="inp item-product"><option value="">انتخاب کالا…</option>' +
-    state.products.map((p) => '<option value="' + p.id + '" data-price="' + p.purchasePrice + '" data-unit="' + esc(p.unit) + '">' + esc(p.name) + ' (' + esc(p.code) + ')</option>').join('') +
+    state.products.map((p) => '<option value="' + p.id + '"' + (p.id === preId ? ' selected' : '') + ' data-price="' + p.purchasePrice + '" data-unit="' + esc(p.unit) + '">' + esc(p.name) + ' (' + esc(p.code) + ')</option>').join('') +
     '</select></label>' +
-    '<label class="fld"><span>تعداد</span><input class="inp item-qty" type="number" min="1" value="1"></label>' +
-    '<label class="fld"><span>قیمت خرید واحد</span><input class="inp item-price" type="text" inputmode="numeric"></label>' +
+    '<label class="fld"><span>تعداد</span><input class="inp item-qty" type="number" min="1" value="' + (preQty || 1) + '"></label>' +
+    '<label class="fld"><span>قیمت خرید واحد</span><input class="inp item-price" type="text" inputmode="numeric" value="' + (preP ? faNum(preP.purchasePrice) : '') + '"></label>' +
     '<label class="fld"><span>شماره بچ</span><input class="inp item-batch" dir="ltr" placeholder="خودکار"></label>' +
     '<label class="fld"><span>تاریخ تولید</span><input class="inp item-prod" type="date"></label>' +
     '<label class="fld"><span>تاریخ انقضاء</span><input class="inp item-exp" type="date"></label>' +
@@ -1048,6 +1098,7 @@ function purchaseItemRowHTML() {
 function viewPurchaseNew() {
   const preSup = ui.preselectSupplier || ''; ui.preselectSupplier = '';
   const preProd = ui.preselectProduct || ''; ui.preselectProduct = '';
+  const preItems = ui.preselectPurchaseItems || []; ui.preselectPurchaseItems = null;
   let h = backLink('#/purchases', 'بازگشت به خریدها');
   h += pageHead('ثبت خرید از تأمین‌کننده', 'ورود کالا همراه بچ، تاریخ تولید و انقضاء به انبار');
   h += '<form id="purchaseForm" class="card form-card" data-preproduct="' + esc(preProd) + '">';
@@ -1058,7 +1109,7 @@ function viewPurchaseNew() {
   h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
   h += '</div>';
-  h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + purchaseItemRowHTML() + '</div>';
+  h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + (preItems.length ? preItems.map((it) => purchaseItemRowHTML(it.productId, it.qty)).join('') : purchaseItemRowHTML()) + '</div>';
   if (preProd) h += '<script>/* preselect از طریق bind */</script>';
   h += '<button type="button" class="btn btn-ghost" id="addPurchaseItem">' + icon('plus') + ' افزودن قلم</button></div>';
   h += '<div class="totals-box" id="purchaseTotals"></div>';
@@ -1143,5 +1194,32 @@ function viewPurchaseDetail(id) {
   h += '<div class="action-bar"><a class="btn btn-ghost" href="#/purchases/' + p.id + '/return">' + icon('undo') + ' ثبت برگشت از خرید</a>';
   if (c.total - paid > 0) h += '<a class="btn btn-primary" href="#/payment/purchase/' + p.id + '">' + icon('wallet') + ' ثبت پرداخت به تأمین‌کننده</a>';
   h += '</div>';
+  return h;
+}
+
+/* ================= کاردکس کالا (گردش انبار یک کالا) ================= */
+function viewProductLedger(id) {
+  const p = findProduct(id);
+  if (!p) return emptyState('box', 'کالا یافت نشد', 'این کالا وجود ندارد.');
+  const evs = (state.stockEvents || []).filter((e) => e.productId === id).sort((a, b) => (a.date + ' ' + a.time).localeCompare(b.date + ' ' + b.time));
+  let h = backLink('#/products/' + id, 'بازگشت به کالا');
+  h += pageHead('کاردکس ' + p.name, 'گردش موجودی کالا — هر رویداد با موجودی قبل و بعد از آن');
+  h += '<section class="grid-kpi small-kpis">';
+  h += statCard('box', 'موجودی فعلی', faNum(productStock(p)) + ' ' + esc(p.unit), 'green');
+  h += statCard('wallet', 'ارزش موجودی', money(batchCostValue(p)), 'amber');
+  h += statCard('history', 'تعداد رویدادها', faNum(evs.length), 'blue');
+  h += statCard('clock', 'آخرین رویداد', evs.length ? fmtDate(evs[evs.length - 1].date) : '—', 'purple', evs.length ? esc(evs[evs.length - 1].kind) : '');
+  h += '</section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' گردش انبار</h3></div>';
+  if (!evs.length) h += '<p class="muted pad">برای این کالا هنوز رویداد انباری ثبت نشده است.</p>';
+  else {
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>تاریخ</th><th>نوع رویداد</th><th>تغییر</th><th>قبل ← بعد</th><th>مرجع / توسط</th></tr></thead><tbody>';
+    evs.forEach((e) => {
+      const down = e.delta < 0;
+      h += '<tr><td>' + fmtDate(e.date) + (e.time ? ' <small class="muted">' + esc(e.time) + '</small>' : '') + '</td><td>' + badge(e.kind, down ? 'b-red' : 'b-green') + '</td><td class="' + (down ? 'text-danger' : 'text-green') + '"><strong>' + (down ? faNum(e.delta) : '+' + faNum(e.delta)) + '</strong></td><td>' + faNum(e.before) + ' ← ' + faNum(e.after) + ' ' + esc(p.unit) + '</td><td class="small muted">' + esc(e.ref || '') + (e.by ? ' · ' + esc(e.by) : '') + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+  h += '</section>';
   return h;
 }

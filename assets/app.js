@@ -90,6 +90,7 @@ function resolveView(seg) {
   if (a === 'products') {
     if (b === 'new') return { html: viewProductForm(null), bind: bindProductForm, nav: 'products' };
     if (b && c === 'edit') return { html: viewProductForm(b), bind: bindProductForm, nav: 'products' };
+    if (b && c === 'ledger') return { html: viewProductLedger(b), nav: 'products' };
     if (b) return { html: viewProductDetail(b), bind: bindProductDetail, nav: 'products' };
     return { html: viewProducts(), bind: bindProductsList, nav: 'products' };
   }
@@ -154,6 +155,8 @@ function resolveView(seg) {
     if (b === 'ei') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
     if (b === 'banks') return { html: viewBanks(), bind: bindBanks, nav: 'accounting' };
     if (b === 'cash-close') return { html: viewCashClosing(), bind: bindCashClosing, nav: 'accounting' };
+    if (b === 'assets') return { html: viewFixedAssets(), nav: 'accounting' };
+    if (b === 'opening') return { html: viewOpening(), bind: bindOpening, nav: 'accounting' };
     if (b === 'reports') return { html: viewAccReports(), bind: bindAccReports, nav: 'reports' };
     return { html: viewAccountingOverview(), nav: 'accounting' };
   }
@@ -316,8 +319,45 @@ document.addEventListener('click', async (e) => {
       render();
       break;
     }
+    case 'run-depreciation': {
+      const okDep = await confirmDialog('ثبت استهلاک دوره', 'استهلاک یک ماه برای همه دارایی‌های فعال ثبت می‌شود (۵۹۰۱ بدهکار / ۱۲۰۳ بستانکار). ادامه می‌دهید؟', 'ثبت استهلاک');
+      if (!okDep) break;
+      const rd = runDepreciation();
+      toast(rd.total > 0 ? 'استهلاک ' + money(rd.total) + ' برای ' + faNum(rd.count) + ' قلم دارایی ثبت شد' : 'دارایی فعالی برای استهلاک این دوره نیست', rd.total > 0 ? undefined : 'error');
+      render();
+      break;
+    }
+    case 'close-fiscal': {
+      const okClose = await confirmDialog('بستن سال مالی', 'همه حساب‌های درآمد و هزینه بسته و خالص سود و زیان به سود انباشته (۳۱۰۲) منتقل می‌شود؛ پس از آن مانده حساب‌های سود و زیانی صفر خواهد بود. ادامه می‌دهید؟', 'بستن سال مالی');
+      if (!okClose) break;
+      const rc = closeFiscalYear();
+      if (!rc) { toast('حساب درآمد/هزینه‌ای با مانده برای بستن وجود ندارد', 'error'); break; }
+      toast(rc.profit >= 0 ? 'سال مالی بسته شد — سود ' + money(rc.profit) + ' به ۳۱۰۲ منتقل شد' : 'سال مالی بسته شد — زیان ' + money(-rc.profit) + ' به ۳۱۰۲ منتقل شد');
+      render();
+      break;
+    }
+    case 'pay-installment': {
+      ui.preselectInst = { saleId: id, no: el.dataset.value };
+      location.hash = '#/payment/sale/' + id;
+      break;
+    }
+    case 'order-group': {
+      const gItems = reorderCalculations().filter((r) => r.suggested > 0 && (r.product.supplierId || '') === id).map((r) => ({ productId: r.product.id, qty: r.suggested }));
+      if (!gItems.length) { toast('قلم فعالی برای این تأمین‌کننده در پیشنهاد خرید نیست', 'error'); break; }
+      ui.preselectPurchaseItems = gItems;
+      ui.preselectSupplier = id;
+      location.hash = '#/purchases/new';
+      break;
+    }
     case 'adjust-batch': {
       e.preventDefault();
+      if (el.dataset.pid) {
+        const bs = $('#ba-batch');
+        if (bs && el.dataset.bid) bs.value = el.dataset.bid;
+        const f2 = $('#batchAdjustForm');
+        if (f2) { f2.scrollIntoView({ behavior: 'smooth', block: 'center' }); const d2 = $('#ba-delta'); if (d2) d2.focus(); }
+        break;
+      }
       ui.warehouseTab = 'بچ‌ها';
       ui.adjustProduct = id;
       ui.adjustBatch = el.dataset.batch || '';
