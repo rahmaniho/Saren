@@ -109,9 +109,29 @@ function resolveView(seg) {
     if (b === 'new') return { html: viewPurchaseNew(), bind: bindPurchaseForm, nav: 'purchases' };
     if (b && c === 'return') return { html: viewPurchaseReturnForm(b), bind: bindPurchaseReturnForm, nav: 'purchases' };
     if (b) return { html: viewPurchaseDetail(b), nav: 'purchases' };
-    return { html: viewPurchases(), nav: 'purchases' };
+    return { html: viewPurchases(), bind: bindPurchases, nav: 'purchases' };
   }
   if (a === 'payment' && b && c) return { html: viewPayment(b, c), bind: bindPayment, nav: b === 'sale' ? 'sales' : (b === 'purchase' || b === 'supplier' ? 'purchases' : 'customers') };
+  if (a === 'cheques') {
+    if (b === 'new') return { html: viewChequeForm(null), bind: bindChequeForm, nav: 'more' };
+    if (b) return { html: viewChequeForm(b), bind: bindChequeForm, nav: 'more' };
+    return { html: viewCheques(), nav: 'more' };
+  }
+  if (a === 'warehouse-ai') {
+    if (b === 'count') return { html: viewStockCountForm(), bind: bindStockCountForm, nav: 'products' };
+    return { html: viewWarehouseAI(), nav: 'products' };
+  }
+  if (a === 'installments') return { html: viewInstallments(), nav: 'sales' };
+  if (a === 'proformas') return { html: viewProformas(), bind: bindProformas, nav: 'sales' };
+  if (a === 'purchase-returns') {
+    if (b === 'new') return { html: viewPurchaseReturnNew(), bind: bindPurchaseReturnNew, nav: 'purchases' };
+    return { html: viewPurchaseReturns(), nav: 'purchases' };
+  }
+  if (a === 'club') return { html: viewClub(), nav: 'customers' };
+  if (a === 'visits') {
+    if (b === 'new') return { html: viewVisitForm(), bind: bindVisitForm, nav: 'customers' };
+    return { html: viewVisits(), nav: 'customers' };
+  }
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
   if (a === 'accounting') {
     if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
@@ -209,6 +229,7 @@ document.addEventListener('click', async (e) => {
       if (g === 'salesFilter') ui.salesFilter = el.dataset.value;
       if (g === 'productCat') ui.productCat = el.dataset.value;
       if (g === 'customerType') ui.customerType = el.dataset.value;
+      if (g === 'productStatus') ui.productStatus = el.dataset.value;
       render();
       break;
     }
@@ -388,6 +409,85 @@ document.addEventListener('click', async (e) => {
       el.classList.toggle('open');
       break;
     }
+    case 'cheque-kind': ui.chequeKind = el.dataset.value; render(); break;
+    case 'cheque-status-filter': ui.chequeStatus = el.dataset.value; render(); break;
+    case 'cheque-edit': location.hash = '#/cheques/' + id; render(); break;
+    case 'cheque-del': {
+      const ch = (state.cheques || []).find((c2) => c2.id === id);
+      if (!ch) break;
+      const ok = await confirmDialog('حذف چک', 'چک ' + ch.number + ' (' + money(ch.amount) + ') حذف می‌شود. سند ثبت آن هم در صورت وجود خنثی خواهد شد.', 'حذف چک');
+      if (!ok) break;
+      if (ch.posted) {
+        const lines = ch.kind === 'دریافتی'
+          ? [{ code: ch.postedCredit || '2104', debit: ch.amount }, { code: '1104', credit: ch.amount }]
+          : [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit || '1106', credit: ch.amount }];
+        postJournal(todayISO(), 'حذف چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
+      }
+      state.cheques = state.cheques.filter((c2) => c2.id !== id);
+      saveState(); toast('چک حذف شد'); render();
+      break;
+    }
+    case 'cheque-set': {
+      const st = el.dataset.value;
+      const ch = (state.cheques || []).find((c2) => c2.id === id);
+      const labels = { 'وصول‌شده': 'وصول شد', 'برگشت-خورده': 'برگشت خورد', 'ابطال': 'ابطال' };
+      const ok = await confirmDialog('تغییر وضعیت چک', 'چک ' + (ch ? ch.number : '') + ' به وضعیت «' + (labels[st] || st) + '» تغییر می‌کند و سند مالی آن در دفتر ثبت می‌شود.', 'ثبت تغییر وضعیت');
+      if (!ok) break;
+      try { setChequeStatus(id, st); toast('وضعیت چک به‌روز شد'); location.hash = '#/cheques'; render(); }
+      catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'wh-preset': ui.whPreset = el.dataset.value; render(); break;
+    case 'wh-stagnation': ui.whStagnation = +el.dataset.value; render(); break;
+    case 'wh-refresh': render(); toast('شاخص‌های انبار به‌روز شد'); break;
+    case 'wh-info': {
+      const infos = {
+        'گردش موجودی': 'بهای فروش‌رفتهٔ دوره تقسیم بر میانگین ارزش موجودی. معیار مطلوب در این نسخه ۴ بار در دوره است؛ عدد بالاتر یعنی سرمایه سریع‌تر می‌چرخد.',
+        'نرخ کسری موجودی': 'سهم کالاهای با موجودی صفر از کل کالاها. کسری بالا یعنی قفسه خالی و فروش ازدست‌رفته.',
+        'دقت موجودی': 'از آخرین انبارگردانی محاسبه می‌شود: ۱۰۰ منهای درصد اختلاف شمارش واقعی با موجودی دفتری.',
+        'نرخ ضایعات': 'ارزش ضایعات انبار (حساب ۵۹۰۲) نسبت به فروش دوره. کمتر از ۲ درصد مطلوب است.',
+        'سرمایه خوابیده (کالای راکد)': 'ارزش کالاهایی که در آستانهٔ رکود (پیش‌فرض ۹۰ روز) فروشی نداشته‌اند.',
+        'ارزش کل موجودی': 'بهای تمام‌شدهٔ موجودی فعلی انبار بر اساس بچ‌ها؛ «قبل» یعنی ارزش ابتدای بازه.',
+      };
+      toast(infos[el.dataset.value] || 'شاخص کلیدی انبارداری', 'info');
+      break;
+    }
+    case 'visit-filter': ui.visitFilter = el.dataset.value; render(); break;
+    case 'visit-follow': {
+      const v = (state.visits || []).find((x) => x.id === id);
+      if (v) { v.status = 'پیگیری‌شده'; saveState(); toast('بازدید پیگیری‌شده علامت خورد'); render(); }
+      break;
+    }
+    case 'pr-reason': ui.prReason = el.dataset.value; render(); break;
+    case 'proforma-preset': ui.proformaPreset = el.dataset.value; render(); break;
+    case 'proforma-filters-toggle': ui.proformaShowFilters = !ui.proformaShowFilters; render(); break;
+    case 'purchase-clear-filter': ui.purchaseFrom = ''; ui.purchaseTo = ''; render(); break;
+    case 'dash-more-toggle': ui.dashMoreOpen = !ui.dashMoreOpen; render(); break;
+    case 'print-labels': printLabelsHTML(); break;
+    case 'acc-overview-preset': ui.accOverviewPreset = el.dataset.value; render(); break;
+    case 'acc-refresh': render(); toast('دفاتر به‌روز شد'); break;
+    case 'club-add-level': {
+      const name = await promptDialog('تعریف سطح باشگاه', 'نام سطح (مثلاً مشتری VIP)', '');
+      if (!name) break;
+      const pts = await promptDialog('حد نصاب امتیاز', 'حداقل امتیاز ورود به این سطح', '0');
+      if (pts === null || pts === undefined) break;
+      const disc = await promptDialog('تخفیف ویژه سطح (٪)', 'درصد تخفیف اعضای این سطح', '0');
+      if (disc === null || disc === undefined) break;
+      state.clubLevels.push({ id: uid('cl'), name: name.trim(), minPoints: parseNum(pts) || 0, discountPercent: parseNum(disc) || 0 });
+      saveState(); toast('سطح «' + name.trim() + '» تعریف شد'); render();
+      break;
+    }
+    case 'club-add-rule': {
+      const title = await promptDialog('قانون امتیازدهی جدید', 'عنوان قانون (مثلاً امتیاز پرداخت نقدی)', '');
+      if (!title) break;
+      const per = await promptDialog('مبلغ مبنا (تومان)', 'به ازای هر چند تومان؟', '100000');
+      if (per === null || per === undefined) break;
+      const pts = await promptDialog('امتیاز', 'چند امتیاز به ازای مبلغ مبنا؟', '1');
+      if (pts === null || pts === undefined) break;
+      state.clubRules.push({ id: uid('cr'), title: title.trim(), kind: title.trim(), perAmount: parseNum(per) || 100000, points: parseNum(pts) || 1, active: true });
+      saveState(); toast('قانون امتیازدهی افزوده شد'); render();
+      break;
+    }
     case 'reset-demo': {
       const ok = await confirmDialog('بازنشانی داده‌ها', 'همه داده‌های فعلی (فاکتور، کالا، مشتری و اسناد) حذف و داده نمونه جایگزین می‌شود.', 'بازنشانی');
       if (!ok) break;
@@ -398,6 +498,17 @@ document.addEventListener('click', async (e) => {
       break;
     }
   }
+});
+
+/* جستجوی منوی سایدبار */
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'menuSearch') return;
+  const q = e.target.value.trim();
+  $$('#sidebar .side-nav a, #sidebar .side-nav button').forEach((el) => {
+    const txt = el.textContent || '';
+    el.style.display = !q || txt.includes(q) ? '' : 'none';
+  });
+  $$('#sidebar .nav-label').forEach((el) => { el.style.display = q ? 'none' : ''; });
 });
 
 /* بستن دراور موبایل با کلیک روی لینک‌های ناوبری */

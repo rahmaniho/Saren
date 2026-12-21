@@ -111,6 +111,13 @@ function ensureStateDefaults() {
   sorted.forEach((j, i) => { if (!j.number) j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   if (!state.counters.journal) state.counters.journal = state.journal.length + 1;
   state.expenses.forEach((e) => { if (!e.kind) e.kind = 'expense'; });
+  if (!state.cheques) state.cheques = [];
+  if (!state.visits) state.visits = [];
+  if (!state.stockEvents) state.stockEvents = [];
+  if (!state.stockCounts) state.stockCounts = [];
+  if (!state.clubLevels) state.clubLevels = defaultClubLevels();
+  if (!state.clubRules) state.clubRules = defaultClubRules();
+  if (!state.counters.cheque) state.counters.cheque = 1001;
 }
 function migrateV1(old) {
   const map = { '1112': '1103', '1106': '1104', '2104': '2102', '3011': '3101', '4102': '4201', '6101': '5904', '6102': '5204', '6103': '5201', '6104': '5205' };
@@ -194,9 +201,9 @@ function seedState() {
   ];
 
   const purchases = [
-    { id: 'PU301', number: '301', date: addDaysISO(-25), supplierId: 's1', shipping: 4000000, vatRate: 10, items: [{ productId: 'k3', name: 'کود اوره ۴۶٪', unit: 'کیسه', qty: 100, unitPrice: 1050000, batchNo: 'UR-1405-08', expiryDate: addDaysISO(540) }, { productId: 'k4', name: 'کود فسفاته DAP', unit: 'کیسه', qty: 60, unitPrice: 2350000, batchNo: 'DP-1405-03', expiryDate: addDaysISO(500) }] },
-    { id: 'PU302', number: '302', date: addDaysISO(-12), supplierId: 's3', shipping: 2000000, vatRate: 10, items: [{ productId: 'k5', name: 'بذر گندم رقم سردار', unit: 'کیسه', qty: 150, unitPrice: 950000, batchNo: 'WG-1405-21', expiryDate: addDaysISO(240) }, { productId: 'k10', name: 'بذر ذرت علوفه‌ای', unit: 'کیسه', qty: 80, unitPrice: 700000, batchNo: 'CN-1405-17', expiryDate: addDaysISO(200) }] },
-    { id: 'PU303', number: '303', date: addDaysISO(-3), supplierId: 's2', shipping: 1500000, vatRate: 10, items: [{ productId: 'k2', name: 'سم قارچ‌کش', unit: 'لیتر', qty: 50, unitPrice: 225000, batchNo: 'FG-1405-077', expiryDate: addDaysISO(150) }, { productId: 'k7', name: 'سم علف‌کش انتخابی', unit: 'لیتر', qty: 40, unitPrice: 300000, batchNo: 'HB-1405-11', expiryDate: addDaysISO(190) }] },
+    { id: 'PU301', number: '301', supplierInvoice: 'INV-1405-2214', date: addDaysISO(-25), supplierId: 's1', shipping: 4000000, vatRate: 10, items: [{ productId: 'k3', name: 'کود اوره ۴۶٪', unit: 'کیسه', qty: 100, unitPrice: 1050000, batchNo: 'UR-1405-08', expiryDate: addDaysISO(540) }, { productId: 'k4', name: 'کود فسفاته DAP', unit: 'کیسه', qty: 60, unitPrice: 2350000, batchNo: 'DP-1405-03', expiryDate: addDaysISO(500) }] },
+    { id: 'PU302', number: '302', supplierInvoice: 'INV-1405-1180', date: addDaysISO(-12), supplierId: 's3', shipping: 2000000, vatRate: 10, items: [{ productId: 'k5', name: 'بذر گندم رقم سردار', unit: 'کیسه', qty: 150, unitPrice: 950000, batchNo: 'WG-1405-21', expiryDate: addDaysISO(240) }, { productId: 'k10', name: 'بذر ذرت علوفه‌ای', unit: 'کیسه', qty: 80, unitPrice: 700000, batchNo: 'CN-1405-17', expiryDate: addDaysISO(200) }] },
+    { id: 'PU303', number: '303', supplierInvoice: 'INV-1405-0933', date: addDaysISO(-3), supplierId: 's2', shipping: 1500000, vatRate: 10, items: [{ productId: 'k2', name: 'سم قارچ‌کش', unit: 'لیتر', qty: 50, unitPrice: 225000, batchNo: 'FG-1405-077', expiryDate: addDaysISO(150) }, { productId: 'k7', name: 'سم علف‌کش انتخابی', unit: 'لیتر', qty: 40, unitPrice: 300000, batchNo: 'HB-1405-11', expiryDate: addDaysISO(190) }] },
   ];
   const receipts = [];
   const rec = (type, partyId, refId, amount, method, dateOff, extra) => receipts.push(Object.assign({ id: uid('RC'), type, partyId, refId: refId || '', saleId: refId || '', purchaseId: refId || '', amount, method, date: addDaysISO(dateOff), note: '', chequeDue: '', cleared: method !== 'چک' }, extra || {}));
@@ -278,6 +285,32 @@ function seedState() {
     }
   });
 
+  // چک‌های نمونه (دریافتی دستی = پیش‌دریافت 2104؛ پرداختی دستی = پیش‌پرداخت 1106)
+  const seedCheques = [
+    { id: 'CH1', number: '884120', kind: 'دریافتی', partyType: 'customer', partyId: 'c1', partyName: 'احمد رضایی', bank: 'بانک ملی', amount: 25000000, date: addDaysISO(-9), dueDate: addDaysISO(12), status: 'در جریان', refId: '', note: 'چک دستی بدون فاکتور', posted: true },
+    { id: 'CH2', number: '884121', kind: 'دریافتی', partyType: 'manual', partyId: '', partyName: 'مشتری نقدی حضوری', bank: 'بانک تجارت', amount: 12000000, date: addDaysISO(-4), dueDate: addDaysISO(5), status: 'در انتظار', refId: '', note: '', posted: true },
+    { id: 'CH3', number: '552300', kind: 'پرداختی', partyType: 'supplier', partyId: 's1', partyName: 'شرکت کود شیمیایی پارس', bank: 'بانک صادرات', amount: 40000000, date: addDaysISO(-6), dueDate: addDaysISO(9), status: 'در انتظار', refId: '', note: 'بابت بخشی از بدهی خرید ۳۰۱', posted: true },
+    { id: 'CH4', number: '552301', kind: 'پرداختی', partyType: 'manual', partyId: '', partyName: 'حمل‌ونقل جاده‌ای البرز', bank: 'بانک ملت', amount: 8500000, date: addDaysISO(-2), dueDate: addDaysISO(20), status: 'در انتظار', refId: '', note: 'کرایه حمل', posted: true },
+  ];
+  seedCheques.forEach((ch) => {
+    if (ch.kind === 'دریافتی') post(ch.date, 'ثبت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: ch.amount, credit: 0 }, { code: '2104', debit: 0, credit: ch.amount }], 'چک ' + ch.number);
+    else post(ch.date, 'ثبت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: ch.partyType === 'supplier' ? '2101' : '1106', debit: ch.amount, credit: 0 }, { code: '2102', debit: 0, credit: ch.amount }], 'چک ' + ch.number);
+  });
+  // رویدادهای انبار نمونه (آخرین تغییرات)
+  const seedStockEvents = [
+    { id: 'SE1', productId: 'k2', name: 'سم قارچ‌کش', date: addDaysISO(-3), time: '10:24', by: 'مدیر ساران', kind: 'فروش', delta: -8, before: 46, after: 38 },
+    { id: 'SE2', productId: 'k5', name: 'بذر گندم رقم سردار', date: addDaysISO(-3), time: '09:10', by: 'مدیر ساران', kind: 'خرید', delta: 150, before: 30, after: 180 },
+    { id: 'SE3', productId: 'k7', name: 'سم علف‌کش انتخابی', date: addDaysISO(-5), time: '16:40', by: 'مدیر ساران', kind: 'برگشت از فروش', delta: 2, before: 64, after: 66 },
+    { id: 'SE4', productId: 'k4', name: 'کود فسفاته DAP', date: addDaysISO(-7), time: '08:05', by: 'انباردار', kind: 'تعدیل دستی', delta: -4, before: 52, after: 48 },
+    { id: 'SE5', productId: 'k3', name: 'کود اوره ۴۶٪', date: addDaysISO(-10), time: '12:30', by: 'مدیر ساران', kind: 'خرید', delta: 100, before: 100, after: 200 },
+  ];
+  // بازدیدهای باغ نمونه
+  const seedVisits = [
+    { id: 'V1', customerId: 'c1', farmName: 'مزرعه گندم علی‌آباد', location: 'ورامین', date: addDaysISO(-6), crop: 'گندم', stage: 'ساقه‌رفتن', expert: 'کارشناس ارشد', findings: 'زنگ زرد در حاشیه شمالی مزرعه دیده شد.', recommendation: 'قارچ‌کش سیستمیک + کود سرک اوره', nextVisitDate: addDaysISO(-2), status: 'باز' },
+    { id: 'V2', customerId: 'c5', farmName: 'گلخانه سبزیجات ولندان', location: 'اصفهان', date: addDaysISO(-14), crop: 'خیار گلخانه‌ای', stage: 'باردهی', expert: 'کارشناس ارشد', findings: 'سفیدبالک در جمعیت کم کنترل شده.', recommendation: 'ادامه سم‌پاشی هفتگی حشره‌کش سیستمیک', nextVisitDate: addDaysISO(6), status: 'باز' },
+    { id: 'V3', customerId: 'c3', farmName: 'انبار تعاونی دشت سبز', location: 'قزوین', date: addDaysISO(-20), crop: 'کود انبار', stage: 'ذخیره‌سازی', expert: 'مدیر فروش', findings: 'کود اوره در شرایط خشک و تهویه‌دار نگهداری می‌شود.', recommendation: 'موجودی برای کشت بهاره کافی است', nextVisitDate: addDaysISO(-9), status: 'پیگیری‌شده' },
+  ];
+
   J.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((j, i) => { j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   return {
     shop: { name: 'ساران', phone: '021-12345678', email: 'info@saran-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
@@ -296,7 +329,9 @@ function seedState() {
       { id: 'pt2', name: 'شریک دوم — سرمایه‌گذار', type: 'حقیقی', sharePercent: 40, contribution: 0 },
     ],
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
-    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1 },
+    cheques: seedCheques, visits: seedVisits, stockEvents: seedStockEvents, stockCounts: [],
+    clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
+    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005 },
   };
 }
 
@@ -410,7 +445,7 @@ function postSaleJournal(s) {
 function createSale(data, confirmed) {
   const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
   s.number = String(state.counters.sale++);
-  if (confirmed) { applyStockOut(s.items); }
+  if (confirmed) { applyStockOut(s.items); s.items.forEach((i) => recordStockEvent(i.productId, 'فروش', -i.qty, 'فاکتور ' + s.number)); }
   state.sales.push(s);
   if (confirmed) postSaleJournal(s);
   saveState();
@@ -419,6 +454,7 @@ function createSale(data, confirmed) {
 function confirmSale(s) {
   if (s.status !== 'پیش‌فاکتور') return;
   applyStockOut(s.items);
+  s.items.forEach((i) => recordStockEvent(i.productId, 'فروش', -i.qty, 'فاکتور ' + s.number));
   s.status = 'تأییدشده';
   postSaleJournal(s);
   saveState();
@@ -458,6 +494,7 @@ function createReturn(orig, returnItems, opts) {
     note: (opts && opts.note) || 'برگشت از فروش فاکتور ' + orig.number,
   };
   state.sales.push(r);
+  items.forEach((i) => recordStockEvent(i.productId, 'برگشت از فروش', i.qty, 'برگشت ' + r.number));
   postSaleJournal(r);
   if (opts && opts.refund > 0) {
     recordReceipt({ type: 'customer', partyId: orig.customerId, saleId: r.id, amount: opts.refund, method: opts.refundMethod || 'نقد', date: r.date, note: 'استرداد وجه برگشت از فروش ' + r.number });
@@ -479,6 +516,7 @@ function receivePurchase(data, initialPayment) {
     if (!i.unit) i.unit = prod.unit;
   });
   state.purchases.push(p);
+  p.items.forEach((i) => recordStockEvent(i.productId, 'ورود خرید', i.qty, 'خرید ' + p.number));
   const c = purchaseCalc(p);
   const sup = (findSupplier(p.supplierId) || {}).name || '';
   const lines = [{ code: '1105', debit: c.goods }, { code: '1107', debit: c.vat }];
@@ -709,7 +747,7 @@ function createPurchaseReturn(purchase, returnItems, opts) {
   const rec = {
     id: uid('PR'), number: num, purchaseId: purchase.id, supplierId: purchase.supplierId,
     date: opts.date || todayISO(), items, goods, vat, total,
-    refundAmount: Math.round(opts.refund || 0), refundMethod: opts.refundMethod || 'نقد', note: opts.note || '',
+    refundAmount: Math.round(opts.refund || 0), refundMethod: opts.refundMethod || 'نقد', note: opts.note || '', reason: opts.reason || 'سایر',
   };
   state.purchaseReturns.push(rec);
   postJournal(rec.date, 'برگشت از خرید ' + num + ' — خرید ' + purchase.number, [
@@ -719,6 +757,274 @@ function createPurchaseReturn(purchase, returnItems, opts) {
     postJournal(rec.date, 'استرداد وجه برگشت از خرید ' + num, [
       { code: methodAccount(rec.refundMethod), debit: rec.refundAmount }, { code: '2101', credit: rec.refundAmount },
     ], 'برگشت خرید ' + num, 'برگشت از خرید');
+  }
+  saveState();
+  return rec;
+}
+
+/* ================= فاز ۳: چک‌ها، باشگاه مشتریان، هوش انبار، رویداد انبار ================= */
+function nowTimeStr() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function recordStockEvent(productId, kind, delta, ref) {
+  const prod = findProduct(productId);
+  if (!prod) return;
+  if (!state.stockEvents) state.stockEvents = [];
+  const after = productStock(prod);
+  state.stockEvents.push({
+    id: uid('SE'), productId, name: prod.name, date: todayISO(), time: nowTimeStr(),
+    by: (state.user && state.user.name) || 'مدیر', kind, delta, before: after - delta, after, ref: ref || '',
+  });
+}
+/* ---- چک‌ها: ثبت مستقل؛ اثر مالی هنگام وصول/برگشت ---- */
+function createCheque(data) {
+  const ch = Object.assign({
+    id: uid('CH'), kind: 'دریافتی', partyType: 'manual', partyId: '', partyName: '',
+    bank: '', number: '', amount: 0, date: todayISO(), dueDate: '', status: 'در انتظار', refId: '', note: '', posted: false,
+  }, data);
+  if (!ch.partyName && ch.partyId) {
+    const party = ch.partyType === 'customer' ? findCustomer(ch.partyId) : findSupplier(ch.partyId);
+    ch.partyName = party ? party.name : '';
+  }
+  state.cheques.push(ch);
+  // سند ثبت چک: دریافتی وصل به فاکتور -> 1103؛ دستی -> پیش‌دریافت 2104. پرداختی وصل به خرید -> 2101؛ دستی -> پیش‌پرداخت 1106
+  if (ch.kind === 'دریافتی') {
+    const creditCode = ch.refId ? '1103' : '2104';
+    postJournal(ch.date, 'ثبت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: ch.amount }, { code: creditCode, credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    ch.posted = true; ch.postedCredit = creditCode;
+  } else {
+    const debitCode = ch.refId ? '2101' : '1106';
+    postJournal(ch.date, 'ثبت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: debitCode, debit: ch.amount }, { code: '2102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    ch.posted = true; ch.postedCredit = debitCode;
+  }
+  saveState();
+  return ch;
+}
+function setChequeStatus(id, status) {
+  const ch = (state.cheques || []).find((c2) => c2.id === id);
+  if (!ch) throw new Error('چک یافت نشد');
+  if (status === 'وصول‌شده') {
+    if (ch.kind === 'دریافتی') {
+      postJournal(todayISO(), 'وصول چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1101', debit: ch.amount }, { code: '1104', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    } else {
+      postJournal(todayISO(), 'پرداخت چک ' + ch.number + ' از بانک — ' + ch.partyName, [{ code: '2102', debit: ch.amount }, { code: '1102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    }
+    ch.status = 'وصول‌شده'; ch.settledDate = todayISO();
+  } else if (status === 'برگشت-خورده') {
+    if (ch.kind === 'دریافتی') {
+      const backCode = ch.postedCredit && ch.postedCredit !== '1103' ? '2104' : '1103';
+      postJournal(todayISO(), 'برگشت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: backCode, debit: ch.amount }, { code: '1104', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    } else {
+      postJournal(todayISO(), 'برگشت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit === '2101' ? '2101' : '1106', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    }
+    ch.status = 'برگشت-خورده'; ch.settledDate = todayISO();
+  } else if (status === 'ابطال') {
+    if (ch.posted) {
+      const lines = ch.kind === 'دریافتی'
+        ? [{ code: ch.postedCredit || '2104', debit: ch.amount }, { code: '1104', credit: ch.amount }]
+        : [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit || '1106', credit: ch.amount }];
+      postJournal(todayISO(), 'ابطال چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
+      ch.posted = false;
+    }
+    ch.status = 'ابطال'; ch.settledDate = todayISO();
+  } else {
+    ch.status = status;
+  }
+  saveState();
+  return ch;
+}
+function chequeTotals() {
+  const all = state.cheques || [];
+  const inAll = all.filter((c2) => c2.kind === 'دریافتی' && (c2.status === 'در انتظار' || c2.status === 'در جریان'));
+  const outAll = all.filter((c2) => c2.kind === 'پرداختی' && (c2.status === 'در انتظار' || c2.status === 'در جریان'));
+  const weekStart = addDaysISO(-7);
+  return {
+    inTotal: inAll.reduce((a, c2) => a + c2.amount, 0),
+    outTotal: outAll.reduce((a, c2) => a + c2.amount, 0),
+    inCount: inAll.length, outCount: outAll.length,
+    thisWeek: all.filter((c2) => c2.dueDate && c2.dueDate >= weekStart && c2.dueDate <= addDaysISO(7) && (c2.status === 'در انتظار' || c2.status === 'در جریان')).length,
+    overdue: all.filter((c2) => c2.dueDate && c2.dueDate < todayISO() && (c2.status === 'در انتظار' || c2.status === 'در جریان')).length,
+  };
+}
+/* ---- باشگاه مشتریان ---- */
+function defaultClubLevels() {
+  return [
+    { id: 'cl1', name: 'سطح پایه', minPoints: 0, discountPercent: 0 },
+    { id: 'cl2', name: 'مشتری نقره‌ای', minPoints: 100, discountPercent: 2 },
+    { id: 'cl3', name: 'مشتری طلایی', minPoints: 500, discountPercent: 5 },
+  ];
+}
+function defaultClubRules() {
+  return [
+    { id: 'cr1', title: 'امتیاز خرید', kind: 'هر ۱۰۰ هزار تومان خرید', perAmount: 100000, points: 1, active: true },
+    { id: 'cr2', title: 'امتیاز پرداخت نقدی', kind: 'هر ۱۰۰ هزار تومان پرداخت نقدی/کارت', perAmount: 100000, points: 1, active: true },
+  ];
+}
+function clubPointsForCustomer(cid) {
+  let pts = 0;
+  const rules = (state.clubRules || []).filter((r) => r.active);
+  const purchaseBase = state.sales.filter((s) => s.customerId === cid && s.status === 'تأییدشده' && s.kind === 'sale')
+    .reduce((a, s) => a + saleCalc(s).revenue, 0);
+  const cashBase = state.receipts.filter((r) => r.type === 'customer' && r.partyId === cid && r.method !== 'چک')
+    .reduce((a, r) => a + r.amount, 0);
+  rules.forEach((r) => {
+    const base = r.kind.includes('پرداخت') ? cashBase : purchaseBase;
+    pts += Math.floor(base / (r.perAmount || 100000)) * (r.points || 1);
+  });
+  return pts;
+}
+function clubLevelForCustomer(cid) {
+  const pts = clubPointsForCustomer(cid);
+  const levels = (state.clubLevels || []).slice().sort((a, b) => b.minPoints - a.minPoints);
+  return levels.find((l) => pts >= l.minPoints) || null;
+}
+/* ---- هوش انبار ---- */
+function inventoryValueAt(isoDate) {
+  // مانده حساب 1105 تا تاریخ مشخص از روی دفتر
+  let bal = 0;
+  state.journal.forEach((j) => {
+    if (isoDate && j.date > isoDate) return;
+    j.lines.forEach((l) => { if (l.code === '1105') bal += (l.debit || 0) - (l.credit || 0); });
+  });
+  return bal;
+}
+function warehouseKPIs(preset, stagnationDays) {
+  const rd = rangeDates(preset, {});
+  const stagn = stagnationDays || 90;
+  const stockValue = state.products.reduce((a, p) => a + batchCostValue(p), 0);
+  // بهای فروش‌رفته دوره از دفتر (5101 خالص)
+  let cogs = 0, wasteCost = 0, purchIn = 0;
+  state.journal.forEach((j) => {
+    const inR = j.date >= rd.from && j.date <= rd.to;
+    j.lines.forEach((l) => {
+      if (!inR) return;
+      if (l.code === '5101') cogs += l.debit || 0;
+      if (l.code === '5102') cogs -= l.debit || 0;
+      if (l.code === '5902') wasteCost += l.debit || 0;
+      if (l.code === '1105' && l.debit) purchIn += l.debit;
+    });
+  });
+  const beforeValue = inventoryValueAt(addDaysISO(-1, rd.from));
+  const avgValue = (beforeValue + stockValue) / 2;
+  const turnover = avgValue > 0 ? cogs / avgValue : 0;
+  // کالای راکد: آخرین فروش قدیمی‌تر از آستانه یا بدون فروش
+  const lastSaleDate = (pid) => {
+    const ss = state.sales.filter((s) => s.status === 'تأییدشده' && s.kind === 'sale' && s.items.some((i) => i.productId === pid)).map((s) => s.date).sort();
+    return ss.length ? ss[ss.length - 1] : '';
+  };
+  const stagnant = state.products.filter((p) => {
+    const ls = lastSaleDate(p.id);
+    return !ls || daysDiff(ls, todayISO()) > stagn;
+  });
+  const stagnantValue = stagnant.filter((p) => productStock(p) > 0).reduce((a, p) => a + batchCostValue(p), 0);
+  const zeroStock = state.products.filter((p) => productStock(p) <= 0).length;
+  const shortageRate = state.products.length ? (zeroStock / state.products.length) * 100 : 0;
+  // نرخ ضایعات: (ضایعات 5902) نسبت به فروش دوره
+  let salesRev = 0;
+  state.sales.filter((s) => s.status === 'تأییدشده' && s.date >= rd.from && s.date <= rd.to).forEach((s) => {
+    salesRev += s.kind === 'return' ? -saleCalc(s).revenue : saleCalc(s).revenue;
+  });
+  const wasteRate = salesRev > 0 ? (wasteCost / salesRev) * 100 : 0;
+  // دقت موجودی از آخرین انبارگردانی
+  const counts = (state.stockCounts || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const lastCount = counts[0] || null;
+  let accuracy = null;
+  if (lastCount) {
+    const totBook = lastCount.lines.reduce((a, l) => a + Math.abs(l.bookQty || 0), 0);
+    const totDiff = lastCount.lines.reduce((a, l) => a + Math.abs((l.actualQty || 0) - (l.bookQty || 0)), 0);
+    accuracy = totBook > 0 ? Math.max(0, 100 - (totDiff / totBook) * 100) : 100;
+  }
+  // برآورد فروش ازدست‌رفته از کسری: ارزش فروش اخیر کالاهای ناموجود در بازه
+  let lostSales = 0;
+  state.sales.filter((s) => s.status === 'تأییدشده' && s.kind === 'sale' && s.date >= rd.from && s.date <= rd.to).forEach((s) => {
+    s.items.forEach((i) => {
+      const p = findProduct(i.productId);
+      if (p && productStock(p) <= 0) lostSales += (i.unitPrice || 0);
+    });
+  });
+  return {
+    period: rd, stockValue, beforeValue, cogs, turnover, wasteCost, wasteRate, salesRev,
+    stagnantCount: stagnant.filter((p) => productStock(p) > 0).length, stagnantTotal: stagnant.length,
+    stagnantValue, stagnantShare: stockValue > 0 ? (stagnantValue / stockValue) * 100 : 0,
+    zeroStock, totalProducts: state.products.length, shortageRate,
+    accuracy, lastCount, lostSales, purchIn,
+  };
+}
+function warehouseTrend6m() {
+  // روند ۶ ماه جلالی اخیر: گردش ماهانه و ارزش پایان ماه (از دفتر)
+  const months = [];
+  const cur = jalaliParts(todayISO());
+  for (let k = 5; k >= 0; k--) {
+    let jy = cur.jy, jm = cur.jm - k;
+    while (jm <= 0) { jm += 12; jy -= 1; }
+    // اول و آخر ماه جلالی
+    let first = todayISO();
+    // پیدا کردن روز اول ماه با جستجوی ساده از امروز به عقب/جلو
+    const base = todayISO();
+    // شروع ماه: گام به عقب تا روز ۱
+    let d = base;
+    for (let i = 0; i < 40; i++) {
+      const p = jalaliParts(d);
+      if (p.jm === jm && p.jy === jy && p.jd === 1) break;
+      // جهت حرکت: اگر ماه هدف عقب‌تر است عقب برو، جلوتر برو
+      const diff = (p.jy - jy) * 12 + (p.jm - jm);
+      if (diff > 0) d = addDaysISO(-1, d);
+      else if (diff < 0) d = addDaysISO(1, d);
+      else { if (p.jd > 1) d = addDaysISO(-1, d); else break; }
+    }
+    first = d;
+    let last = first;
+    for (let i = 0; i < 32; i++) {
+      const nx = addDaysISO(1, last);
+      const p = jalaliParts(nx);
+      if (p.jm !== jm || p.jy !== jy) break;
+      last = nx;
+    }
+    let cogsM = 0;
+    state.journal.forEach((j) => {
+      if (j.date < first || j.date > last) return;
+      j.lines.forEach((l) => {
+        if (l.code === '5101') cogsM += l.debit || 0;
+        if (l.code === '5102') cogsM -= l.debit || 0;
+      });
+    });
+    const valEnd = inventoryValueAt(last);
+    const t = turnoverOf(cogsM, valEnd);
+    months.push({ jy, jm, label: MONTH_NAMES_J[jm - 1] + ' ' + faNum(jy), from: first, to: last, cogs: cogsM, value: valEnd, turnover: t });
+  }
+  return months;
+}
+function turnoverOf(cogs, value) { return value > 0 ? cogs / value : 0; }
+function recordStockCount(lines, date, note) {
+  // lines: [{productId, bookQty, actualQty}]
+  const rec = { id: uid('SC'), date: date || todayISO(), note: note || '', by: (state.user && state.user.name) || 'مدیر', lines };
+  state.stockCounts.push(rec);
+  let diffCost = 0;
+  lines.forEach((l) => {
+    const p = findProduct(l.productId);
+    if (!p) return;
+    const delta = (l.actualQty || 0) - (l.bookQty || 0);
+    if (delta === 0) return;
+    // تنظیم بچ‌ها: FIFO سطر موجودی را کم/زیاد می‌کنیم (نزدیک‌ترین بچ)
+    const batches = (p.batches || []).slice().sort((a, b) => (a.expiryDate || '9999').localeCompare(b.expiryDate || '9999'));
+    if (delta < 0) {
+      let need = -delta;
+      batches.forEach((b) => { const take = Math.min(b.qty, need); b.qty -= take; need -= take; });
+    } else {
+      const b0 = batches[0] || { id: uid('B'), batchNo: 'COUNT-' + p.code, qty: 0, cost: p.purchasePrice || 0, productionDate: todayISO(), expiryDate: '' };
+      if (!p.batches.includes(b0)) p.batches.push(b0);
+      b0.qty += delta;
+    }
+    diffCost += delta * (p.purchasePrice || 0);
+    recordStockEvent(p.id, 'انبارگردانی', delta, 'شمارش ' + rec.date);
+  });
+  if (diffCost < 0) {
+    postJournal(rec.date, 'کسری انبارگردانی', [{ code: '5903', debit: -diffCost }, { code: '1105', credit: -diffCost }], 'انبارگردانی', 'انبارگردانی');
+  } else if (diffCost > 0) {
+    postJournal(rec.date, 'اضافی انبارگردانی', [{ code: '1105', debit: diffCost }, { code: '5903', credit: diffCost }], 'انبارگردانی', 'انبارگردانی');
+  } else {
+    postJournal(rec.date, 'انبارگردانی بدون اختلاف', [{ code: '1105', debit: 0 }], 'انبارگردانی', 'انبارگردانی');
   }
   saveState();
   return rec;

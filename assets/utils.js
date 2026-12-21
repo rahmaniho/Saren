@@ -53,6 +53,7 @@ function fmtDate(iso) {
   if (isNaN(d)) return esc(iso);
   return _jalaliFmt.format(d).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[+x]);
 }
+const MONTH_NAMES_J = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 function jalaliParts(iso) {
   const d = new Date((iso || todayISO()) + 'T12:00:00');
   const parts = new Intl.DateTimeFormat('fa-IR-u-nu-latn', { year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d);

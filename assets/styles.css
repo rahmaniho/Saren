@@ -592,3 +592,111 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
   .jv-filter { width: 100%; }
   .balance-boxes { grid-template-columns: 1fr; }
 }
+
+/* ---------- فاز ۳: داشبورد تحلیلی، چک‌ها، هوش انبار، باشگاه، بازدید ---------- */
+.menu-search { display: flex; align-items: center; gap: 8px; background: var(--surface-2, #f1f5f9); border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; }
+.menu-search .ic { width: 17px; height: 17px; color: var(--muted, #94a3b8); flex-shrink: 0; }
+.menu-search input { border: none; background: none; outline: none; font: inherit; font-size: 13.5px; width: 100%; color: inherit; }
+.page-note { margin: -6px 0 12px; }
+.head-btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.wide-btn { width: 100%; justify-content: center; margin-bottom: 12px; }
+
+/* سیگمنت فیلترها */
+.seg-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.seg-row.wrap { flex-wrap: wrap; }
+.seg-btn { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border, #e5e7eb); background: var(--surface, #fff); font-weight: 700; font-size: 13px; color: var(--text-2, #475569); cursor: pointer; }
+.seg-btn.active { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cheque-filters { padding: 14px; }
+.mchip.danger.active { background: #dc2626; border-color: #dc2626; }
+.row-actions { white-space: nowrap; }
+.row-actions .icon-btn { display: inline-grid; }
+
+/* KPI های مربعی داشبورد */
+.sq-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.sq-kpi { background: var(--surface, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 3px; position: relative; }
+.sq-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; align-self: flex-start; margin-bottom: 4px; }
+.sq-ic .ic { width: 19px; height: 19px; }
+.sq-label { color: var(--muted, #64748b); font-size: 12.5px; font-weight: 700; }
+.sq-value { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sq-sub { color: var(--muted, #94a3b8); font-size: 11.5px; }
+@media (min-width: 1024px) { .sq-kpis { grid-template-columns: repeat(4, 1fr); } }
+
+/* عملکرد دوره */
+.perf-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; }
+.perf-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 4px; }
+.perf-legend .dot.green { background: #16a34a; }
+.perf-legend .dot.red { background: #dc2626; }
+.perf-legend .dot.blue { background: #2563eb; }
+.perf-svg { width: 100%; height: 120px; }
+.perf-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted, #94a3b8); margin-top: 4px; }
+.danger-soft { background: #fff7f7; border-color: #fecaca; }
+.warn-soft { background: #fffbeb; border-color: #fde68a; }
+.more-link { display: inline-block; color: #15803d; font-weight: 800; font-size: 13px; margin-top: 10px; text-decoration: none; }
+.dash-more-btn { margin-top: 4px; }
+
+/* هوش انبار */
+.wh-range .seg-row { margin-bottom: 6px; }
+.wh-stagn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--text-2, #475569); margin: 8px 0; }
+.wh-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 14px; }
+@media (min-width: 700px) { .wh-grid { grid-template-columns: 1fr 1fr; } }
+.wh-card { position: relative; padding-top: 18px; }
+.wh-card.border-red { border-top: 4px solid #dc2626; }
+.wh-card.border-green { border-top: 4px solid #16a34a; }
+.wh-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.wh-tools { display: flex; align-items: center; gap: 4px; color: var(--muted, #94a3b8); }
+.wh-tools .ic { width: 16px; height: 16px; }
+.wh-tools .icon-btn b { font-size: 12px; }
+.icon-btn.sm { width: 26px; height: 26px; }
+.wh-title { font-size: 14px; font-weight: 800; color: var(--text-2, #334155); }
+.wh-value { font-size: 24px; font-weight: 900; margin: 4px 0 6px; }
+.wh-value small { font-size: 13px; font-weight: 700; color: var(--muted, #94a3b8); }
+.wh-before { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted, #64748b); }
+.wh-foot { margin-top: 10px; font-size: 12.5px; color: var(--text-2, #475569); }
+.wh-badge { padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
+.wh-badge.good { background: #dcfce7; color: #166534; }
+.wh-badge.mid { background: #fef3c7; color: #92400e; }
+.wh-badge.bad { background: #fee2e2; color: #991b1b; }
+.spark { width: 100%; height: 64px; }
+.trend-months { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted, #94a3b8); margin-top: 4px; }
+
+/* تحلیل مالی نمای کلی حسابداری */
+.acc-quick-actions { display: flex; gap: 10px; margin-bottom: 14px; }
+.acc-quick-actions .btn.big { padding: 12px 22px; font-size: 15px; flex: 1; justify-content: center; }
+.acc-range-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.acc-range-row .seg-row { margin-bottom: 0; flex: 1; }
+.refresh-btn { margin-inline-start: auto; }
+.alert-note { display: flex; align-items: flex-start; gap: 12px; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.alert-note .alert-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.alert-note .alert-ic .ic { width: 18px; height: 18px; }
+.alert-note strong { display: block; font-size: 13.5px; line-height: 1.8; }
+.alert-note small { color: var(--muted, #64748b); font-size: 12px; }
+.alert-note.danger { background: #fff1f2; border: 1px solid #fecdd3; }
+.alert-note.danger .alert-ic { background: #ffe4e6; color: #e11d48; }
+.alert-note.ok { background: #f0fdf4; border: 1px solid #bbf7d0; }
+.alert-note.ok .alert-ic { background: #dcfce7; color: #16a34a; }
+.alert-note.info, .alert-note.neutral { background: #f8fafc; border: 1px solid var(--border, #e5e7eb); }
+.alert-note .link-arrow { margin-inline-start: auto; flex-shrink: 0; }
+
+/* باشگاه و بازدید */
+.green-note { display: flex; gap: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 14px; margin-bottom: 14px; color: #14532d; }
+.green-note p { margin: 4px 0 0; font-size: 13px; color: #3f7a52; line-height: 1.9; }
+.visit-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+@media (min-width: 1024px) { .visit-stats { grid-template-columns: repeat(4, 1fr); } }
+.visit-stat { display: flex; align-items: center; gap: 10px; background: var(--surface, #fff); border: 1.5px solid var(--border, #e5e7eb); border-radius: 14px; padding: 12px; cursor: pointer; font: inherit; text-align: right; color: inherit; }
+.visit-stat.active { border-color: #16a34a; background: #f0fdf4; }
+.visit-stat strong { display: block; font-size: 15px; }
+.visit-stat small { color: var(--muted, #64748b); font-size: 12px; }
+.visit-card { display: flex; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
+.visit-main { display: flex; gap: 10px; flex: 1; min-width: 220px; }
+.visit-main strong { display: block; margin-bottom: 2px; }
+.visit-main small { color: var(--muted, #64748b); font-size: 12px; }
+.visit-findings { margin: 8px 0 4px; font-size: 13px; line-height: 1.8; }
+.visit-rec { font-size: 12.5px; color: #15803d; margin: 0; }
+.visit-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: 12px; color: var(--muted, #64748b); }
+.visit-btns { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+
+/* برچسب‌های چاپ */
+.labels-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: 55vh; overflow: auto; }
+.label-item { border: 1.5px dashed #cbd5e1; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.label-item small { color: #15803d; font-weight: 800; }
+.prod-status-seg { flex-wrap: wrap; }

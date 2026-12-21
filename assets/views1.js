@@ -67,6 +67,102 @@ function periodStats(preset, custom) {
 }
 
 /* ================= داشبورد ================= */
+function jalaliMonthRanges6() {
+  const months = [];
+  const cur = jalaliParts(todayISO());
+  for (let k = 5; k >= 0; k--) {
+    let jy = cur.jy, jm = cur.jm - k;
+    while (jm <= 0) { jm += 12; jy -= 1; }
+    let d = todayISO();
+    for (let i = 0; i < 220; i++) {
+      const pp = jalaliParts(d);
+      if (pp.jy === jy && pp.jm === jm && pp.jd === 1) break;
+      const diff = (pp.jy - jy) * 12 + (pp.jm - jm);
+      if (diff > 0) d = addDaysISO(-1, d);
+      else if (diff < 0) d = addDaysISO(1, d);
+      else if (pp.jd > 1) d = addDaysISO(-1, d);
+      else break;
+    }
+    let last = d;
+    for (let i = 0; i < 32; i++) { const nx = addDaysISO(1, last); const pp = jalaliParts(nx); if (pp.jm !== jm || pp.jy !== jy) break; last = nx; }
+    months.push({ jy, jm, label: MONTH_NAMES_J[jm - 1], from: d, to: last });
+  }
+  return months;
+}
+function dashSquareKPIHTML() {
+  const balMap = accountBalances();
+  const cash = balanceOf('1101', balMap) + balanceOf('1102', balMap);
+  const cashCard = (label, value, sub, ic, tone) =>
+    '<div class="sq-kpi"><span class="sq-ic tone-' + tone + '">' + icon(ic) + '</span><span class="sq-label">' + label + '</span><strong class="sq-value" title="' + money(value) + '">' + money(value) + '</strong><small class="sq-sub">' + sub + '</small></div>';
+  const stockVal = state.products.reduce((a, p2) => a + batchCostValue(p2), 0);
+  return '<div class="sq-kpis">' +
+    cashCard('نقد و بانک', cash, 'صندوق ' + money(balanceOf('1101', balMap)), 'wallet', 'green') +
+    cashCard('بدهی به تأمین‌کنندگان', totalSupplierDebt(), faNum(state.suppliers.length) + ' تأمین‌کننده', 'truck', 'amber') +
+    cashCard('طلب از مشتریان', totalCustomerDebt(), 'مانده حساب دریافتنی', 'users', 'blue') +
+    cashCard('ارزش موجودی کالا', stockVal, 'بهای تمام‌شده انبار', 'box', 'purple') +
+    '</div>';
+}
+function dashPeriodPerfHTML() {
+  // عملکرد دوره: درآمد/هزینه/سود این ماه + نمودار ۶ ماه اخیر
+  const agg = journalAgg('thisMonth', {});
+  let income = 0, cogs = 0, exp = 0;
+  Object.values(agg).forEach((a) => {
+    const t = accountType(a.code);
+    if (t === 'income' || t === 'contra-income') income += -(a.debit - a.credit);
+    if (t === 'cogs' || t === 'contra-cogs') cogs += a.netDebit;
+    if (t === 'expense') exp += a.netDebit;
+  });
+  const profit = income - cogs - exp;
+  const months = jalaliMonthRanges6();
+  const series = months.map((mo) => {
+    let inc = 0, cost = 0;
+    state.journal.forEach((j) => {
+      if (j.date < mo.from || j.date > mo.to) return;
+      j.lines.forEach((l) => {
+        const t = accountType(l.code);
+        if (t === 'income' || t === 'contra-income') inc += -(l.debit - l.credit);
+        if (t === 'cogs' || t === 'contra-cogs' || t === 'expense') cost += (l.debit || 0) - (l.credit || 0);
+      });
+    });
+    return { label: mo.label, income: inc, cost, profit: inc - cost };
+  });
+  const all = series.map((x) => x.income).concat(series.map((x) => x.cost)).concat(series.map((x) => x.profit));
+  const max = Math.max(1, ...all.map(Math.abs));
+  const W = 320, H = 120, midY = H / 2;
+  const line = (key) => series.map((x, i) => ((i / (series.length - 1)) * (W - 16) + 8) + ',' + (midY - (x[key] / max) * (midY - 8))).join(' ');
+  const svg = '<svg class="perf-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+    '<line x1="0" y1="' + midY + '" x2="' + W + '" y2="' + midY + '" stroke="#e2e8f0" stroke-width="1"/>' +
+    '<polyline points="' + line('income') + '" fill="none" stroke="#16a34a" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<polyline points="' + line('cost') + '" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<polyline points="' + line('profit') + '" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+  const axis = '<div class="perf-axis">' + series.map((x) => '<span>' + esc(x.label) + '</span>').join('') + '</div>';
+  return '<section class="card perf-card"><div class="card-head"><h3>' + icon('chart') + ' عملکرد دوره</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>' +
+    '<div class="perf-legend"><span><i class="dot green"></i> درآمد <strong>' + money(income) + '</strong></span><span><i class="dot red"></i> هزینه <strong>' + money(cogs + exp) + '</strong></span><span><i class="dot blue"></i> سود <strong class="' + (profit < 0 ? 'text-danger' : 'text-green') + '">' + money(profit) + '</strong></span></div>' +
+    svg + axis + '</section>';
+}
+function dashTodaySalesHTML() {
+  const t = todayISO();
+  const todays = state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده' && s.date === t);
+  const totalToday = todays.reduce((a, s) => a + saleCalc(s).total, 0);
+  const paidToday = state.receipts.filter((r) => r.type === 'customer' && r.date === t && r.method !== 'چک').reduce((a, r) => a + r.amount, 0);
+  const creditToday = todays.reduce((a, s) => a + Math.max(saleRemaining(s), 0), 0);
+  const wk = state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده' && s.date >= addDaysISO(-6)).reduce((a, s) => a + saleCalc(s).revenue, 0);
+  let h = '<section class="card"><div class="card-head"><h3>' + icon('trend') + ' فروش امروز</h3><a class="link-arrow" href="#/sales">فاکتورها ' + icon('chevL') + '</a></div>';
+  h += '<div class="dual-stats">';
+  h += '<div><span>فاکتور امروز</span><strong>' + faNum(todays.length) + '</strong><small>مبلغ فروش امروز: ' + money(totalToday) + '</small></div>';
+  h += '<div><span>میانگین فاکتور</span><strong>' + money(todays.length ? Math.round(totalToday / todays.length) : 0) + '</strong><small>وصول‌شده امروز: <span class="text-green">' + money(paidToday) + '</span></small></div>';
+  h += '<div><span>نسیه امروز</span><strong>' + money(creditToday) + '</strong><small>۷ روز اخیر: ' + money(wk) + '</small></div>';
+  h += '</div></section>';
+  // آخرین تغییرات انبار
+  const evs = (state.stockEvents || []).slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 5);
+  h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' آخرین تغییرات انبار</h3><a class="link-arrow" href="#/warehouse-ai">هوش انبار ' + icon('chevL') + '</a></div>';
+  if (!evs.length) h += '<p class="muted pad">تغییرات انبار (فروش، خرید، برگشت و تنظیم دستی) اینجا به ترتیب زمان می‌آید.</p>';
+  else h += '<ul class="mini-list">' + evs.map((e) => {
+    const down = e.delta < 0;
+    return '<li><a href="#/products/' + e.productId + '"><span class="mini-ic ' + (down ? 'tone-red' : 'tone-green') + '">' + icon(down ? 'trendDown' : 'trend') + '</span><span><strong>' + esc(e.name) + '</strong> ' + badge(e.kind, 'b-gray') + '<small>توسط ' + esc(e.by || '') + ' ← ' + faNum(e.delta) + ' · موجودی: ' + faNum(e.after) + ' · ' + fmtDate(e.date) + (e.time ? ' - ' + esc(e.time) : '') + '</small></span><strong class="' + (down ? 'text-danger' : 'text-green') + '">' + (down ? faNum(e.delta) : '+' + faNum(e.delta)) + '</strong></a></li>';
+  }).join('') + '</ul>';
+  return h + '</section>';
+}
 function viewDashboard() {
   const m = periodStats('thisMonth');
   const all = periodStats('all');
@@ -128,6 +224,28 @@ function viewDashboard() {
   }
   h += '</div>';
 
+  h += dashSquareKPIHTML();
+  h += dashPeriodPerfHTML();
+  // ناموجودها و بدهی تأمین‌کنندگان (مثل عکس داشبورد مرجع)
+  {
+    const outList = state.products.filter((p2) => productStock(p2) <= 0);
+    if (outList.length) {
+      h += '<section class="card danger-soft"><div class="card-head"><h3>' + icon('box') + ' نیازمند سفارش فوری</h3>' + badge(faNum(outList.length) + ' کالا', 'b-red') + '</div><ul class="mini-list">';
+      outList.slice(0, 5).forEach((p2) => {
+        h += '<li><a href="#/products/' + p2.id + '"><span class="mini-ic tone-red">' + icon('box') + '</span><span><strong>' + esc(p2.name) + '</strong><small>موجودی صفر؛ نیاز به سفارش فوری</small></span>' + badge('ناموجود', 'b-red') + '</a></li>';
+      });
+      h += '</ul>' + (outList.length > 5 ? '<a class="more-link" href="#/products">+ ' + faNum(outList.length - 5) + ' مورد دیگر</a>' : '') + '</section>';
+    }
+    const supDebts = state.suppliers.map((s2) => ({ s: s2, bal: supplierBalance(s2.id) })).filter((x) => x.bal > 0).sort((a, b) => b.bal - a.bal).slice(0, 3);
+    if (supDebts.length) {
+      h += '<section class="card warn-soft"><div class="card-head"><h3>' + icon('wallet') + ' بدهی به تأمین‌کنندگان</h3><a class="link-arrow" href="#/suppliers">مشاهده همه ' + icon('chevL') + '</a></div><ul class="mini-list">';
+      supDebts.forEach((x) => {
+        h += '<li><a href="#/suppliers/' + x.s.id + '"><span class="mini-ic tone-amber">' + icon('truck') + '</span><span><strong>' + esc(x.s.name) + '</strong><small>بدهی پرداخت‌نشده</small></span><strong>' + money(x.bal) + '</strong></a></li>';
+      });
+      h += '</ul></section>';
+    }
+  }
+
   if (prefs.alerts && alerts.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' هشدارهای مهم</h3><a class="link-arrow" href="#/alerts">همه ' + icon('chevL') + '</a></div><ul class="mini-list">';
     alerts.slice(0, 5).forEach((a) => { h += '<li><a href="' + a.link + '"><span class="mini-ic tone-red">' + icon(a.type === 'expiry' ? 'clock' : a.type === 'cheque' ? 'doc' : a.type === 'overdue' ? 'alert' : 'box') + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
@@ -180,6 +298,9 @@ function viewDashboard() {
       h += '</ul></section>';
     }
   }
+
+  h += '<button type="button" class="btn btn-ghost wide-btn dash-more-btn" data-action="dash-more-toggle">' + icon(ui.dashMoreOpen ? 'chevL' : 'chevR') + ' ' + (ui.dashMoreOpen ? 'بستن تحلیل‌های بیشتر' : 'نمایش تحلیل‌های بیشتر') + '</button>';
+  if (ui.dashMoreOpen) h += dashTodaySalesHTML();
 
   if (prefs.quick) {
     h += '<section><h3 class="section-title">دسترسی سریع</h3><div class="quick-grid">';
@@ -551,14 +672,23 @@ function productCardHTML(p) {
   h += icon('chevL') + '</a>';
   return h;
 }
+function productStatusOf(p) {
+  const st = productStock(p);
+  if (st <= 0) return 'ناموجود';
+  if (st <= (p.minStock || 0)) return 'کم‌موجود';
+  return 'موجود';
+}
 function productsListHTML(q, cat) {
-  const list = state.products.filter((p) => (cat === 'همه' || p.category === cat) && (!q || toEnDigits(p.name + p.code).includes(toEnDigits(q))));
+  const stF = ui.productStatus || 'همه';
+  const list = state.products.filter((p) => (cat === 'همه' || p.category === cat) && (stF === 'همه' || productStatusOf(p) === stF) && (!q || toEnDigits(p.name + p.code).includes(toEnDigits(q))));
   if (!list.length) return emptyState('box', 'کالایی یافت نشد', 'کالای کود، سم یا بذر جدید اضافه کنید یا از فایل وارد کنید.', '<a class="btn btn-primary" href="#/products/new">' + icon('plus') + ' کالای جدید</a>');
   return list.map(productCardHTML).join('');
 }
 function viewProducts() {
-  let h = pageHead('کالاها و انبار', 'کود، سم و بذر — با بچ، تاریخ تولید و انقضاء', '<a class="btn btn-ghost" href="#/reorder">' + icon('cart') + ' پیشنهاد خرید</a><a class="btn btn-primary" href="#/products/new">' + icon('plus') + ' کالای جدید</a>');
-  h += '<div class="search-box">' + icon('search') + '<input id="productSearch" type="search" placeholder="جستجوی نام یا کد کالا…" value="' + esc(ui.productQuery) + '"></div>';
+  let h = pageHead('کالاها', faNum(state.products.length) + ' کالا ثبت شده', '<a class="btn btn-primary" href="#/products/new">' + icon('plus') + ' کالای جدید</a>');
+  h += '<div class="head-btn-row"><button type="button" class="btn btn-ghost" data-action="print-labels">' + icon('tag') + ' چاپ برچسب</button><a class="btn btn-ghost" href="#/settings/import">' + icon('upload') + ' ورود اکسل</a><a class="btn btn-ghost" href="#/reorder">' + icon('cart') + ' پیشنهاد خرید</a></div>';
+  h += '<div class="search-box">' + icon('search') + '<input id="productSearch" type="search" placeholder="جستجو بر اساس نام یا کد..." value="' + esc(ui.productQuery) + '"></div>';
+  h += '<div class="seg-row prod-status-seg">' + ['همه', 'موجود', 'کم‌موجود', 'ناموجود'].map((s2) => '<button type="button" class="seg-btn' + ((ui.productStatus || 'همه') === s2 ? ' active' : '') + '" data-action="chip" data-group="productStatus" data-value="' + s2 + '">' + s2 + '</button>').join('') + '</div>';
   h += chipsHTML(['همه', 'کود', 'سم', 'بذر'], ui.productCat, 'productCat');
   h += '<div id="productsList" class="list-stack">' + productsListHTML(ui.productQuery, ui.productCat) + '</div>';
   return h;
@@ -566,6 +696,10 @@ function viewProducts() {
 function bindProductsList() {
   const inp = $('#productSearch');
   if (inp) inp.addEventListener('input', () => { ui.productQuery = inp.value; const el = $('#productsList'); if (el) el.innerHTML = productsListHTML(ui.productQuery, ui.productCat); });
+}
+function printLabelsHTML() {
+  const rows = state.products.map((p) => '<div class="label-item"><strong>' + esc(p.name) + '</strong><span dir="ltr">' + esc(p.code) + '</span><small>' + money(p.salePrice) + '</small></div>').join('');
+  openModal('<div class="modal-head"><h3>' + icon('tag') + ' برچسب کالاها</h3><button class="icon-btn" data-modal-result="false">' + icon('x') + '</button></div><div class="labels-grid">' + rows + '</div><div class="modal-actions"><button class="btn btn-ghost" data-modal-result="false">بستن</button><button class="btn btn-primary" data-action="print-page">' + icon('printer') + ' چاپ برچسب‌ها</button></div>');
 }
 function viewProductForm(id) {
   const p = id ? findProduct(id) : null;
@@ -785,6 +919,10 @@ function viewCustomerDetail(id) {
   if (c.nationalId) h += '<span>شناسه: <b dir="ltr">' + esc(c.nationalId) + '</b></span>';
   h += '<span>مهلت تسویه: ' + faNum(c.termDays || 30) + ' روز</span>';
   h += '<span>سقف اعتبار: <b>' + money(c.creditLimit || 0) + '</b></span>';
+  if (typeof clubPointsForCustomer === 'function') {
+    const lv = clubLevelForCustomer(c.id);
+    h += '<span>امتیاز باشگاه: <b>' + faNum(clubPointsForCustomer(c.id)) + ' امتیاز</b>' + (lv ? ' — ' + badge(lv.name, 'b-purple') : '') + '</span>';
+  }
   h += '</div>';
   if (c.address) h += '<p class="muted small">' + icon('pin') + ' ' + esc(c.address) + '</p>';
   h += '<div class="balance-line"><span>مانده حساب</span><strong class="' + (bal > 0 ? 'text-danger' : bal < 0 ? 'text-green' : '') + '">' + (bal === 0 ? 'تسویه کامل' : (bal > 0 ? 'بدهکار: ' : 'بستانکار: ') + money(Math.abs(bal))) + '</strong></div>';
@@ -865,21 +1003,34 @@ function purchaseCardHTML(p) {
   const c = purchaseCalc(p);
   const paid = purchasePaid(p.id);
   const rem = c.total - paid;
-  return '<a class="list-card" href="#/purchases/' + p.id + '"><span class="list-ic tone-amber">' + icon('truck') + '</span><span class="list-main"><span class="list-title">خرید ' + esc(p.number) + ' — ' + esc(sup ? sup.name : 'تأمین‌کننده حذف‌شده') + ' ' + (rem <= 0 ? badge('تسویه', 'b-green') : badge('بدهی', 'b-amber')) + '</span><span class="list-sub">' + esc(p.items.map((i) => i.name).slice(0, 2).join('، ')) + (p.items.length > 2 ? ' و +' + faNum(p.items.length - 2) : '') + '</span><span class="list-sub muted">' + fmtDate(p.date) + '</span></span><span class="list-side"><strong>' + money(c.total) + '</strong>' + (rem > 0 ? '<small class="text-danger tiny">مانده ' + money(rem) + '</small>' : '') + '</span>' + icon('chevL') + '</a>';
+  return '<a class="list-card" href="#/purchases/' + p.id + '"><span class="list-ic tone-amber">' + icon('truck') + '</span><span class="list-main"><span class="list-title"><span dir="ltr">PO-' + String(p.number).padStart(5, '0') + '</span> — ' + esc(sup ? sup.name : 'تأمین‌کننده حذف‌شده') + ' ' + (rem <= 0 ? badge('تسویه', 'b-green') : badge('بدهی', 'b-amber')) + '</span><span class="list-sub muted">' + (p.supplierInvoice ? 'فاکتور: ' + esc(p.supplierInvoice) + ' · ' : '') + faNum(p.items.length) + ' قلم</span><span class="list-sub">' + esc(p.items.map((i) => i.name).slice(0, 2).join('، ')) + (p.items.length > 2 ? ' و +' + faNum(p.items.length - 2) : '') + '</span><span class="list-sub muted">' + fmtDate(p.date) + '</span></span><span class="list-side"><strong>' + money(c.total) + '</strong>' + (rem > 0 ? '<small class="text-danger tiny">مانده ' + money(rem) + '</small>' : '') + '</span>' + icon('chevL') + '</a>';
 }
 function viewPurchases() {
   const all = periodStats('all');
-  let h = pageHead('خرید و انبار', 'ورود کود، سم و بذر از تأمین‌کنندگان با بچ و انقضاء', '<a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' خرید جدید</a>');
+  let h = backLink('#/more', 'بازگشت');
+  h += pageHead('سفارش‌های خرید', faNum(state.purchases.length) + ' سفارش ثبت شده', '<a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' سفارش خرید جدید</a><a class="btn btn-ghost" href="#/purchase-returns">' + icon('undo') + ' برگشت از خرید</a>');
   h += '<section class="grid-kpi">';
   h += statCard('truck', 'مجموع خرید (همه دوره)', money(all.purchasesTotal), 'amber', faNum(state.purchases.length) + ' سفارش خرید');
   h += statCard('wallet', 'بدهی به تأمین‌کنندگان', money(totalSupplierDebt()), 'red');
   h += statCard('box', 'ارزش موجودی انبار', money(state.products.reduce((a, p) => a + batchCostValue(p), 0)), 'green');
   h += statCard('cart', 'پیشنهاد خرید باز', faNum(reorderCalculations().filter((r) => r.suggested > 0).length) + ' قلم', 'blue');
   h += '</section>';
-  const list = state.purchases.slice().sort((a, b) => b.date.localeCompare(a.date));
-  h += '<div class="list-stack">' + (list.length ? list.map(purchaseCardHTML).join('') : emptyState('truck', 'خریدی ثبت نشده', 'اولین خرید از تأمین‌کننده را ثبت کنید تا بچ‌ها وارد انبار شوند.', '<a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' خرید جدید</a>')) + '</div>';
+  let list = state.purchases.slice().sort((a, b) => b.date.localeCompare(a.date));
+  if (ui.purchaseFrom) list = list.filter((x) => x.date >= ui.purchaseFrom);
+  if (ui.purchaseTo) list = list.filter((x) => x.date <= ui.purchaseTo);
+  h += '<form id="purchaseDateFilter" class="card inline-form">';
+  h += '<label class="fld"><span>از تاریخ خرید</span><input id="pd-from" class="inp" type="date" value="' + esc(ui.purchaseFrom || '') + '"></label>';
+  h += '<label class="fld"><span>تا تاریخ خرید</span><input id="pd-to" class="inp" type="date" value="' + esc(ui.purchaseTo || '') + '"></label>';
+  h += '<button class="btn btn-primary" type="submit">اعمال</button>';
+  if (ui.purchaseFrom || ui.purchaseTo) h += '<button class="btn btn-ghost" type="button" data-action="purchase-clear-filter">حذف فیلتر</button>';
+  h += '</form>';
+  h += '<div class="list-stack">' + (list.length ? list.map(purchaseCardHTML).join('') : emptyState('truck', 'سفارشی یافت نشد', 'با تغییر بازه یا ثبت سفارش خرید جدید شروع کنید.', '<a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' سفارش خرید جدید</a>')) + '</div>';
   h += '<p class="muted small"><a href="#/suppliers">مشاهده تأمین‌کنندگان ' + icon('chevL') + '</a></p>';
   return h;
+}
+function bindPurchases() {
+  const f = $('#purchaseDateFilter');
+  if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.purchaseFrom = $('#pd-from').value; ui.purchaseTo = $('#pd-to').value; render(); });
 }
 function purchaseItemRowHTML() {
   return '<div class="item-row purchase-row" data-row>' +
@@ -902,7 +1053,8 @@ function viewPurchaseNew() {
   h += '<form id="purchaseForm" class="card form-card" data-preproduct="' + esc(preProd) + '">';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>تأمین‌کننده *</span><select id="pf2-supplier" class="inp" required><option value="">انتخاب تأمین‌کننده…</option>' + state.suppliers.map((s) => '<option value="' + s.id + '"' + (s.id === preSup ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>';
-  h += '<label class="fld"><span>تاریخ خرید</span><input id="pf2-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+  h += '<label class="fld"><span>شماره فاکتور تأمین‌کننده</span><input id="pf2-supinv" class="inp" placeholder="مثلاً INV-1405-2214"></label>';
+  h += '<label class="fld"><span>تاریخ رسید کالا</span><input id="pf2-date" class="inp" type="date" value="' + todayISO() + '"></label>';
   h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
   h += '</div>';
@@ -956,7 +1108,7 @@ function bindPurchaseForm() {
     });
     if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
     const paidAmt = parseNum($('#pf2-paid').value);
-    const p = receivePurchase({ supplierId: supId, date: $('#pf2-date').value || todayISO(), shipping: parseNum($('#pf2-shipping').value), vatRate: parseNum($('#pf2-vatrate').value) || 10, items }, paidAmt > 0 ? { amount: paidAmt, method: $('#pf2-method').value } : null);
+    const p = receivePurchase({ supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || todayISO(), shipping: parseNum($('#pf2-shipping').value), vatRate: parseNum($('#pf2-vatrate').value) || 10, items }, paidAmt > 0 ? { amount: paidAmt, method: $('#pf2-method').value } : null);
     toast('خرید ' + p.number + ' ثبت شد و بچ‌ها وارد انبار شدند');
     location.hash = '#/purchases/' + p.id;
   });
@@ -971,7 +1123,7 @@ function viewPurchaseDetail(id) {
   const paid = purchasePaid(p.id);
   const recs = state.receipts.filter((r) => r.purchaseId === p.id);
   let h = backLink('#/purchases', 'بازگشت به خریدها');
-  h += pageHead('فاکتور خرید ' + p.number, fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : ''), sup ? '<a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : '');
+  h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), sup ? '<a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : '');
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ / انقضاء</th><th>تعداد</th><th>قیمت خرید</th><th>مبلغ</th></tr></thead><tbody>';
   p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
   h += '</tbody></table></div>';

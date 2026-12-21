@@ -16,12 +16,15 @@ function viewMore() {
     h += '<a class="qchip tone-' + q[2] + '" href="' + q[4] + '"><span>' + icon(q[1]) + '</span>' + q[0] + '</a>';
   });
   h += '</div>';
-  h += settingsGroup('cart', 'خرید و انبار', 'خرید از تأمین‌کننده، بچ‌ها و نقطه سفارش', faNum(4) + ' بخش',
+  h += settingsGroup('cart', 'خرید و انبار', 'خرید از تأمین‌کننده، بچ‌ها و هوش انبار', faNum(6) + ' بخش',
+    settingsRow('chart', 'purple', 'هوش انبار', 'شش شاخص کلیدی و انبارگردانی', '#/warehouse-ai') +
+    settingsRow('undo', 'red', 'برگشت از خرید', 'مرجوعی به تأمین‌کننده با دلیل', '#/purchase-returns') +
     settingsRow('truck', 'amber', 'خریدهای تأمین‌کنندگان', 'ورود بچ جدید با تاریخ انقضاء', '#/purchases') +
     settingsRow('box', 'blue', 'کالاها و انبار کود، سم و بذر', 'موجودی، بچ و هشدار انقضاء', '#/products') +
     settingsRow('cart', 'green', 'پیشنهاد خرید (نقطه سفارش)', 'محاسبه خودکار بر اساس مصرف', '#/reorder') +
     settingsRow('truck', 'purple', 'تأمین‌کنندگان', 'شرکت‌های کود، سموم و بذر', '#/suppliers'));
-  h += settingsGroup('wallet', 'مالی و حسابداری', 'دفاتر، اسناد، بانک‌ها و بستن صندوق', faNum(6) + ' بخش',
+  h += settingsGroup('wallet', 'مالی و حسابداری', 'دفاتر، اسناد، چک‌ها و بستن صندوق', faNum(7) + ' بخش',
+    settingsRow('doc', 'red', 'مدیریت چک‌ها', 'دریافتی/پرداختی، وصول و برگشت', '#/cheques') +
     settingsRow('piggy', 'green', 'ماژول حسابداری', 'نمای کلی، درخت حساب‌ها و دفترها', '#/accounting') +
     settingsRow('doc', 'blue', 'اسناد حسابداری', 'JV؛ جستجو، فیلتر منشأ و ریز سند', '#/accounting/journal') +
     settingsRow('book', 'purple', 'دفتر حساب‌ها و تفصیلی', 'گردش هر حساب به تفکیک طرف‌حساب', '#/accounting/ledger') +

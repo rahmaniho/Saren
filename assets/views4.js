@@ -8,7 +8,7 @@ Object.assign(ui, {
   subAccount: '1103', subSynced: false,
   chartFilter: 'همه',
   eiKind: 'expense', eiMethod: 'نقد',
-  accReportsInit: false, accPresetInit: false,
+  accReportsInit: false, accPresetInit: false, accOverviewPreset: 'thisMonth',
   voucherRows: null,
 });
 
@@ -97,11 +97,46 @@ function groupCardsHTML(balMap, clickable) {
 }
 
 /* ================= نمای کلی حسابداری ================= */
+function accOverviewAnalysisHTML(preset) {
+  const agg = journalAgg(preset, { from: ui.customFrom, to: ui.customTo });
+  let income = 0, cogs = 0, expTotal = 0;
+  const byExp = [];
+  chartDetailCodes().forEach((c2) => {
+    const a = agg[c2]; if (!a) return;
+    const t = accountType(c2);
+    if (t === 'income' || t === 'contra-income') income += -(a.debit - a.credit);
+    if (t === 'cogs' || t === 'contra-cogs') cogs += a.debit - a.credit;
+    if (t === 'expense') { expTotal += a.netDebit; if (a.netDebit > 0) byExp.push({ name: a.name, code: c2, amount: a.netDebit }); }
+  });
+  const net = income - cogs - expTotal;
+  byExp.sort((a, b) => b.amount - a.amount);
+  let h = '<section class="card acc-analysis"><div class="card-head"><h3>' + icon('sparkles') + ' تحلیل مالی</h3><span class="muted small">بر پایه دفاتر شما</span></div>';
+  if (net < 0) {
+    h += '<div class="alert-note danger"><span class="alert-ic">' + icon('x') + '</span><div><strong>در این دوره زیان ثبت شده است؛ هزینه‌ها از درآمد بیشتر بوده.</strong><small>بیشترین اقلام هزینه را بررسی کنید.</small></div><a class="link-arrow" href="#/accounting/reports" data-action="goto-finance" data-value="profit">مشاهده ' + icon('chevL') + '</a></div>';
+  } else if (net > 0) {
+    h += '<div class="alert-note ok"><span class="alert-ic">' + icon('checkCircle') + '</span><div><strong>در این دوره سود ثبت شده است؛ درآمدها از هزینه‌ها بیشتر بوده.</strong><small>سود خالص دوره: ' + money(net) + '</small></div><a class="link-arrow" href="#/accounting/reports" data-action="goto-finance" data-value="profit">مشاهده ' + icon('chevL') + '</a></div>';
+  } else {
+    h += '<div class="alert-note info"><span class="alert-ic">' + icon('eye') + '</span><div><strong>در این بازه درآمد و هزینه‌ای ثبت نشده یا برابرند.</strong><small>با ثبت سند، این تحلیل زنده به‌روز می‌شود.</small></div></div>';
+  }
+  if (byExp.length && expTotal > 0) {
+    const top = byExp[0];
+    const pct = Math.round((top.amount / expTotal) * 100);
+    h += '<div class="alert-note neutral"><span class="alert-ic">' + icon('eye') + '</span><div><strong>' + faNum(pct) + ' درصد کل هزینه‌ها مربوط به «' + esc(top.name) + '» است.</strong><small>بررسی این قلم بیشترین اثر را روی سود دارد.</small></div><a class="link-arrow" href="#/accounting/ledger/' + top.code + '">مشاهده ' + icon('chevL') + '</a></div>';
+  }
+  return h + '</section>';
+}
 function viewAccountingOverview() {
   const balMap = accountBalances();
   const journals = state.journal.slice().sort((a, b) => b.date.localeCompare(a.date));
-  let h = accTabsHTML('overview');
-  h += accHeadHTML('حسابداری', 'نمای کلی دفاتر، مانده گروه‌ها و آخرین اسناد');
+  const preset = ui.accOverviewPreset || 'thisMonth';
+  let h = '<nav class="crumbs"><a href="#/accounting">حسابداری</a> ' + icon('chevL') + ' <span>نمای کلی</span></nav>';
+  h += pageHead('نمای کلی', 'وضعیت مالی فروشگاه در یک نگاه');
+  h += '<div class="acc-quick-actions"><a class="btn btn-primary big" href="#/accounting/voucher">' + icon('plus') + ' ثبت سند</a><a class="btn btn-ghost big" href="#/accounting/ei">' + icon('receipt') + ' ثبت هزینه</a></div>';
+  h += accTabsHTML('overview');
+  h += '<div class="acc-range-row"><div class="seg-row wrap">' + [['today', 'امروز'], ['thisMonth', 'این ماه'], ['3m', 'سه ماه اخیر'], ['thisYear', 'امسال'], ['all', 'همه']].map((p) =>
+    '<button type="button" class="seg-btn' + (preset === p[0] ? ' active' : '') + '" data-action="acc-overview-preset" data-value="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
+    '<button type="button" class="btn btn-ghost btn-sm refresh-btn" data-action="acc-refresh">' + icon('refresh') + ' به‌روزرسانی</button></div>';
+  h += accOverviewAnalysisHTML(preset);
   h += groupCardsHTML(balMap, false);
   h += '<section class="grid-kpi small-kpis">';
   h += statCard('doc', 'تعداد اسناد', faNum(state.journal.length) + ' سند', 'blue');
@@ -730,6 +765,7 @@ function viewPurchaseReturnForm(purchaseId) {
   h += '<label class="fld"><span>مبلغ استرداد نقدی (تومان)</span><input id="pr-refund" class="inp" type="text" inputmode="numeric" placeholder="۰"></label>';
   h += '<label class="fld"><span>روش استرداد</span><select id="pr-method" class="inp"><option>نقد</option><option>کارت</option><option>حواله</option></select></label>';
   h += '<label class="fld"><span>تاریخ برگشت</span><input id="pr-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+  h += '<label class="fld"><span>دلیل مرجوعی</span><select id="pr-reason" class="inp"><option>آسیب‌دیده</option><option>تاریخ‌گذشته</option><option>کالای اشتباه</option><option>کیفیت نامناسب</option><option>مازاد بر نیاز</option><option>سایر</option></select></label>';
   h += '<label class="fld grow"><span>علت / توضیحات</span><input id="pr-note" class="inp" placeholder="مثلاً آسیب‌دیدگی هنگام حمل"></label>';
   h += '</div>';
   h += '<p class="muted tiny">برگشت از خرید موجودی بچ را کم، بدهی به تأمین‌کننده را کسر و اعتبار مالیاتی خرید را برمی‌گرداند؛ استرداد وجه (اگر وارد شود) جداگانه نقد/بانک می‌نشیند.</p>';
@@ -759,7 +795,7 @@ function bindPurchaseReturnForm() {
         date: $('#pr-date').value || todayISO(),
         refund: parseNum($('#pr-refund').value),
         refundMethod: $('#pr-method').value,
-        note: $('#pr-note').value.trim(),
+        note: $('#pr-note').value.trim(), reason: ($('#pr-reason') || {}).value || 'سایر',
       });
       toast('برگشت از خرید ' + rec.number + ' به مبلغ ' + money(rec.total) + ' ثبت شد');
       location.hash = '#/purchases/' + p.id;
