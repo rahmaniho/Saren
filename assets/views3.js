@@ -260,7 +260,8 @@ function viewSecurity() {
   h += '<label class="fld"><span>رمز عبور فعلی</span><input id="sec-cur" class="inp" type="password" autocomplete="current-password"></label>';
   h += '<label class="fld"><span>رمز عبور جدید *</span><input id="sec-new" class="inp" type="password" required autocomplete="new-password"></label>';
   h += '<label class="fld"><span>تکرار رمز عبور جدید *</span><input id="sec-new2" class="inp" type="password" required autocomplete="new-password"></label>';
-  h += '</div><p class="muted tiny">رمز قوی دست‌کم ۸ نویسه با ترکیب حروف و عدد انتخاب کنید و آن را با دیگران به اشتراک نگذارید.</p>';
+  h += '<label class="fld"><span>رمز قفل صفحه (۴ رقم)</span><input id="sec-pin" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr" placeholder="برای تغییر وارد کنید؛ خالی = بدون تغییر"></label>';
+  h += '</div><p class="muted tiny">رمز قوی دست‌کم ۶ نویسه انتخاب کنید.' + (state.user.password === '123456' ? ' رمز پیش‌فرض ورود شما <strong>۱۲۳۴۵۶</strong> است؛ برای امنیت حتماً عوضش کنید.' : '') + ' رمز قفل صفحه (۴ رقمی) هم از همین فرم تغییر می‌کند؛ پس از «خروج / قفل صفحه» با همان رمز وارد می‌شوید.</p>';
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('shield') + ' تغییر رمز عبور</button></div></form>';
   h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' نشست‌های فعال</h3></div><ul class="mini-list" id="sessionsList">';
   h += '<li><span class="mini-ic tone-green">' + icon('phone') + '</span><span><strong>این دستگاه (مرورگر جاری)</strong><small>فعال · ورود امروز ' + fmtDate(todayISO()) + '</small></span>' + badge('فعلی', 'b-green') + '</li>';
@@ -273,10 +274,20 @@ function bindSecurity() {
   const form = $('#securityForm'); if (!form) return;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    const cur = $('#sec-cur').value;
     const n1 = $('#sec-new').value, n2 = $('#sec-new2').value;
-    if (n1.length < 6) { toast('رمز جدید دست‌کم ۶ نویسه باشد', 'error'); return; }
-    if (n1 !== n2) { toast('تکرار رمز عبور یکسان نیست', 'error'); return; }
-    toast('رمز عبور با موفقیت تغییر کرد');
+    const pin = ($('#sec-pin') ? $('#sec-pin').value.trim() : '');
+    if (n1) {
+      if (state.user.password && cur !== state.user.password) { toast('رمز عبور فعلی درست نیست', 'error'); return; }
+      if (n1.length < 6) { toast('رمز عبور جدید دست‌کم ۶ نویسه باشد', 'error'); return; }
+      if (n1 !== n2) { toast('تکرار رمز عبور یکسان نیست', 'error'); return; }
+    }
+    if (pin && !/^\d{4}$/.test(pin)) { toast('رمز قفل صفحه باید دقیقاً ۴ رقم باشد', 'error'); return; }
+    if (!n1 && !pin) { toast('چیزی برای تغییر وارد نشده است', 'error'); return; }
+    if (n1) state.user.password = n1;
+    if (pin) state.lockPin = pin;
+    saveState();
+    toast('تغییرات امنیتی ذخیره شد');
     form.reset();
   });
 }

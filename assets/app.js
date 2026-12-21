@@ -133,7 +133,7 @@ function resolveView(seg) {
     return { html: viewVisits(), nav: 'customers' };
   }
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
-  if (a === 'warehouse') return { html: viewWarehouse(), nav: 'products' };
+  if (a === 'warehouse') return { html: viewWarehouse(), bind: bindWarehouse, nav: 'products' };
   if (a === 'sales-returns') return { html: viewSaleReturns(), nav: 'sales' };
   if (a === 'support') {
     if (b === 'new') return { html: viewTicketNew(), bind: bindTicketNew, nav: 'settings' };
@@ -168,7 +168,7 @@ function resolveView(seg) {
     if (b === 'shop') return { html: viewShopSettings(), bind: bindShopSettings, nav: 'settings' };
     if (b === 'appearance') return { html: viewAppearance(), bind: bindAppearance, nav: 'settings' };
     if (b === 'dashboard') return { html: viewDashboardCustom(), bind: bindDashboardCustom, nav: 'settings' };
-    if (b === 'security') return { html: viewSecurity(), nav: 'settings' };
+    if (b === 'security') return { html: viewSecurity(), bind: bindSecurity, nav: 'settings' };
     if (b === 'users' && c === 'new') return { html: viewUserForm(), bind: bindUserForm, nav: 'settings' };
     if (b === 'users') return { html: viewUsers(), nav: 'settings' };
     if (b === 'invoice-template') return { html: viewInvoiceTemplate(), bind: bindInvoiceTemplate, nav: 'settings' };
@@ -310,9 +310,22 @@ document.addEventListener('click', async (e) => {
       location.hash = '#/products';
       break;
     }
+    case 'ticket-reopen': {
+      ticketReply(id, '', 'باز');
+      toast('تیکت بازگشایی شد');
+      render();
+      break;
+    }
     case 'adjust-batch': {
-      const f = $('#batchAdjustForm');
-      if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const d = $('#ba-delta'); if (d) d.focus(); }
+      e.preventDefault();
+      ui.warehouseTab = 'بچ‌ها';
+      ui.adjustProduct = id;
+      ui.adjustBatch = el.dataset.batch || '';
+      render();
+      setTimeout(() => {
+        const f = $('#batchAdjustForm');
+        if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const d = $('#ba-delta'); if (d) d.focus(); }
+      }, 40);
       break;
     }
     case 'prefill-product': ui.preselectProduct = id; { const p = findProduct(id); if (p) ui.preselectSupplier = p.supplierId || ''; } break;
