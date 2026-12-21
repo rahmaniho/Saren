@@ -149,10 +149,29 @@ function bindLogoInput(inputId, previewId) {
     if (f.size > 2 * 1024 * 1024) { toast('حجم لوگو حداکثر ۲ مگابایت است', 'error'); return; }
     const rd = new FileReader();
     rd.onload = () => {
-      ui.pendingLogoData = String(rd.result);
-      const pv = $('#' + previewId);
-      if (pv) pv.innerHTML = '<img class="shop-logo lg" src="' + ui.pendingLogoData + '" alt="لوگو">';
-      toast('لوگو انتخاب شد؛ برای ذخیره دکمه ذخیره را بزنید');
+      // کوچک‌سازی لوگو تا سقف ۴۸۰px روی بوم — وگرنه فایل حجیم حافظه مرورگر را پر می‌کند
+      const done = (dataUrl) => {
+        ui.pendingLogoData = dataUrl;
+        const pv = $('#' + previewId);
+        if (pv) pv.innerHTML = '<img class="shop-logo lg" src="' + ui.pendingLogoData + '" alt="لوگو">';
+        toast('لوگو انتخاب شد؛ برای ذخیره دکمه ذخیره را بزنید');
+      };
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxSide = 480;
+          const scale = Math.min(1, maxSide / Math.max(img.width || maxSide, img.height || maxSide));
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round((img.width || maxSide) * scale));
+          cv.height = Math.max(1, Math.round((img.height || maxSide) * scale));
+          const g = cv.getContext('2d');
+          g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
+          g.drawImage(img, 0, 0, cv.width, cv.height);
+          done(cv.toDataURL('image/jpeg', 0.82));
+        } catch (err) { void err; done(String(rd.result)); }
+      };
+      img.onerror = () => done(String(rd.result));
+      img.src = String(rd.result);
     };
     rd.readAsDataURL(f);
   });
@@ -211,7 +230,7 @@ function bindAppearance() {
   form.addEventListener('input', upd); upd();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    state.appearance.theme = document.querySelector('input[name="ap-theme"]:checked').value;
+    state.appearance.theme = (document.querySelector('input[name="ap-theme"]:checked') || {}).value || 'light';
     state.appearance.currency = $('#ap-currency').value;
     state.appearance.persianDigits = $('#ap-digits').checked;
     saveState();

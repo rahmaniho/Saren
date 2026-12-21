@@ -16,7 +16,7 @@ const faNum = (n) => {
   let s = abs.toLocaleString('en-US').replace(/,/g, '٬');
   const latin = (typeof state !== 'undefined' && state && state.appearance && state.appearance.persianDigits === false);
   if (!latin) s = s.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
-  return (num < 0 ? '−' : '') + s;
+  return (num < 0 && Math.round(Math.abs(num)) > 0 ? '−' : '') + s;
 };
 const enNum = (n) => String(Math.round(Number(n) || 0)); // برای ورودی‌ها و کدها
 const toFaDigits = (s) => String(s ?? '').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]);
@@ -204,6 +204,7 @@ const ICONS = {
   layers: '<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 13 9 5 9-5"/>',
   tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-8 8Z"/><circle cx="7.5" cy="7.5" r="1.4"/>',
   eye: '<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/><path d="M10 11v6M14 11v6"/>',
   undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/>',
   send: '<path d="m21 3-9.5 9.5M21 3 14 21l-2.5-8.5L3 10Z"/>',

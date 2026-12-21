@@ -222,7 +222,7 @@ function applyTheme() {
     if (meta) meta.setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#101C18' : '#153F32');
   } catch (e) { void e; }
   const btn = $('#themeBtn');
-  if (btn) btn.innerHTML = icon(state.appearance.theme === 'dark' ? 'sun' : 'moon');
+  if (btn) btn.innerHTML = icon((state.appearance && state.appearance.theme === 'dark') ? 'sun' : 'moon');
 }
 function renderShell(activeNav) {
   // نام فروشگاه و کاربر
@@ -250,6 +250,7 @@ document.addEventListener('click', async (e) => {
   const id = el.dataset.id || '';
   switch (act) {
     case 'theme': {
+      if (!state.appearance || typeof state.appearance !== 'object') state.appearance = { theme: 'light', currency: 'تومان', persianDigits: true };
       state.appearance.theme = state.appearance.theme === 'dark' ? 'light' : 'dark';
       saveState(); applyTheme();
       break;
