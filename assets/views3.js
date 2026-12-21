@@ -21,10 +21,13 @@ function viewMore() {
     settingsRow('box', 'blue', 'کالاها و انبار کود، سم و بذر', 'موجودی، بچ و هشدار انقضاء', '#/products') +
     settingsRow('cart', 'green', 'پیشنهاد خرید (نقطه سفارش)', 'محاسبه خودکار بر اساس مصرف', '#/reorder') +
     settingsRow('truck', 'purple', 'تأمین‌کنندگان', 'شرکت‌های کود، سموم و بذر', '#/suppliers'));
-  h += settingsGroup('wallet', 'مالی و حسابداری', 'صندوق، چک‌ها، هزینه و دفتر اسناد', faNum(3) + ' بخش',
-    settingsRow('wallet', 'green', 'صندوق، بانک و هزینه‌ها', 'گردش نقد و چک‌های در جریان', '#/cash') +
-    settingsRow('doc', 'blue', 'اسناد حسابداری', 'دفتر روزنامه با کد حساب', '#/journal') +
-    settingsRow('chart', 'purple', 'گزارش‌های مالی', 'تراز، سود و زیان، ارزش افزوده', '#/reports'));
+  h += settingsGroup('wallet', 'مالی و حسابداری', 'دفاتر، اسناد، بانک‌ها و بستن صندوق', faNum(6) + ' بخش',
+    settingsRow('piggy', 'green', 'ماژول حسابداری', 'نمای کلی، درخت حساب‌ها و دفترها', '#/accounting') +
+    settingsRow('doc', 'blue', 'اسناد حسابداری', 'JV؛ جستجو، فیلتر منشأ و ریز سند', '#/accounting/journal') +
+    settingsRow('book', 'purple', 'دفتر حساب‌ها و تفصیلی', 'گردش هر حساب به تفکیک طرف‌حساب', '#/accounting/ledger') +
+    settingsRow('landmark', 'blue', 'بانک‌ها و بستن صندوق', 'حساب بانکی جدید و تطابق روزانه صندوق', '#/accounting/banks') +
+    settingsRow('receipt', 'amber', 'ثبت هزینه / درآمد', 'سند خودکار در دفتر', '#/accounting/ei') +
+    settingsRow('chart', 'purple', 'گزارش‌های مالی', 'تراز، سود و زیان، ارزش افزوده', '#/accounting/reports'));
   h += settingsGroup('sliders', 'تنظیمات', 'حساب کاربری، فروشگاه، ظاهر و داشبورد', faNum(2) + ' بخش',
     settingsRow('sliders', 'gray', 'همه تنظیمات', 'حساب کاربری، قالب فاکتور، کاربران و انبار', '#/settings') +
     settingsRow('upload', 'green', 'ورود داده از فایل', 'کالاها و مشتریان با CSV یا Excel', '#/settings/import'));

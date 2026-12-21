@@ -6,7 +6,7 @@ const ui = {
   salesFilter: 'همه', salesQuery: '',
   productCat: 'همه', productQuery: '',
   customerType: 'همه', customerQuery: '',
-  reportPreset: '30d', reportTab: 'overview', financeReport: 'vat',
+  reportPreset: 'thisMonth', reportTab: 'overview', financeReport: 'trial',
   customFrom: '', customTo: '', drillAccount: '',
   importKind: 'کالاها', importRows: null, importFileName: '',
   preselectCustomer: '', preselectProduct: '', preselectSupplier: '',
@@ -138,6 +138,47 @@ function viewDashboard() {
     h += '<section class="card"><div class="card-head"><h3>' + icon('cart') + ' پیشنهاد خرید خودکار</h3><a class="link-arrow" href="#/reorder">جزئیات ' + icon('chevL') + '</a></div><ul class="mini-list">';
     suggestions.forEach((r) => { h += '<li><a href="#/reorder"><span class="mini-ic tone-green">' + icon('box') + '</span><span><strong>' + esc(r.product.name) + '</strong><small>موجودی ' + faNum(r.stock) + ' — پیشنهاد خرید ' + faNum(r.suggested) + ' ' + esc(r.product.unit) + '</small></span>' + icon('chevL') + '</a></li>'; });
     h += '</ul></section>';
+  }
+
+  // جریان نقدینگی این ماه (صندوق + بانک)
+  {
+    const rd = rangeDates('thisMonth', {});
+    let cashIn = 0, cashOut = 0;
+    state.journal.forEach((j) => {
+      if (j.date < rd.from || j.date > rd.to) return;
+      j.lines.forEach((l) => { if (l.code === '1101' || l.code === '1102') { cashIn += l.debit || 0; cashOut += l.credit || 0; } });
+    });
+    h += '<section class="card"><div class="card-head"><h3>' + icon('droplet') + ' جریان نقدینگی این ماه</h3><a class="link-arrow" href="#/accounting/reports" data-action="goto-finance" data-value="cashflow">گردش نقد ' + icon('chevL') + '</a></div>';
+    h += sumRow('ورودی نقد:', money(cashIn), 'text-green');
+    h += sumRow('خروجی نقد:', money(cashOut), 'text-danger');
+    h += sumRow('خالص جریان نقد:', money(cashIn - cashOut), cashIn - cashOut >= 0 ? 'text-green' : 'text-danger');
+    h += '</section>';
+  }
+  // بیشترین هزینه‌ها (این ماه، از دفتر)
+  {
+    const agg = journalAgg('thisMonth', {});
+    const exps = Object.values(agg).filter((a) => (ACCOUNTS[a.code] || (state.customAccounts || {})[a.code] || {}).type === 'expense' && a.netDebit > 0)
+      .sort((a, b) => b.netDebit - a.netDebit).slice(0, 5);
+    if (exps.length) {
+      const max = exps[0].netDebit;
+      h += '<section class="card"><div class="card-head"><h3>' + icon('trendDown') + ' بیشترین هزینه‌ها</h3><a class="link-arrow" href="#/accounting/ei">ثبت هزینه ' + icon('chevL') + '</a></div><div class="top-expenses">';
+      exps.forEach((a, i) => {
+        h += '<div class="top-exp-row"><span class="top-exp-rank tone-amber">' + faNum(i + 1) + '</span><div class="top-exp-main"><div class="top-exp-top"><strong>' + esc(a.name) + '</strong><span>' + money(a.netDebit) + '</span></div><span class="top-exp-bar"><span style="width:' + Math.round(a.netDebit / max * 100) + '%"></span></span></div></div>';
+      });
+      h += '</div></section>';
+    }
+  }
+  // آخرین فعالیت‌ها (اسناد اخیر)
+  {
+    const acts = state.journal.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+    if (acts.length) {
+      h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' آخرین فعالیت‌ها</h3><a class="link-arrow" href="#/accounting/journal">همه اسناد ' + icon('chevL') + '</a></div><ul class="mini-list">';
+      acts.forEach((j) => {
+        const src = (typeof journalSourceInfo === 'function') ? journalSourceInfo(j) : { label: journalSourceLabel(j) };
+        h += '<li><a href="#" data-action="journal-detail" data-id="' + j.id + '"><span class="mini-ic tone-green">' + icon('checkCircle') + '</span><span><strong>' + esc(j.desc) + '</strong><small>' + esc(j.number || '') + ' · ' + fmtDate(j.date) + ' · ' + esc(src.label) + '</small></span><strong>' + money(journalAmount(j)) + '</strong></a></li>';
+      });
+      h += '</ul></section>';
+    }
   }
 
   if (prefs.quick) {
@@ -941,6 +982,14 @@ function viewPurchaseDetail(id) {
     recs.forEach((r) => { h += '<li><span class="mini-ic tone-amber">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + '</small></span></li>'; });
     h += '</ul></section>';
   }
-  if (c.total - paid > 0) h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/purchase/' + p.id + '">' + icon('wallet') + ' ثبت پرداخت به تأمین‌کننده</a></div>';
+  const prevRets = (state.purchaseReturns || []).filter((x) => x.purchaseId === p.id);
+  if (prevRets.length) {
+    h += '<section class="card"><div class="card-head"><h3>' + icon('undo') + ' برگشت‌های این خرید</h3></div><ul class="mini-list">' +
+      prevRets.slice().sort((a, b) => b.date.localeCompare(a.date)).map((x) =>
+        '<li><span class="mini-ic tone-amber">' + icon('undo') + '</span><span><strong>' + esc(x.number) + ' — ' + money(x.total) + '</strong><small>' + fmtDate(x.date) + (x.note ? ' · ' + esc(x.note) : '') + '</small></span></li>').join('') + '</ul></section>';
+  }
+  h += '<div class="action-bar"><a class="btn btn-ghost" href="#/purchases/' + p.id + '/return">' + icon('undo') + ' ثبت برگشت از خرید</a>';
+  if (c.total - paid > 0) h += '<a class="btn btn-primary" href="#/payment/purchase/' + p.id + '">' + icon('wallet') + ' ثبت پرداخت به تأمین‌کننده</a>';
+  h += '</div>';
   return h;
 }

@@ -64,10 +64,10 @@ function financePanelHTML() {
   let h = '<div class="panel-head"><span>بازه گزارش: <strong>' + esc(rangeLabel(preset)) + '</strong></span></div>';
 
   if (kind === 'profit') {
-    const incomeCodes = ['4101', '4102'].filter((c2) => agg[c2]);
+    const incomeCodes = ['4101', '4102', '4103', '4201', '4202'].filter((c2) => agg[c2]);
     const expenseCodes = Object.keys(agg).filter((c2) => (ACCOUNTS[c2] || {}).type === 'expense');
     const incomeTotal = incomeCodes.reduce((a, c2) => a + (agg[c2].credit - agg[c2].debit), 0);
-    const cogs = agg['5101'] ? agg['5101'].netDebit : 0;
+    const cogs = (agg['5101'] ? agg['5101'].netDebit : 0) - (agg['5102'] ? -agg['5102'].netDebit : 0);
     const expTotal = expenseCodes.reduce((a, c2) => a + agg[c2].netDebit, 0);
     const gross = incomeTotal - cogs;
     const net = gross - expTotal;
@@ -109,7 +109,7 @@ function financePanelHTML() {
     codes.forEach((c2) => { h += '<tr class="clickable" data-action="drill" data-code="' + c2 + '"><td>' + esc(cashAgg[c2].name) + ' <span class="code-chip">' + c2 + '</span></td><td class="text-green">↑ ' + money(cashAgg[c2].debit) + '</td><td class="text-danger">' + (cashAgg[c2].credit ? '↓ ' + money(cashAgg[c2].credit) : '—') + '</td></tr>'; });
     // چک‌های در جریان
     const pendingCheques = state.receipts.filter((r) => r.type === 'customer' && r.method === 'چک' && !r.cleared).reduce((a, r) => a + r.amount, 0);
-    if (pendingCheques) h += '<tr><td>چک‌های مشتریان در جریان <span class="code-chip">1106</span></td><td colspan="2">' + money(pendingCheques) + ' <small class="muted">(پس از وصول، وارد صندوق می‌شود)</small></td></tr>';
+    if (pendingCheques) h += '<tr><td>چک‌های مشتریان در جریان <span class="code-chip">1104</span></td><td colspan="2">' + money(pendingCheques) + ' <small class="muted">(پس از وصول، وارد صندوق می‌شود)</small></td></tr>';
     h += '</tbody></table></div><p class="muted tiny">برای دیدن ریز تراکنش‌های هر حساب، روی ردیفش کلیک کنید.</p></section>';
     h += drillAccountHTML(preset, custom);
   }
@@ -171,25 +171,67 @@ function financePanelHTML() {
 
   else if (kind === 'trial') {
     let td = 0, tc = 0;
-    h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کد</th><th>حساب</th><th>گردش بدهکار</th><th>گردش بستانکار</th><th>مانده</th></tr></thead><tbody>';
-    Object.values(agg).sort((a, b) => a.code.localeCompare(b.code)).forEach((a) => {
-      td += a.debit; tc += a.credit;
-      h += '<tr class="clickable" data-action="drill" data-code="' + a.code + '"><td><span class="code-chip">' + a.code + '</span></td><td>' + esc(a.name) + '</td><td>' + (a.debit ? money(a.debit) : '—') + '</td><td>' + (a.credit ? money(a.credit) : '—') + '</td><td>' + money(Math.abs(a.netDebit)) + ' <small class="muted">' + (a.netDebit > 0 ? 'بدهکار' : a.netDebit < 0 ? 'بستانکار' : '') + '</small></td></tr>';
+    const rows = Object.values(agg).filter((a) => Math.abs(a.netDebit) > 0.5).sort((a, b) => a.code.localeCompare(b.code));
+    Object.values(agg).forEach((a) => { td += a.debit; tc += a.credit; });
+    const balanced = Math.abs(td - tc) < 0.5;
+    h += '<section class="card"><div class="tb-banner ' + (balanced ? 'tb-ok' : 'tb-bad') + '">' + icon(balanced ? 'checkCircle' : 'alert') + '<div><strong>' + (balanced ? 'دفاتر متوازن است' : 'دفاتر متوازن نیست!') + '</strong><small>جمع بدهکار ' + money(td) + ' تومان؛ جمع بستانکار ' + money(tc) + ' تومان</small></div></div>';
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>کد</th><th>نام حساب</th><th>بدهکار</th></tr></thead><tbody>';
+    rows.forEach((a) => {
+      const isD = a.netDebit > 0;
+      h += '<tr class="clickable" data-action="drill" data-code="' + a.code + '"><td><span class="code-chip">' + a.code + '</span></td><td>' + esc(a.name) + (isAbnormalBalance(a.code, a.netDebit) ? ' ' + badge('ماهیت غیرعادی', 'b-amber') : '') + '</td><td>' + (isD ? '<span class="text-green">↑ ' + money(a.netDebit) + '</span>' : '<span class="text-danger">↓ ' + money(-a.netDebit) + '</span>') + '</td></tr>';
     });
-    h += '<tr class="tbl-total"><td></td><td>جمع کل</td><td>' + money(td) + '</td><td>' + money(tc) + '</td><td>' + (Math.abs(td - tc) < 1 ? badge('متوازن ✓', 'b-green') : badge('مغایرت ' + money(Math.abs(td - tc)), 'b-red')) + '</td></tr>';
-    h += '</tbody></table></div><p class="muted tiny">کنترل توازن دفاتر — برای دیدن ریز هر حساب روی سطرش کلیک کنید.</p></section>';
+    h += '<tr class="tbl-total"><td colspan="2">جمع کل</td><td>' + money(Math.round((td + tc) / 2)) + ' تومان</td></tr>';
+    h += '</tbody></table></div><p class="muted tiny">برای دیدن گردش و ریز اسناد هر حساب، روی ردیفش کلیک کنید.</p></section>';
     h += drillAccountHTML(preset, custom);
   }
 
   else if (kind === 'balance') {
     const bal = accountBalances();
     const bOf = (code) => (bal[code] ? bal[code].balance : 0);
-    const assetCodes = ['1101', '1102', '1105', '1106', '1107', '1112'];
-    const liabCodes = ['2101', '2103', '2104'];
+    const codesInGroup = (g) => chartDetailCodes().filter((c2) => { const m = accMeta(c2); return m && m.group && m.group.charAt(0) === g; });
+    const assetCodes = codesInGroup('1');
+    const liabCodes = codesInGroup('2');
+    const capCodes = codesInGroup('3');
+    const assetsTotal = assetCodes.reduce((a, c2) => a + bOf(c2), 0);
+    const liabsTotal = liabCodes.reduce((a, c2) => a + (-bOf(c2)), 0);
+    const capDetail = capCodes.reduce((a, c2) => a + (-bOf(c2)), 0);
+    let inc = 0, exp = 0;
+    chartDetailCodes().forEach((c2) => {
+      const t = accountType(c2);
+      if (t === 'income' || t === 'contra-income') inc += -bOf(c2);
+      if (t === 'cogs' || t === 'contra-cogs' || t === 'expense') exp += bOf(c2);
+    });
+    const retained = inc - exp;
+    const capitalTotal = capDetail + retained;
+    const abnormalCount = chartDetailCodes().filter((c2) => isAbnormalBalance(c2, bOf(c2))).length;
+    const balanced = Math.abs(assetsTotal - (liabsTotal + capitalTotal)) < 1;
+    const row = (code, sign) => {
+      const v = bOf(code) * sign;
+      const ab = isAbnormalBalance(code, bOf(code));
+      return '<tr class="clickable" data-action="drill" data-code="' + code + '"><td>' + esc(accName(code)) + ' <span class="code-chip">' + code + '</span>' + (ab && v !== 0 ? ' ' + badge('ماهیت غیرعادی', 'b-amber') : '') + '</td><td class="num ' + (v < 0 ? 'text-danger' : '') + '">' + money(v) + '</td></tr>';
+    };
+    h = '<div class="note-box">' + icon('landmark') + '<span>ترازنامه ماندهٔ تجمیعی تا امروز است؛ بازهٔ زمانی روی آن اثر ندارد.</span></div>';
+    h += '<div class="tb-banner ' + (balanced ? 'tb-ok' : 'tb-bad') + '">' + icon(balanced ? 'checkCircle' : 'alert') + '<div><strong>' + (balanced ? 'تراز است؛ دارایی‌ها برابر بدهی‌ها و سرمایه‌اند.' : 'ترازنامه تراز نیست!') + '</strong></div></div>';
+    h += '<section class="card"><h3 class="card-title">دارایی‌ها</h3><table class="tbl report-tbl"><tbody>' + assetCodes.map((c2) => row(c2, 1)).join('') + '</tbody></table><div class="tbl-total-line"><span>جمع دارایی‌ها</span><strong>' + money(assetsTotal) + '</strong></div></section>';
+    h += '<section class="card"><h3 class="card-title">بدهی‌ها</h3><table class="tbl report-tbl"><tbody>' + liabCodes.map((c2) => row(c2, -1)).join('') + '</tbody></table><div class="tbl-total-line"><span>جمع بدهی‌ها</span><strong>' + money(liabsTotal) + '</strong></div></section>';
+    h += '<section class="card"><h3 class="card-title">سرمایه</h3><table class="tbl report-tbl"><tbody>';
+    capCodes.forEach((c2) => { h += row(c2, -1); });
+    if (!capCodes.some((c2) => bOf(c2) !== 0)) h += '<tr><td colspan="2" class="muted small">مانده‌ای ندارد.</td></tr>';
+    h += '<tr><td>سود/زیان دورهٔ باز</td><td class="num ' + (retained < 0 ? 'text-danger' : 'text-green') + '">' + money(retained) + '</td></tr>';
+    h += '</tbody></table><div class="tbl-total-line"><span>جمع سرمایه</span><strong>' + money(capitalTotal) + '</strong></div></section>';
+    h += '<div class="balance-boxes"><div class="b-box"><span>جمع دارایی</span><strong>' + money(assetsTotal) + '</strong></div><div class="b-box"><span>بدهی + سرمایه</span><strong>' + money(liabsTotal + capitalTotal) + '</strong></div></div>';
+    if (abnormalCount) h += '<div class="note-box plain">' + icon('alert') + '<span>' + faNum(abnormalCount) + ' حساب مانده‌ای برخلاف ماهیت دارد (مثلاً دارایی بستانکار). همیشه خطا نیست، ولی باید بررسی شود.</span></div>';
+    h += drillAccountHTML('all', {});
+  }
+  else if (kind === 'balance') {
+    const bal = accountBalances();
+    const bOf = (code) => (bal[code] ? bal[code].balance : 0);
+    const assetCodes = ['1101', '1102', '1105', '1104', '1107', '1103'];
+    const liabCodes = ['2101', '2103', '2102'];
     const assets = assetCodes.reduce((a, c2) => a + Math.max(bOf(c2), 0), 0) + assetCodes.reduce((a, c2) => a + Math.min(bOf(c2), 0), 0);
     const assetsPos = assetCodes.reduce((a, c2) => a + bOf(c2), 0);
     const liabs = liabCodes.reduce((a, c2) => a + (-bOf(c2)), 0);
-    const capital = -bOf('3011');
+    const capital = -bOf('3101');
     const retained = assetsPos - liabs - capital;
     const row = (code, sign) => { const v = bOf(code) * sign; return '<tr class="clickable" data-action="drill" data-code="' + code + '"><td>' + esc(accName(code)) + ' <span class="code-chip">' + code + '</span></td><td class="num">' + money(v) + '</td></tr>'; };
     h += '<section class="card"><h3 class="card-title">دارایی‌ها</h3><table class="tbl report-tbl"><tbody>' + assetCodes.map((c2) => row(c2, 1)).join('') + '</tbody></table><div class="tbl-total-line"><span>جمع دارایی‌ها</span><strong>' + money(assetsPos) + '</strong></div></section>';
@@ -366,7 +408,7 @@ function viewJournal() {
   let td = 0, tc = 0;
   sorted.forEach((j) => j.lines.forEach((l) => { td += l.debit; tc += l.credit; }));
   let h = pageHead('اسناد حسابداری', 'دفتر روزنامه — همه سندهای فروش، خرید، دریافت، پرداخت و هزینه');
-  h += '<section class="grid-kpi small-kpis">' + statCard('doc', 'تعداد سند', faNum(sorted.length), 'blue') + statCard('scale', 'جمع بدهکار = بستانکار', money(td), 'green', 'اختلاف: ' + money(Math.abs(td - tc))) + statCard('landmark', 'سرمایه ثبت‌شده', money(-(accountBalances()['3011'] || { balance: 0 }).balance), 'amber') + '</section>';
+  h += '<section class="grid-kpi small-kpis">' + statCard('doc', 'تعداد سند', faNum(sorted.length), 'blue') + statCard('scale', 'جمع بدهکار = بستانکار', money(td), 'green', 'اختلاف: ' + money(Math.abs(td - tc))) + statCard('landmark', 'سرمایه ثبت‌شده', money(-(accountBalances()['3101'] || { balance: 0 }).balance), 'amber') + '</section>';
   h += '<div class="search-box">' + icon('search') + '<input id="journalSearch" type="search" placeholder="جستجو در شرح سند یا کد حساب…"></div>';
   h += '<div id="journalList" class="list-stack">' + sorted.map(journalEntryHTML).join('') + '</div>';
   return h;
@@ -391,8 +433,8 @@ function viewCash() {
   h += '<section class="grid-kpi">';
   h += statCard('wallet', 'موجودی صندوق (1101)', money(bOf('1101')), 'green');
   h += statCard('landmark', 'موجودی بانک (1102)', money(bOf('1102')), 'blue');
-  h += statCard('doc', 'چک مشتریان در جریان (1106)', money(bOf('1106')), 'amber', faNum(pending.length) + ' فقره چک');
-  h += statCard('receipt', 'چک‌های پرداختی (2104)', money(-bOf('2104')), 'purple', faNum(pendingPay.length) + ' فقره');
+  h += statCard('doc', 'چک مشتریان در جریان (1104)', money(bOf('1104')), 'amber', faNum(pending.length) + ' فقره چک');
+  h += statCard('receipt', 'چک‌های پرداختی (2102)', money(-bOf('2102')), 'purple', faNum(pendingPay.length) + ' فقره');
   h += '</section>';
   if (pending.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('clock') + ' چک‌های مشتریان — در انتظار وصول</h3></div><ul class="mini-list">';
@@ -421,33 +463,6 @@ function viewCash() {
   h += '</ul></section>';
   return h;
 }
-function viewExpenseNew() {
-  let h = backLink('#/cash', 'بازگشت به صندوق');
-  h += pageHead('ثبت هزینه', 'هزینه در دفتر اسناد ثبت و از صندوق/بانک کسر می‌شود.');
-  h += '<form id="expenseForm" class="card form-card"><div class="form-grid">';
-  h += '<label class="fld"><span>شرح هزینه *</span><input id="ex-title" class="inp" required placeholder="مثلاً کرایه حمل کود به انبار"></label>';
-  h += '<label class="fld"><span>حساب هزینه</span><select id="ex-account" class="inp">' +
-    '<option value="6101">هزینه‌های عملیاتی (6101)</option><option value="6102">هزینه حمل و توزیع (6102)</option><option value="6103">هزینه اجاره و انبارداری (6103)</option><option value="6104">هزینه تبلیغات و نمایشگاه (6104)</option><option value="5903">اختلافات موجودی (5903) — تعدیل انبار</option></select></label>';
-  h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="ex-amount" class="inp" type="text" inputmode="numeric" required></label>';
-  h += '<label class="fld"><span>روش پرداخت</span><select id="ex-method" class="inp"><option>نقد</option><option>حواله بانکی</option><option>کارت</option></select></label>';
-  h += '<label class="fld"><span>تاریخ</span><input id="ex-date" class="inp" type="date" value="' + todayISO() + '"></label>';
-  h += '</div><p class="muted tiny">اگر حساب «اختلافات موجودی» انتخاب شود، هزینه از موجودی کالا کم می‌شود (تعدیل انبارگردانی) و پرداختی نقدی ندارد.</p>';
-  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ثبت هزینه</button></div></form>';
-  return h;
-}
-function bindExpenseForm() {
-  const form = $('#expenseForm'); if (!form) return;
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const amt = parseNum($('#ex-amount').value);
-    if (!$('#ex-title').value.trim() || amt <= 0) { toast('شرح و مبلغ هزینه را وارد کنید', 'error'); return; }
-    const acc = $('#ex-account').value;
-    recordExpense({ title: $('#ex-title').value.trim(), accountCode: acc, amount: amt, method: $('#ex-method').value, date: $('#ex-date').value || todayISO(), adjustment: acc === '5903' });
-    toast('هزینه ثبت شد');
-    location.hash = '#/cash';
-  });
-}
-
 /* ================= ثبت دریافت / پرداخت ================= */
 function viewPayment(kind, id) {
   let title = '', sub = '', back = '#/more', partyName = '', defAmt = 0, partyId = '', saleId = '', purchaseId = '', partyType = '';

@@ -1,48 +1,143 @@
 /* Saren — وضعیت، داده نمونه، محاسبات حسابداری و ثبت اسناد */
 'use strict';
 
-/* نمودار حساب‌ها: کدهای 1101 / 1107 / 2103 / 5903 دقیقاً از اسکرین‌شات‌های مرجع آمده‌اند */
+/* نمودار حساب‌ها — دقیقاً با درخت حساب‌های اسکرین‌شات‌های مرجع (گروه‌های ۱ تا ۵) */
+const ACCOUNT_GROUPS = [
+  { code: '1', name: 'دارایی‌ها', tone: 'green', icon: 'wallet' },
+  { code: '11', name: 'دارایی‌های جاری', parent: '1' },
+  { code: '12', name: 'دارایی‌های ثابت', parent: '1' },
+  { code: '2', name: 'بدهی‌ها', tone: 'red', icon: 'landmark' },
+  { code: '21', name: 'بدهی‌های جاری', parent: '2' },
+  { code: '22', name: 'بدهی‌های بلندمدت', parent: '2' },
+  { code: '3', name: 'سرمایه', tone: 'purple', icon: 'piggy' },
+  { code: '31', name: 'حقوق صاحبان سرمایه', parent: '3' },
+  { code: '4', name: 'درآمدها', tone: 'blue', icon: 'trend' },
+  { code: '41', name: 'درآمد عملیاتی', parent: '4' },
+  { code: '42', name: 'درآمد غیرعملیاتی', parent: '4' },
+  { code: '5', name: 'هزینه‌ها', tone: 'amber', icon: 'trendDown' },
+  { code: '51', name: 'بهای تمام‌شده', parent: '5' },
+  { code: '52', name: 'هزینه‌های عملیاتی', parent: '5' },
+  { code: '53', name: 'هزینه‌های مالی', parent: '5' },
+  { code: '59', name: 'سایر هزینه‌ها', parent: '5' },
+];
 const ACCOUNTS = {
-  '1101': { name: 'صندوق', type: 'asset' },
-  '1102': { name: 'بانک', type: 'asset' },
-  '1105': { name: 'موجودی کالا', type: 'asset' },
-  '1106': { name: 'اسناد دریافتنی (چک مشتریان)', type: 'asset' },
-  '1107': { name: 'مالیات خرید', type: 'asset' },
-  '1112': { name: 'حساب‌های دریافتنی (مشتریان)', type: 'asset' },
-  '2101': { name: 'حساب‌های پرداختنی (تأمین‌کنندگان)', type: 'liability' },
-  '2103': { name: 'مالیات فروش', type: 'liability' },
-  '2104': { name: 'اسناد پرداختنی (چک تأمین‌کنندگان)', type: 'liability' },
-  '3011': { name: 'سرمایه', type: 'equity' },
-  '4101': { name: 'فروش', type: 'income' },
-  '4102': { name: 'درآمد حمل و خدمات', type: 'income' },
-  '5101': { name: 'بهای تمام‌شده', type: 'cogs' },
-  '5903': { name: 'اختلافات موجودی', type: 'expense' },
-  '6101': { name: 'هزینه‌های عملیاتی', type: 'expense' },
-  '6102': { name: 'هزینه حمل و توزیع', type: 'expense' },
-  '6103': { name: 'هزینه اجاره و انبارداری', type: 'expense' },
-  '6104': { name: 'هزینه تبلیغات و نمایشگاه', type: 'expense' },
+  '1101': { name: 'صندوق', type: 'asset', group: '11' },
+  '1102': { name: 'بانک', type: 'asset', group: '11' },
+  '1103': { name: 'حساب‌های دریافتنی (مشتریان)', type: 'asset', group: '11' },
+  '1104': { name: 'اسناد دریافتنی (چک)', type: 'asset', group: '11' },
+  '1105': { name: 'موجودی کالا', type: 'asset', group: '11' },
+  '1106': { name: 'پیش‌پرداخت‌ها', type: 'asset', group: '11' },
+  '1107': { name: 'مالیات بر ارزش افزوده خرید (اعتبار مالیاتی)', type: 'asset', group: '11' },
+  '1201': { name: 'تجهیزات فروشگاه', type: 'asset', group: '12' },
+  '1202': { name: 'وسایل نقلیه', type: 'asset', group: '12' },
+  '1203': { name: 'استهلاک انباشته', type: 'contra-asset', group: '12' },
+  '2101': { name: 'حساب‌های پرداختنی (تأمین‌کنندگان)', type: 'liability', group: '21' },
+  '2102': { name: 'اسناد پرداختنی (چک)', type: 'liability', group: '21' },
+  '2103': { name: 'مالیات بر ارزش افزوده فروش (پرداختنی)', type: 'liability', group: '21' },
+  '2104': { name: 'پیش‌دریافت از مشتری', type: 'liability', group: '21' },
+  '2201': { name: 'وام بانکی', type: 'liability', group: '22' },
+  '3101': { name: 'سرمایه اولیه', type: 'equity', group: '31' },
+  '3102': { name: 'سود انباشته', type: 'equity', group: '31' },
+  '3103': { name: 'برداشت صاحب سرمایه', type: 'contra-equity', group: '31' },
+  '3104': { name: 'مانده افتتاحیه', type: 'equity', group: '31' },
+  '4101': { name: 'فروش کالا', type: 'income', group: '41' },
+  '4102': { name: 'برگشت از فروش', type: 'contra-income', group: '41' },
+  '4103': { name: 'تخفیفات فروش', type: 'contra-income', group: '41' },
+  '4201': { name: 'سایر درآمدها', type: 'income', group: '42' },
+  '4202': { name: 'درآمد مشاوره و بازدید', type: 'income', group: '42' },
+  '5101': { name: 'بهای تمام‌شده کالای فروش‌رفته', type: 'cogs', group: '51' },
+  '5102': { name: 'برگشت از خرید', type: 'contra-cogs', group: '51' },
+  '5201': { name: 'اجاره', type: 'expense', group: '52' },
+  '5202': { name: 'حقوق و دستمزد', type: 'expense', group: '52' },
+  '5203': { name: 'آب، برق، گاز', type: 'expense', group: '52' },
+  '5204': { name: 'حمل‌ونقل', type: 'expense', group: '52' },
+  '5205': { name: 'تبلیغات', type: 'expense', group: '52' },
+  '5206': { name: 'لوازم اداری', type: 'expense', group: '52' },
+  '5301': { name: 'کارمزد بانکی', type: 'expense', group: '53' },
+  '5302': { name: 'بهره وام', type: 'expense', group: '53' },
+  '5303': { name: 'چک برگشتی', type: 'expense', group: '53' },
+  '5901': { name: 'استهلاک', type: 'expense', group: '59' },
+  '5902': { name: 'ضایعات انبار', type: 'expense', group: '59' },
+  '5903': { name: 'اختلافات موجودی', type: 'expense', group: '59' },
+  '5904': { name: 'سایر هزینه‌ها', type: 'expense', group: '59' },
 };
-const accName = (code) => (ACCOUNTS[code] ? ACCOUNTS[code].name : code);
-const methodAccount = (method) => (method === 'چک' ? '1106' : method === 'نقد' ? '1101' : '1102');
-const methodAccountPayable = (method) => (method === 'چک' ? '2104' : method === 'نقد' ? '1101' : '1102');
+function accMeta(code) {
+  if (typeof state !== 'undefined' && state && state.customAccounts && state.customAccounts[code]) return state.customAccounts[code];
+  return ACCOUNTS[code] || null;
+}
+const accName = (code) => { const m = accMeta(code); return m ? m.name : code; };
+const accountType = (code) => { const m = accMeta(code); return m ? m.type : 'asset'; };
+const expectedSign = (code) => (['asset', 'contra-equity', 'contra-income', 'cogs', 'expense'].includes(accountType(code)) ? 1 : -1);
+const isAbnormalBalance = (code, balance) => balance !== 0 && Math.sign(balance) !== expectedSign(code);
+function chartDetailCodes() {
+  const codes = Object.keys(ACCOUNTS);
+  if (typeof state !== 'undefined' && state && state.customAccounts) {
+    Object.keys(state.customAccounts).forEach((c) => { if (!codes.includes(c)) codes.push(c); });
+  }
+  return codes.sort();
+}
+const methodAccount = (method) => (method === 'چک' ? '1104' : method === 'نقد' ? '1101' : '1102');
+const methodAccountPayable = (method) => (method === 'چک' ? '2102' : method === 'نقد' ? '1101' : '1102');
 
 let state = null;
-const LS_KEY = 'saren-fa-v1';
+const LS_KEY = 'saren-fa-v2';
+const LS_V1 = 'saren-fa-v1';
 
 function syncCurrency() { _currency = (state && state.appearance && state.appearance.currency) || 'تومان'; }
 function saveState() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); syncCurrency(); }
   catch (e) { /* پر بودن حافظه (لوگوی بزرگ) — بی‌صدا رد می‌شود */ }
 }
+function ensureStateDefaults() {
+  if (!state.banks) state.banks = [{ id: 'bank1', name: 'حساب جاری بانک ملی', bankName: 'بانک ملی', accountNo: '010123456789', code: '1102' }];
+  if (!state.partners) state.partners = [
+    { id: 'pt1', name: 'شریک اول — مدیریت', type: 'حقیقی', sharePercent: 60, contribution: 0 },
+    { id: 'pt2', name: 'شریک دوم — سرمایه‌گذار', type: 'حقیقی', sharePercent: 40, contribution: 0 },
+  ];
+  if (!state.cashClosings) state.cashClosings = [];
+  if (!state.purchaseReturns) state.purchaseReturns = [];
+  if (!state.customAccounts) state.customAccounts = {};
+  if (!state.customCategories) state.customCategories = [];
+  if (!state.counters) state.counters = { sale: 1008, ret: 2002, purchase: 304, product: 11 };
+  if (!state.counters.purchaseReturn) state.counters.purchaseReturn = 1;
+  // حساب معین هر بانک در درخت حساب‌ها
+  state.banks.forEach((b) => {
+    if (b.code && b.code !== '1102' && !state.customAccounts[b.code]) {
+      state.customAccounts[b.code] = { name: 'بانک ' + (b.bankName || ''), type: 'asset', group: '11' };
+    }
+  });
+  // شماره سندها (JV-xxxxx)
+  const sorted = state.journal.slice().sort((a, b) => a.date.localeCompare(b.date));
+  sorted.forEach((j, i) => { if (!j.number) j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
+  if (!state.counters.journal) state.counters.journal = state.journal.length + 1;
+  state.expenses.forEach((e) => { if (!e.kind) e.kind = 'expense'; });
+}
+function migrateV1(old) {
+  const map = { '1112': '1103', '1106': '1104', '2104': '2102', '3011': '3101', '4102': '4201', '6101': '5904', '6102': '5204', '6103': '5201', '6104': '5205' };
+  old.journal.forEach((j) => j.lines.forEach((l) => { if (map[l.code]) l.code = map[l.code]; delete l.name; }));
+  (old.expenses || []).forEach((e) => { if (map[e.accountCode]) e.accountCode = map[e.accountCode]; });
+  return old;
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) { state = JSON.parse(raw); if (state && state.shop && state.products) { syncCurrency(); return; } }
-  } catch (e) { /* داده خراب: نمونه‌سازی مجدد */ }
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.shop && parsed.products) { state = parsed; ensureStateDefaults(); syncCurrency(); return; }
+    }
+  } catch (e) { /* داده خراب: ادامه به مهاجرت/نمونه‌سازی */ }
+  try {
+    const raw1 = localStorage.getItem(LS_V1);
+    if (raw1) {
+      const parsed = JSON.parse(raw1);
+      if (parsed && parsed.shop && parsed.products) { state = migrateV1(parsed); ensureStateDefaults(); saveState(); return; }
+    }
+  } catch (e) { /* نمونه‌سازی مجدد */ }
   state = seedState();
   saveState();
 }
 function resetState() { state = seedState(); saveState(); }
+
 
 /* ================= داده نمونه منسجم ================= */
 function seedState() {
@@ -51,8 +146,8 @@ function seedState() {
     J.push({ id: uid('JE'), date, desc, ref: ref || '', lines });
   };
   post(addDaysISO(-120), 'سند افتتاحیه', [
-    { code: '1101', debit: 800000000, credit: 0 }, { code: '1105', debit: 1200000000, credit: 0 },
-    { code: '3011', debit: 0, credit: 2000000000 },
+    { code: '1101', debit: 400000000, credit: 0 }, { code: '1102', debit: 400000000, credit: 0 }, { code: '1105', debit: 1200000000, credit: 0 },
+    { code: '3101', debit: 0, credit: 2000000000 },
   ], 'افتتاحیه');
 
   const B = (batchNo, qty, cost, prodDays, expDays) => ({ id: uid('B'), batchNo, qty, cost, productionDate: addDaysISO(prodDays), expiryDate: addDaysISO(expDays) });
@@ -120,8 +215,8 @@ function seedState() {
   rec('supplier', 's2', 'PU303', 60000000, 'نقد', -2);
 
   const expenses = [
-    { id: 'E1', date: addDaysISO(-18), title: 'کرایه حمل کود اوره به تعاونی دشت سبز', accountCode: '6102', amount: 8500000, method: 'نقد', adjustment: false },
-    { id: 'E2', date: addDaysISO(-8), title: 'هزینه تبلیغات نمایشگاه کشاورزی', accountCode: '6104', amount: 4200000, method: 'حواله بانکی', adjustment: false },
+    { id: 'E1', date: addDaysISO(-18), title: 'کرایه حمل کود اوره به تعاونی دشت سبز', accountCode: '5204', amount: 8500000, method: 'نقد', adjustment: false },
+    { id: 'E2', date: addDaysISO(-8), title: 'هزینه تبلیغات نمایشگاه کشاورزی', accountCode: '5205', amount: 4200000, method: 'حواله بانکی', adjustment: false },
     { id: 'E3', date: addDaysISO(-4), title: 'اختلاف موجودی انبارگردانی', accountCode: '5903', amount: 7500000, method: 'نقد', adjustment: true },
   ];
 
@@ -135,7 +230,7 @@ function seedState() {
     const goods = p.items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
     const vat = Math.round(goods * p.vatRate / 100);
     const lines = [{ code: '1105', debit: goods, credit: 0 }, { code: '1107', debit: vat, credit: 0 }];
-    if (p.shipping) lines.push({ code: '6102', debit: p.shipping, credit: 0 });
+    if (p.shipping) lines.push({ code: '5204', debit: p.shipping, credit: 0 });
     lines.push({ code: '2101', debit: 0, credit: goods + vat + (p.shipping || 0) });
     post(addDaysISO(-30 + (p.number - 300) * 10 - 5), 'خرید از ' + (suppliers.find((x) => x.id === p.supplierId) || {}).name + ' — فاکتور خرید ' + p.number, lines, 'خرید ' + p.number);
   });
@@ -150,12 +245,13 @@ function seedState() {
     const cust = (customers.find((x) => x.id === s.customerId) || {}).name || '';
     if (s.kind === 'return') {
       post(s.date, 'برگشت از فروش ' + s.number + ' — ' + cust, [
-        { code: '4101', debit: c.revenue, credit: 0 }, { code: '2103', debit: c.vat, credit: 0 }, { code: '1112', debit: 0, credit: c.total },
+        { code: '4102', debit: c.revenue, credit: 0 }, { code: '2103', debit: c.vat, credit: 0 }, { code: '1103', debit: 0, credit: c.total },
       ], 'برگشت ' + s.number);
       post(s.date, 'بازگشت بهای تمام‌شده برگشت ' + s.number, [{ code: '1105', debit: cogs, credit: 0 }, { code: '5101', debit: 0, credit: cogs }], 'برگشت ' + s.number);
     } else {
-      const lines = [{ code: '1112', debit: c.total, credit: 0 }, { code: '4101', debit: 0, credit: c.revenue }, { code: '2103', debit: 0, credit: c.vat }];
-      if (s.shipping) lines.push({ code: '4102', debit: 0, credit: s.shipping });
+      const lines = [{ code: '1103', debit: c.total, credit: 0 }, { code: '4101', debit: 0, credit: c.revenue + (s.discountAmount || 0) }, { code: '2103', debit: 0, credit: c.vat }];
+      if (s.discountAmount) lines.push({ code: '4103', debit: s.discountAmount, credit: 0 });
+      if (s.shipping) lines.push({ code: '4201', debit: 0, credit: s.shipping });
       post(s.date, 'فاکتور فروش ' + s.number + ' — ' + cust, lines, 'فروش ' + s.number);
       post(s.date, 'بهای تمام‌شده فاکتور ' + s.number, [{ code: '5101', debit: cogs, credit: 0 }, { code: '1105', debit: 0, credit: cogs }], 'فروش ' + s.number);
     }
@@ -164,9 +260,9 @@ function seedState() {
     if (r.type === 'customer') {
       const isReturn = r.saleId.startsWith('R');
       post(r.date, isReturn ? (r.note || 'استرداد وجه برگشت') : 'دریافت از مشتری — ' + (r.note || 'فاکتور ' + (r.refId || '')), isReturn ? [
-        { code: '1112', debit: r.amount, credit: 0 }, { code: methodAccount(r.method), debit: 0, credit: r.amount },
+        { code: '1103', debit: r.amount, credit: 0 }, { code: methodAccount(r.method), debit: 0, credit: r.amount },
       ] : [
-        { code: methodAccount(r.method), debit: r.amount, credit: 0 }, { code: '1112', debit: 0, credit: r.amount },
+        { code: methodAccount(r.method), debit: r.amount, credit: 0 }, { code: '1103', debit: 0, credit: r.amount },
       ], r.refId);
     } else {
       post(r.date, 'پرداخت به تأمین‌کننده — فاکتور خرید ' + r.refId, [
@@ -182,6 +278,7 @@ function seedState() {
     }
   });
 
+  J.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((j, i) => { j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   return {
     shop: { name: 'ساران', phone: '021-12345678', email: 'info@saran-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
     user: { name: 'مدیر ساران', mobile: '', email: '', avatar: 'flower' },
@@ -193,7 +290,13 @@ function seedState() {
     warehouse: { windowDays: 30, safetyDays: 3, coverDays: 14, defaultLeadDays: 7 },
     invoiceTemplate: { type: 'فاکتور فروش', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#16a34a', secondary: '#22c55e' },
     products, customers, suppliers, sales, purchases, receipts, expenses, journal: J,
-    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11 },
+    banks: [{ id: 'bank1', name: 'حساب جاری بانک ملی', bankName: 'بانک ملی', accountNo: '010123456789', code: '1102' }],
+    partners: [
+      { id: 'pt1', name: 'شریک اول — مدیریت', type: 'حقیقی', sharePercent: 60, contribution: 0 },
+      { id: 'pt2', name: 'شریک دوم — سرمایه‌گذار', type: 'حقیقی', sharePercent: 40, contribution: 0 },
+    ],
+    cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
+    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1 },
   };
 }
 
@@ -242,15 +345,19 @@ function supplierBalance(sid) {
   let bal = 0;
   state.purchases.filter((p) => p.supplierId === sid).forEach((p) => { bal += purchaseCalc(p).total; });
   state.receipts.filter((r) => r.type === 'supplier' && r.partyId === sid).forEach((r) => { bal -= r.amount; });
+  (state.purchaseReturns || []).filter((x) => x.supplierId === sid).forEach((x) => { bal += -(x.total || 0) + (x.refundAmount || 0); });
   return bal;
 }
 const totalCustomerDebt = () => state.customers.reduce((a, c) => a + Math.max(customerBalance(c.id), 0), 0);
 const totalSupplierDebt = () => state.suppliers.reduce((a, s) => a + Math.max(supplierBalance(s.id), 0), 0);
 
 /* ================= سند حسابداری ================= */
-function postJournal(date, desc, lines, ref) {
+function postJournal(date, desc, lines, ref, source) {
   const clean = lines.filter((l) => l.debit || l.credit).map((l) => ({ code: l.code, name: accName(l.code), debit: Math.round(l.debit || 0), credit: Math.round(l.credit || 0) }));
-  state.journal.push({ id: uid('JE'), date: date || todayISO(), desc, ref: ref || '', lines: clean });
+  if (!state.counters) state.counters = {};
+  const num = state.counters.journal || (state.journal.length + 1);
+  state.counters.journal = num + 1;
+  state.journal.push({ id: uid('JE'), number: 'JV-' + String(num).padStart(5, '0'), date: date || todayISO(), desc, ref: ref || '', source: source || '', lines: clean });
 }
 function accountBalances() {
   const map = {};
@@ -285,14 +392,15 @@ function postSaleJournal(s) {
   const cust = (findCustomer(s.customerId) || {}).name || '';
   if (s.kind === 'return') {
     postJournal(s.date, 'برگشت از فروش ' + s.number + ' — ' + cust, [
-      { code: '4101', debit: c.revenue }, { code: '2103', debit: c.vat }, { code: '1112', credit: c.total },
+      { code: '4102', debit: c.revenue }, { code: '2103', debit: c.vat }, { code: '1103', credit: c.total },
     ], 'برگشت ' + s.number);
     postJournal(s.date, 'بازگشت بهای تمام‌شده برگشت ' + s.number, [
       { code: '1105', debit: saleCogs(s) }, { code: '5101', credit: saleCogs(s) },
     ], 'برگشت ' + s.number);
   } else {
-    const lines = [{ code: '1112', debit: c.total }, { code: '4101', credit: c.revenue }, { code: '2103', credit: c.vat }];
-    if (c.shipping) lines.push({ code: '4102', credit: c.shipping });
+    const lines = [{ code: '1103', debit: c.total }, { code: '4101', credit: c.revenue + c.discount }, { code: '2103', credit: c.vat }];
+    if (c.discount) lines.push({ code: '4103', debit: c.discount });
+    if (c.shipping) lines.push({ code: '4201', credit: c.shipping });
     postJournal(s.date, 'فاکتور فروش ' + s.number + ' — ' + cust, lines, 'فروش ' + s.number);
     postJournal(s.date, 'بهای تمام‌شده فاکتور ' + s.number, [
       { code: '5101', debit: saleCogs(s) }, { code: '1105', credit: saleCogs(s) },
@@ -374,7 +482,7 @@ function receivePurchase(data, initialPayment) {
   const c = purchaseCalc(p);
   const sup = (findSupplier(p.supplierId) || {}).name || '';
   const lines = [{ code: '1105', debit: c.goods }, { code: '1107', debit: c.vat }];
-  if (c.shipping) lines.push({ code: '6102', debit: c.shipping });
+  if (c.shipping) lines.push({ code: '5204', debit: c.shipping });
   lines.push({ code: '2101', credit: c.total });
   postJournal(p.date, 'خرید از ' + sup + ' — فاکتور خرید ' + p.number, lines, 'خرید ' + p.number);
   saveState();
@@ -392,9 +500,9 @@ function recordReceipt(r) {
     const sale = rec.saleId ? findSale(rec.saleId) : null;
     const isReturn = sale && sale.kind === 'return';
     postJournal(rec.date, (isReturn ? 'استرداد وجه برگشت به مشتری' : 'دریافت از مشتری') + (rec.note ? ' \u2014 ' + rec.note : ''), isReturn ? [
-      { code: '1112', debit: rec.amount }, { code: methodAccount(rec.method), credit: rec.amount },
+      { code: '1103', debit: rec.amount }, { code: methodAccount(rec.method), credit: rec.amount },
     ] : [
-      { code: methodAccount(rec.method), debit: rec.amount }, { code: '1112', credit: rec.amount },
+      { code: methodAccount(rec.method), debit: rec.amount }, { code: '1103', credit: rec.amount },
     ], rec.note || 'دریافت مشتری');
   } else {
     postJournal(rec.date, 'پرداخت به تأمین‌کننده' + (rec.note ? ' — ' + rec.note : ''), [
@@ -405,12 +513,12 @@ function recordReceipt(r) {
   return rec;
 }
 function recordExpense(data) {
-  const e = Object.assign({ id: uid('E'), date: todayISO(), method: 'نقد', adjustment: false, title: 'هزینه', accountCode: '6101', amount: 0 }, data);
+  const e = Object.assign({ id: uid('E'), date: todayISO(), method: 'نقد', adjustment: false, title: 'هزینه', accountCode: '5904', amount: 0 }, data);
   state.expenses.push(e);
-  if (e.adjustment) {
-    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: '1105', credit: e.amount }], e.title);
+  if (e.adjustment || e.accountCode === '5903' || e.accountCode === '5902') {
+    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: '1105', credit: e.amount }], e.title, 'ثبت هزینه/درآمد');
   } else {
-    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: methodAccount(e.method), credit: e.amount }], e.title);
+    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: methodAccountPayable(e.method), credit: e.amount }], e.title, 'ثبت هزینه/درآمد');
   }
   saveState();
   return e;
@@ -480,4 +588,138 @@ function alertsList() {
     }
   });
   return out;
+}
+
+/* ================= ماژول حسابداری: ثبت سند دستی، بستن صندوق، بانک‌ها، برگشت از خرید ================= */
+function journalAmount(j) { return (j.lines || []).reduce((a, l) => a + (l.debit || 0), 0); }
+function journalSourceLabel(j) {
+  if (j.source) return j.source;
+  const ref = j.ref || '';
+  if (ref.startsWith('فروش')) return 'فاکتور فروش';
+  if (ref.startsWith('خرید')) return 'سفارش خرید';
+  if (ref.startsWith('برگشت خرید')) return 'برگشت از خرید';
+  if (ref.startsWith('برگشت')) return 'برگشت از فروش';
+  if (ref.startsWith('تهاتر')) return 'تهاتر ارزش افزوده';
+  if (ref === 'افتتاحیه') return 'افتتاحیه';
+  if (j.desc && j.desc.startsWith('دریافت')) return 'دریافت وجه';
+  if (j.desc && j.desc.startsWith('پرداخت')) return 'پرداخت';
+  return 'ثبت دستی';
+}
+function validateJournalLines(lines) {
+  let td = 0, tc = 0, err = '';
+  (lines || []).forEach((l, i) => {
+    if (!l.code) err = err || ('حساب ردیف ' + faNum(i + 1) + ' انتخاب نشده است');
+    const d = Math.round(parseNum(l.debit) || 0), c = Math.round(parseNum(l.credit) || 0);
+    if (d && c) err = err || ('ردیف ' + faNum(i + 1) + ' فقط بدهکار یا فقط بستانکار می‌تواند باشد');
+    if (!d && !c) err = err || ('برای ردیف ' + faNum(i + 1) + ' مبلغ بدهکار یا بستانکار وارد کنید');
+    td += d; tc += c;
+  });
+  if (!err && td <= 0) err = 'حداقل یک مبلغ در سند وارد کنید';
+  if (!err && Math.abs(td - tc) > 0) err = 'جمع بدهکار و بستانکار برابر نیست (اختلاف ' + money(Math.abs(td - tc)) + ')';
+  return { ok: !err, error: err, debit: td, credit: tc };
+}
+function applyCashClose(date, counted) {
+  const book = (accountBalances()['1101'] || { balance: 0 }).balance;
+  const diff = Math.round(counted) - book;
+  const rec = { id: uid('CC'), date: date || todayISO(), counted: Math.round(counted), book, diff };
+  state.cashClosings.push(rec);
+  if (diff < 0) {
+    postJournal(rec.date, 'کسری صندوق — بستن روزانه', [{ code: '5904', debit: -diff }, { code: '1101', credit: -diff }], 'بستن صندوق', 'بستن صندوق');
+  } else if (diff > 0) {
+    postJournal(rec.date, 'اضافی صندوق — بستن روزانه', [{ code: '1101', debit: diff }, { code: '4201', credit: diff }], 'بستن صندوق', 'بستن صندوق');
+  }
+  saveState();
+  return rec;
+}
+function createBank(data) {
+  let code = data.code || '';
+  if (!code) {
+    let n = 1;
+    while (state.customAccounts['1102' + n] || state.banks.some((b) => b.code === '1102' + n)) n++;
+    code = '1102' + n;
+  }
+  const bank = { id: uid('bank'), name: data.name, bankName: data.bankName, accountNo: data.accountNo || '', code };
+  state.banks.push(bank);
+  if (code !== '1102') state.customAccounts[code] = { name: 'بانک ' + (data.bankName || ''), type: 'asset', group: '11' };
+  if (data.opening > 0) {
+    postJournal(data.date || todayISO(), 'مانده اول دوره — ' + (data.bankName || '') + ' ' + (data.accountNo || ''), [
+      { code, debit: Math.round(data.opening) }, { code: '3104', credit: Math.round(data.opening) },
+    ], 'افتتاحیه بانک', 'بانک‌ها');
+  }
+  saveState();
+  return bank;
+}
+function addPartner(data) {
+  const partner = { id: uid('pt'), name: data.name, type: data.type || 'حقیقی', sharePercent: parseNum(data.sharePercent) || 0, contribution: Math.round(data.contribution || 0) };
+  state.partners.push(partner);
+  if (partner.contribution > 0) {
+    postJournal(todayISO(), 'آورده شریک — ' + partner.name, [
+      { code: '1101', debit: partner.contribution }, { code: '3101', credit: partner.contribution },
+    ], 'شرکا و سهام', 'شرکا و سهام');
+  }
+  saveState();
+  return partner;
+}
+function getExpenseCategories(kind) {
+  const expense = [
+    { name: 'سایر هزینه‌ها', code: '5904' }, { name: 'اجاره', code: '5201' }, { name: 'حقوق و دستمزد', code: '5202' },
+    { name: 'آب، برق، گاز', code: '5203' }, { name: 'حمل‌ونقل', code: '5204' }, { name: 'تبلیغات', code: '5205' },
+    { name: 'لوازم اداری', code: '5206' }, { name: 'کارمزد بانکی', code: '5301' }, { name: 'بهره وام', code: '5302' },
+    { name: 'چک برگشتی', code: '5303' }, { name: 'استهلاک', code: '5901' }, { name: 'ضایعات انبار', code: '5902' },
+    { name: 'اختلافات موجودی', code: '5903' },
+  ];
+  const income = [
+    { name: 'سایر درآمدها', code: '4201' }, { name: 'درآمد حمل و خدمات', code: '4201' }, { name: 'درآمد مشاوره و بازدید', code: '4202' },
+  ];
+  const base = kind === 'income' ? income : expense;
+  return base.concat((state.customCategories || []).filter((c) => c.kind === kind));
+}
+function recordIncome(data) {
+  const e = Object.assign({ id: uid('E'), kind: 'income', date: todayISO(), method: 'نقد', title: 'درآمد جانبی', accountCode: '4201', amount: 0 }, data, { kind: 'income' });
+  state.expenses.push(e);
+  postJournal(e.date, e.title, [
+    { code: methodAccount(e.method), debit: e.amount }, { code: e.accountCode, credit: e.amount },
+  ], e.title, 'ثبت هزینه/درآمد');
+  saveState();
+  return e;
+}
+function createPurchaseReturn(purchase, returnItems, opts) {
+  opts = opts || {};
+  const alreadyFor = (idx, pid) => (state.purchaseReturns || []).filter((x) => x.purchaseId === purchase.id)
+    .reduce((a, x) => a + x.items.filter((i) => (i.itemIndex !== undefined ? i.itemIndex === idx : i.productId === pid)).reduce((y, i) => y + i.qty, 0), 0);
+  const items = [];
+  (returnItems || []).forEach((ri) => {
+    const idx = ri.index !== undefined && ri.index !== null ? ri.index : purchase.items.findIndex((i) => i.productId === ri.productId);
+    const pi = purchase.items[idx];
+    if (!pi) throw new Error('قلم در فاکتور خرید یافت نشد');
+    if (alreadyFor(idx, pi.productId) + ri.qty > pi.qty) throw new Error('مقدار برگشتی «' + pi.name + '» بیش از خرید است');
+    const prod = findProduct(pi.productId);
+    if (!prod) throw new Error('کالا یافت نشد');
+    const batch = (prod.batches || []).find((b) => b.batchNo === pi.batchNo && b.qty > 0) || (prod.batches || []).find((b) => b.batchNo === pi.batchNo);
+    if (!batch) throw new Error('بچ «' + pi.name + '» در انبار یافت نشد');
+    if (batch.qty < ri.qty) throw new Error('موجودی بچ ' + batch.batchNo + ' کافی نیست (بخشی فروخته شده است)');
+    batch.qty -= ri.qty;
+    items.push({ itemIndex: idx, productId: pi.productId, name: pi.name, unit: pi.unit, qty: ri.qty, unitPrice: pi.unitPrice, batchNo: pi.batchNo, batchId: batch.id, expiryDate: pi.expiryDate || batch.expiryDate || '' });
+  });
+  if (!items.length) throw new Error('حداقل یک قلم برگشتی وارد کنید');
+  const goods = items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
+  const vat = Math.round(goods * (purchase.vatRate ?? 10) / 100);
+  const total = goods + vat;
+  const num = 'PR-' + String(state.counters.purchaseReturn++).padStart(5, '0');
+  const rec = {
+    id: uid('PR'), number: num, purchaseId: purchase.id, supplierId: purchase.supplierId,
+    date: opts.date || todayISO(), items, goods, vat, total,
+    refundAmount: Math.round(opts.refund || 0), refundMethod: opts.refundMethod || 'نقد', note: opts.note || '',
+  };
+  state.purchaseReturns.push(rec);
+  postJournal(rec.date, 'برگشت از خرید ' + num + ' — خرید ' + purchase.number, [
+    { code: '2101', debit: total }, { code: '1105', credit: goods }, { code: '1107', credit: vat },
+  ], 'برگشت خرید ' + num, 'برگشت از خرید');
+  if (rec.refundAmount > 0) {
+    postJournal(rec.date, 'استرداد وجه برگشت از خرید ' + num, [
+      { code: methodAccount(rec.refundMethod), debit: rec.refundAmount }, { code: '2101', credit: rec.refundAmount },
+    ], 'برگشت خرید ' + num, 'برگشت از خرید');
+  }
+  saveState();
+  return rec;
 }

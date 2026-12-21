@@ -107,14 +107,31 @@ function resolveView(seg) {
   }
   if (a === 'purchases') {
     if (b === 'new') return { html: viewPurchaseNew(), bind: bindPurchaseForm, nav: 'purchases' };
+    if (b && c === 'return') return { html: viewPurchaseReturnForm(b), bind: bindPurchaseReturnForm, nav: 'purchases' };
     if (b) return { html: viewPurchaseDetail(b), nav: 'purchases' };
     return { html: viewPurchases(), nav: 'purchases' };
   }
   if (a === 'payment' && b && c) return { html: viewPayment(b, c), bind: bindPayment, nav: b === 'sale' ? 'sales' : (b === 'purchase' || b === 'supplier' ? 'purchases' : 'customers') };
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
-  if (a === 'journal') return { html: viewJournal(), bind: bindJournal, nav: 'reports' };
+  if (a === 'accounting') {
+    if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
+    if (b === 'suppliers') return { html: viewAccountingSuppliers(), nav: 'accounting' };
+    if (b === 'partners') return { html: viewAccountingPartners(), bind: bindPartners, nav: 'accounting' };
+    if (b === 'chart') return { html: viewChart(), nav: 'accounting' };
+    if (b === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
+    if (b === 'ledger' && c) return { html: viewLedger(c), bind: bindLedger, nav: 'accounting' };
+    if (b === 'ledger') return { html: viewLedger(''), bind: bindLedger, nav: 'accounting' };
+    if (b === 'subsidiary') return { html: viewSubsidiary(), bind: bindSubsidiary, nav: 'accounting' };
+    if (b === 'voucher') return { html: viewVoucherForm(), bind: bindVoucherForm, nav: 'accounting' };
+    if (b === 'ei') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
+    if (b === 'banks') return { html: viewBanks(), bind: bindBanks, nav: 'accounting' };
+    if (b === 'cash-close') return { html: viewCashClosing(), bind: bindCashClosing, nav: 'accounting' };
+    if (b === 'reports') return { html: viewAccReports(), bind: bindAccReports, nav: 'reports' };
+    return { html: viewAccountingOverview(), nav: 'accounting' };
+  }
+  if (a === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
   if (a === 'cash') return { html: viewCash(), nav: 'more' };
-  if (a === 'expenses' && b === 'new') return { html: viewExpenseNew(), bind: bindExpenseForm, nav: 'more' };
+  if (a === 'expenses' && b === 'new') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
   if (a === 'alerts') return { html: viewAlerts(), nav: 'dashboard' };
   if (a === 'reorder') return { html: viewReorder(), nav: 'products' };
   if (a === 'more') return { html: viewMore(), nav: 'more' };
@@ -278,7 +295,7 @@ document.addEventListener('click', async (e) => {
       if (!r || r.cleared) break;
       const cust = findCustomer(r.partyId);
       postJournal(todayISO(), 'وصول چک مشتری' + (cust ? ' — ' + cust.name : ''), [
-        { code: '1101', debit: r.amount }, { code: '1106', credit: r.amount },
+        { code: '1101', debit: r.amount }, { code: '1104', credit: r.amount },
       ], 'وصول چک');
       r.cleared = true; r.clearedDate = todayISO();
       saveState(); toast('چک وصول و به صندوق اضافه شد');
@@ -321,6 +338,56 @@ document.addEventListener('click', async (e) => {
     case 'confirm-import': confirmImport(); break;
     case 'cancel-import': ui.importParsed = null; render(); break;
     case 'plan-info': toast('پلن نامحدود فروشگاه ' + state.shop.name + ' فعال است'); break;
+    case 'journal-detail': {
+      e.preventDefault();
+      openJournalDetail(id);
+      break;
+    }
+    case 'stop-link': e.preventDefault(); break;
+    case 'chart-filter': ui.chartFilter = el.dataset.value; render(); break;
+    case 'acc-group-filter': ui.chartFilter = el.dataset.value; break;
+    case 'sub-goto': ui.subAccount = el.dataset.value; ui.subSynced = true; break;
+    case 'sub-sync': {
+      ui.subSynced = true;
+      toast('تاریخچه طرف‌حساب‌ها از روی اسناد همگام شد');
+      render();
+      break;
+    }
+    case 'voucher-add-row': {
+      e.preventDefault();
+      ui.voucherRows = collectVoucherRows();
+      ui.voucherRows.push({ code: '', debit: '', credit: '', desc: '' });
+      render();
+      break;
+    }
+    case 'voucher-del-row': {
+      e.preventDefault();
+      ui.voucherRows = collectVoucherRows();
+      const ix = +el.dataset.index;
+      if (ui.voucherRows.length > 1) ui.voucherRows.splice(ix, 1);
+      render();
+      break;
+    }
+    case 'voucher-info': {
+      e.preventDefault();
+      const ok = await confirmDialog('سند حسابداری چیست؟', 'سند، ردیف‌های بدهکار و بستانکار یک رویداد مالی است. برای انتقال بین صندوق و بانک: بدهکار بانک 1102 و بستانکار صندوق 1101. برای ثبت وام: بدهکار صندوق/بانک و بستانکار وام بانکی 2201. برای برداشت صاحب سرمایه: بدهکار 3103 و بستانکار صندوق. جمع بدهکار و بستانکار همیشه باید برابر باشد.', 'متوجه شدم');
+      break;
+    }
+    case 'ei-kind': ui.eiKind = el.dataset.value || 'expense'; render(); break;
+    case 'ei-method': ui.eiMethod = el.dataset.value || 'نقد'; render(); break;
+    case 'add-category': e.preventDefault(); addCategoryPrompt(); break;
+    case 'bank-new-toggle': {
+      const f = $('#bankForm');
+      if (f) { f.style.display = f.style.display === 'none' ? '' : 'none'; if (f.style.display !== 'none') { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = $('#bk-name'); if (i) i.focus(); } }
+      break;
+    }
+    case 'ledger-clear-range': ui.ledgerFrom = ''; ui.ledgerTo = ''; render(); break;
+    case 'acc-drawer-toggle': {
+      const sub = el.nextElementSibling;
+      if (sub) sub.classList.toggle('open');
+      el.classList.toggle('open');
+      break;
+    }
     case 'reset-demo': {
       const ok = await confirmDialog('بازنشانی داده‌ها', 'همه داده‌های فعلی (فاکتور، کالا، مشتری و اسناد) حذف و داده نمونه جایگزین می‌شود.', 'بازنشانی');
       if (!ok) break;
