@@ -390,6 +390,8 @@ function viewReports() {
 function bindReports() {
   const f = $('#customRangeForm');
   if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.customFrom = $('#cr-from').value; ui.customTo = $('#cr-to').value; render(); });
+  const cf = $('#customReportForm');
+  if (cf) cf.addEventListener('submit', (e) => e.preventDefault());
 }
 
 /* خروجی Excel (CSV) گزارش‌ها */

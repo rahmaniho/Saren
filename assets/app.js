@@ -410,7 +410,6 @@ document.addEventListener('click', async (e) => {
       location.hash = '#/purchases/new';
       break;
     }
-    case 'new-sale-for-customer': ui.preselectCustomer = id; location.hash = '#/sales/new'; break;
     case 'clear-cheque': {
       const r = state.receipts.find((x) => x.id === id);
       if (!r || r.cleared) break;
@@ -458,19 +457,41 @@ document.addEventListener('click', async (e) => {
     case 'download-sample': downloadSample(el.dataset.value); break;
     case 'confirm-import': confirmImport(); break;
     case 'cancel-import': ui.importParsed = null; render(); break;
-    case 'plan-info': toast('پلن نامحدود فروشگاه ' + state.shop.name + ' فعال است'); break;
+    case 'plan-info': {
+      const activeUsers = state.users.filter((u) => u.active).length;
+      openModal('<div class="modal-head"><h3>' + icon('crown') + ' مدیریت اشتراک</h3><button class="icon-btn" data-modal-result="false" aria-label="بستن">' + icon('x') + '</button></div>' +
+        '<div class="plan-usage">' +
+        sumRow('فروشگاه:', esc(state.shop.name)) +
+        sumRow('پلن:', 'نامحدود') +
+        sumRow('وضعیت:', badge('فعال', 'b-green'), '') +
+        sumRow('کاربران فعال:', faNum(activeUsers) + ' کاربر') +
+        sumRow('کالاها:', faNum(state.products.length) + ' قلم') +
+        sumRow('فاکتورهای ثبت‌شده:', faNum(state.sales.length)) +
+        sumRow('حجم داده:', faNum(Math.round(JSON.stringify(state).length / 1024)) + ' کیلوبایت') +
+        '</div><p class="muted small">در نسخهٔ تجاری، پرداخت و تمدید اشتراک از درگاه بانکی انجام می‌شود.</p>' +
+        '<div class="modal-actions"><button class="btn btn-primary" data-modal-result="false">بستن</button></div>');
+      break;
+    }
     case 'journal-detail': {
       e.preventDefault();
       openJournalDetail(id);
       break;
     }
-    case 'stop-link': e.preventDefault(); break;
+    case 'stop-link': {
+      e.preventDefault();
+      const h = el.getAttribute('href');
+      if (h && h.charAt(0) === '#') {
+        if (document.querySelector('#modalRoot .modal-card')) closeModal(false);
+        location.hash = h;
+      }
+      break;
+    }
     case 'chart-filter': ui.chartFilter = el.dataset.value; render(); break;
     case 'acc-group-filter': ui.chartFilter = el.dataset.value; break;
-    case 'sub-goto': ui.subAccount = el.dataset.value; ui.subSynced = true; break;
+    case 'sub-goto': ui.subAccount = el.dataset.value; break;
     case 'sub-sync': {
-      ui.subSynced = true;
-      toast('تاریخچه طرف‌حساب‌ها از روی اسناد همگام شد');
+      const n = subsidiaryParties(ui.subAccount || '1103').length;
+      toast('تاریخچه طرف‌حساب‌ها به‌روز شد: ' + faNum(n) + ' طرف‌حساب');
       render();
       break;
     }

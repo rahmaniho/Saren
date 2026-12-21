@@ -5,7 +5,7 @@ Object.assign(ui, {
   accChartFilter: 'همه',
   journalQuery: '', journalFilter: 'همه اسناد',
   ledgerQuery: '', ledgerFrom: '', ledgerTo: '',
-  subAccount: '1103', subSynced: false,
+  subAccount: '1103',
   chartFilter: 'همه',
   eiKind: 'expense', eiMethod: 'نقد',
   accReportsInit: false, accPresetInit: false, accOverviewPreset: 'thisMonth',
@@ -54,7 +54,7 @@ function openJournalDetail(jid) {
     return '<tr><td><span class="code-chip">' + esc(l.code) + '</span> ' + esc(l.name || accName(l.code)) + '</td><td class="num">' + (l.debit ? money(l.debit) : '—') + '</td><td class="num">' + (l.credit ? money(l.credit) : '—') + '</td></tr>';
   }).join('');
   let h = '<div class="modal-head"><h3>' + icon('doc') + ' سند ' + esc(j.number || '—') + '</h3><button class="icon-btn" data-modal-result="false" aria-label="بستن">' + icon('x') + '</button></div>';
-  h += '<div class="je-meta"><span>' + icon('calendar') + ' ' + fmtDate(j.date) + '</span><span>منشأ: ' + (src.href ? '<a href="' + src.href + '">' + esc(src.label) + '</a>' : '<span class="code-chip">' + esc(src.label) + '</span>') + '</span></div>';
+  h += '<div class="je-meta"><span>' + icon('calendar') + ' ' + fmtDate(j.date) + '</span><span>منشأ: ' + (src.href ? '<a href="' + src.href + '" data-action="stop-link">' + esc(src.label) + '</a>' : '<span class="code-chip">' + esc(src.label) + '</span>') + '</span></div>';
   h += '<p class="je-desc">' + esc(j.desc || '—') + '</p>';
   h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>حساب</th><th>بدهکار</th><th>بستانکار</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   h += '<div class="tbl-total-line"><span>جمع سند</span><strong>' + money(td) + '</strong></div>';
@@ -470,7 +470,9 @@ function viewSubsidiary() {
 }
 function bindSubsidiary() {
   const sel = $('#sub-account');
-  if (sel) sel.addEventListener('change', () => { ui.subAccount = sel.value; ui.subSynced = false; render(); });
+  if (sel) sel.addEventListener('change', () => { ui.subAccount = sel.value; render(); });
+  const f = $('#subForm');
+  if (f) f.addEventListener('submit', (e) => e.preventDefault());
 }
 
 /* ================= ثبت سند دستی ================= */
