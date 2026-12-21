@@ -237,6 +237,8 @@ function renderShell(activeNav) {
     badgeEl.textContent = faNum(n);
     badgeEl.style.display = n ? '' : 'none';
   }
+  const navDot = $('#navAlertsDot');
+  if (navDot) navDot.hidden = !alertsList().length;
   $$('[data-nav]').forEach((el) => { el.classList.toggle('active', el.dataset.nav === activeNav); });
   applyTheme();
 }
@@ -257,6 +259,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'collapse-side': {
       const collapsed = document.body.classList.toggle('side-collapsed');
+      closeAccFlyout();
       try { localStorage.setItem('saren-collapsed', collapsed ? '1' : '0'); } catch (e) { void e; }
       break;
     }
@@ -611,6 +614,46 @@ document.addEventListener('input', (e) => {
     el.style.display = !q || txt.includes(q) ? '' : 'none';
   });
   $$('#sidebar .nav-label').forEach((el) => { el.style.display = q ? 'none' : ''; });
+});
+
+/* فلای‌اوت زیرمنوی حسابداری در حالت آیکونی (جمع‌شده) */
+let _accFlyoutTimer = null;
+function closeAccFlyout() {
+  if (_accFlyoutTimer) { clearTimeout(_accFlyoutTimer); _accFlyoutTimer = null; }
+  const f = $('#accFlyout'); if (f) f.remove();
+}
+function openAccFlyout(toggle) {
+  if (!document.body.classList.contains('side-collapsed') || window.innerWidth < 1024) return;
+  if ($('#accFlyout')) return;
+  const sub = $('.nav-acc-sub'); if (!sub || !toggle) return;
+  const fly = document.createElement('div');
+  fly.className = 'acc-flyout'; fly.id = 'accFlyout';
+  $$('a', sub).forEach((a) => { const c = a.cloneNode(true); c.classList.add('acc-flyout-link'); fly.appendChild(c); });
+  document.body.appendChild(fly);
+  const r = toggle.getBoundingClientRect();
+  fly.style.top = Math.max(8, r.top - 6) + 'px';
+  fly.style.right = (window.innerWidth - r.left + 12) + 'px';
+  fly.addEventListener('mouseenter', () => { if (_accFlyoutTimer) { clearTimeout(_accFlyoutTimer); _accFlyoutTimer = null; } });
+  fly.addEventListener('mouseleave', () => { _accFlyoutTimer = setTimeout(closeAccFlyout, 120); });
+}
+window.addEventListener('hashchange', closeAccFlyout);
+document.addEventListener('mouseover', (e) => {
+  const t = e.target.closest ? e.target.closest('.nav-acc-toggle') : null;
+  if (t && document.body.classList.contains('side-collapsed')) openAccFlyout(t);
+});
+document.addEventListener('mouseout', (e) => {
+  const t = e.target.closest ? e.target.closest('.nav-acc-toggle') : null;
+  if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) _accFlyoutTimer = setTimeout(closeAccFlyout, 160);
+});
+
+/* میانبر جست‌وجوی منو: / یا Ctrl+K */
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+  if ((e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && (e.key || '').toLowerCase() === 'k')) {
+    const inp = $('#menuSearch');
+    if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
+  }
 });
 
 /* بستن دراور موبایل با کلیک روی لینک‌های ناوبری */
