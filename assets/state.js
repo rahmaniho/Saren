@@ -102,6 +102,10 @@ function ensureStateDefaults() {
   ['sales', 'purchases', 'receipts', 'customers', 'suppliers', 'products', 'journal', 'expenses', 'users'].forEach((k) => { if (!Array.isArray(state[k])) state[k] = []; });
   if (!state.shop || typeof state.shop !== 'object') state.shop = D.shop;
   if (!state.user || typeof state.user !== 'object') state.user = D.user;
+  // مهاجرت نام برنامه «ساران» ← «سارن» (فقط مقادیر پیش‌فرض قدیمی؛ نام سفارشی کاربر دست نخورده می‌ماند)
+  if (state.shop && state.shop.name === 'ساران') state.shop.name = 'سارن';
+  if (state.user && state.user.name === 'مدیر ساران') state.user.name = 'مدیر سارن';
+  if (Array.isArray(state.users)) state.users.forEach((u) => { if (u && u.name === 'مدیر ساران') u.name = 'مدیر سارن'; });
   state.appearance = Object.assign({}, D.appearance, (state.appearance && typeof state.appearance === 'object') ? state.appearance : {});
   state.dashboardPrefs = Object.assign({}, D.dashboardPrefs, (state.dashboardPrefs && typeof state.dashboardPrefs === 'object') ? state.dashboardPrefs : {});
   state.warehouse = Object.assign({}, D.warehouse, (state.warehouse && typeof state.warehouse === 'object') ? state.warehouse : {});
@@ -321,11 +325,11 @@ function seedState() {
   });
   // رویدادهای انبار نمونه (آخرین تغییرات)
   const seedStockEvents = [
-    { id: 'SE1', productId: 'k2', name: 'سم قارچ‌کش', date: addDaysISO(-3), time: '10:24', by: 'مدیر ساران', kind: 'فروش', delta: -8, before: 46, after: 38 },
-    { id: 'SE2', productId: 'k5', name: 'بذر گندم رقم سردار', date: addDaysISO(-3), time: '09:10', by: 'مدیر ساران', kind: 'خرید', delta: 150, before: 30, after: 180 },
-    { id: 'SE3', productId: 'k7', name: 'سم علف‌کش انتخابی', date: addDaysISO(-5), time: '16:40', by: 'مدیر ساران', kind: 'برگشت از فروش', delta: 2, before: 64, after: 66 },
+    { id: 'SE1', productId: 'k2', name: 'سم قارچ‌کش', date: addDaysISO(-3), time: '10:24', by: 'مدیر سارن', kind: 'فروش', delta: -8, before: 46, after: 38 },
+    { id: 'SE2', productId: 'k5', name: 'بذر گندم رقم سردار', date: addDaysISO(-3), time: '09:10', by: 'مدیر سارن', kind: 'خرید', delta: 150, before: 30, after: 180 },
+    { id: 'SE3', productId: 'k7', name: 'سم علف‌کش انتخابی', date: addDaysISO(-5), time: '16:40', by: 'مدیر سارن', kind: 'برگشت از فروش', delta: 2, before: 64, after: 66 },
     { id: 'SE4', productId: 'k4', name: 'کود فسفاته DAP', date: addDaysISO(-7), time: '08:05', by: 'انباردار', kind: 'تعدیل دستی', delta: -4, before: 52, after: 48 },
-    { id: 'SE5', productId: 'k3', name: 'کود اوره ۴۶٪', date: addDaysISO(-10), time: '12:30', by: 'مدیر ساران', kind: 'خرید', delta: 100, before: 100, after: 200 },
+    { id: 'SE5', productId: 'k3', name: 'کود اوره ۴۶٪', date: addDaysISO(-10), time: '12:30', by: 'مدیر سارن', kind: 'خرید', delta: 100, before: 100, after: 200 },
   ];
   // بازدیدهای باغ نمونه
   const seedVisits = [
@@ -336,10 +340,10 @@ function seedState() {
 
   J.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((j, i) => { j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   return {
-    shop: { name: 'ساران', phone: '021-12345678', email: 'info@saran-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
-    user: { name: 'مدیر ساران', mobile: '', email: '', avatar: 'flower', password: '123456' },
+    shop: { name: 'سارن', phone: '021-12345678', email: 'info@saren-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
+    user: { name: 'مدیر سارن', mobile: '', email: '', avatar: 'flower', password: '123456' },
     users: [
-      { id: 'u1', name: 'مدیر ساران', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
+      { id: 'u1', name: 'مدیر سارن', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
     ],
     appearance: { theme: 'light', currency: 'تومان', persianDigits: true },
     dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },

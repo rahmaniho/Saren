@@ -729,18 +729,18 @@ function pwaStandalone() {
   return !!(window.navigator && window.navigator.standalone === true);
 }
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; });
-window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; toast('ساران نصب شد'); });
+window.addEventListener('appinstalled', () => { deferredInstallPrompt = null; toast('سارن نصب شد'); });
 function promptInstall() {
-  if (pwaStandalone()) { toast('ساران همین حالا نصب است'); return; }
+  if (pwaStandalone()) { toast('سارن همین حالا نصب است'); return; }
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     Promise.resolve(deferredInstallPrompt.userChoice).then((c) => {
       deferredInstallPrompt = null;
-      if (c && c.outcome === 'accepted') toast('ساران در حال نصب است');
+      if (c && c.outcome === 'accepted') toast('سارن در حال نصب است');
     }).catch(() => { deferredInstallPrompt = null; });
     return;
   }
-  toast('برای نصب ساران: از منوی مرورگر «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید؛ در آیفون دکمه اشتراک‌گذاری را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید.');
+  toast('برای نصب سارن: از منوی مرورگر «نصب برنامه» یا «افزودن به صفحه اصلی» را انتخاب کنید؛ در آیفون دکمه اشتراک‌گذاری را بزنید و «افزودن به صفحه اصلی» را انتخاب کنید.');
 }
 function registerPWA() {
   if (pwaStandalone()) document.body.classList.add('pwa-standalone');
