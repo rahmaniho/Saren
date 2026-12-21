@@ -61,8 +61,9 @@ function viewSettingsHub() {
   h += settingsGroup('cart', 'فروش و انبار', 'قالب فاکتور و چاپ، تنظیمات انبار', faNum(2) + ' بخش',
     settingsRow('doc', 'green', 'قالب فاکتور', '', '#/settings/invoice-template') +
     settingsRow('box', 'green', 'تنظیمات انبار', 'نقطه سفارش خودکار و پیشنهاد خرید', '#/settings/warehouse'));
-  h += settingsGroup('upload', 'داده‌ها و ابزارها', '', faNum(2) + ' بخش',
+  h += settingsGroup('upload', 'داده‌ها و ابزارها', 'ورود داده، پشتیبان‌گیری و پلن', faNum(3) + ' بخش',
     settingsRow('upload', 'green', 'ورود داده از فایل', 'کالاها و مشتریان با CSV یا Excel', '#/settings/import') +
+    settingsRow('save', 'green', 'پشتیبان‌گیری و بازیابی', 'خروجی امن اطلاعات و بازیابی', '#/settings/backup') +
     settingsRow('card', 'purple', 'پلن و اشتراک', 'وضعیت پلن فعلی و کاربران', '#/settings/plan'));
   return h;
 }
@@ -664,6 +665,110 @@ function downloadSample(kind) {
     ]);
   }
 }
+
+/* ================= پشتیبان‌گیری و بازیابی ================= */
+function viewBackup() {
+  const last = lastBackupISO();
+  const over = backupOverdue();
+  let h = backLink('#/settings', 'تنظیمات / پشتیبان‌گیری');
+  h += pageHead('پشتیبان‌گیری و بازیابی', 'خروجی کامل و امن از اطلاعات؛ بازیابی در صورت خرابی یا حذف اشتباهی');
+  h += '<section class="card"><div class="card-head"><h3>' + icon('save') + ' وضعیت پشتیبان</h3></div><div class="pad">';
+  h += sumRow('آخرین پشتیبان‌گیری:', last ? fmtDate(last.slice(0, 10)) : 'هنوز تهیه نشده است');
+  h += sumRow('حجم اطلاعات فعلی:', faNum(Math.round(JSON.stringify(state).length / 1024)) + ' کیلوبایت');
+  h += '</div></section>';
+  if (over) h += '<div class="info-card amber"><span class="info-ic">' + icon('shield') + '</span><div><strong>هشدار: مدت زیادی از آخرین پشتیبان گذشته است</strong><p>اطلاعات برنامه فقط داخل همین مرورگر نگه‌داری می‌شود؛ با خرابی گوشی یا مرورگر ممکن است از دست بروند. همین حالا یک نسخه پشتیبان دانلود و در جای امن نگه دارید.</p></div></div>';
+  else h += '<div class="info-card green"><span class="info-ic">' + icon('shield') + '</span><div><strong>پشتیبان به‌روز است</strong><p>آخرین نسخه پشتیبان کمتر از ۷ روز پیش تهیه شده است. پس از ثبت اسناد مهم، باز هم نسخه تازه بگیرید.</p></div></div>';
+  h += '<div class="card form-card"><div class="card-head"><h3>' + icon('download') + ' تهیه پشتیبان جدید</h3></div><div class="form-grid">';
+  h += '<label class="fld"><span>رمز پشتیبان (اختیاری)</span><input id="bk-pass" class="inp" type="password" autocomplete="new-password" placeholder="خالی = فایل ساده بدون رمز"></label>';
+  h += '</div><p class="muted small">با رمز، فایل با AES-256 رمزنگاری می‌شود و بدون رمز قابل خواندن نیست. اگر رمز را فراموش کنید، بازیابی ممکن نخواهد بود.</p>';
+  h += '<button type="button" class="btn btn-primary" id="bk-download">' + icon('download') + ' دانلود فایل پشتیبان</button></div>';
+  h += '<section class="card form-card"><div class="card-head"><h3>' + icon('upload') + ' بازیابی از فایل پشتیبان</h3></div>';
+  h += '<p class="muted small">فایل پشتیبان (.json) را انتخاب کنید. ابتدا صحت فایل و رمز (در صورت رمزدار بودن) بررسی و پیش‌نمایش اطلاعات نشان داده می‌شود؛ بازیابی فقط با تأیید شما انجام می‌شود و پیش از آن، نسخه‌ای از اطلاعات فعلی به‌عنوان نقطه بازگشت نگه داشته می‌شود.</p>';
+  h += '<div class="form-grid"><label class="fld" id="bk-pass-row" style="display:none"><span>رمز فایل پشتیبان</span><input id="bk-rpass" class="inp" type="password" autocomplete="off"></label></div>';
+  h += '<input type="file" id="bk-file" accept=".json,application/json" hidden>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="bk-pick">' + icon('upload') + ' انتخاب فایل پشتیبان</button>';
+  h += '<button type="button" class="btn btn-danger" id="bk-restore" disabled>بررسی و بازیابی</button></div>';
+  h += '<div id="bkPreview"></div></section>';
+  if (hasPreRestore()) {
+    h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' نقطه بازگشت پیش از بازیابی</h3></div><div class="pad"><p class="muted small">پیش از آخرین بازیابی، نسخه‌ای از اطلاعات قبلی نگه داشته شده است. اگر بازیابی اشتباه بوده، می‌توانید به همان وضعیت برگردید.</p><button type="button" class="btn" id="bk-prerestore">بازگردانی وضعیت پیش از بازیابی</button></div></section>';
+  }
+  return h;
+}
+function bindBackup() {
+  const dlBtn = $('#bk-download');
+  if (dlBtn) dlBtn.addEventListener('click', async () => {
+    const pw = ($('#bk-pass').value || '').trim();
+    if (pw && pw.length < 4) { toast('رمز پشتیبان باید حداقل ۴ نویسه باشد', 'error'); return; }
+    dlBtn.disabled = true;
+    try {
+      await downloadBackup(pw);
+      toast(pw ? 'پشتیبان رمزدار دانلود شد' : 'فایل پشتیبان دانلود شد');
+      render();
+    } catch (e) { toast(e.message || 'خطا در تهیه پشتیبان', 'error'); }
+    finally { dlBtn.disabled = false; }
+  });
+  const pickBtn = $('#bk-pick');
+  const fileInp = $('#bk-file');
+  const restoreBtn = $('#bk-restore');
+  const passRow = $('#bk-pass-row');
+  const preview = $('#bkPreview');
+  let pendingEnv = null;
+  let pendingState = null;
+  const showPreview = (stObj, env) => {
+    const s = backupSummary(stObj);
+    let h = '<div class="info-card blue" style="margin-top:12px"><span class="info-ic">' + icon('shield') + '</span><div><strong>محتوای فایل پشتیبان</strong>';
+    h += '<p>فروشگاه: ' + esc(s.shop) + ' — تهیه‌شده در ' + fmtDate(String(env.createdAt || '').slice(0, 10)) + ' (' + (env.encrypted ? 'رمزدار' : 'بدون رمز') + ')</p>';
+    h += '<p>' + faNum(s.sales) + ' فاکتور فروش · ' + faNum(s.products) + ' کالا · ' + faNum(s.customers) + ' مشتری · ' + faNum(s.journal) + ' سند حسابداری</p>';
+    h += '<p><strong>هشدار:</strong> بازیابی، همه اطلاعات فعلی را با این نسخه جایگزین می‌کند (نسخه فعلی به‌عنوان نقطه بازگشت نگه داشته می‌شود).</p></div></div>';
+    preview.innerHTML = h;
+  };
+  if (pickBtn && fileInp) pickBtn.addEventListener('click', () => fileInp.click());
+  if (fileInp) fileInp.addEventListener('change', async () => {
+    const f = fileInp.files && fileInp.files[0];
+    if (!f) return;
+    pendingState = null;
+    try {
+      const text = await f.text();
+      let env;
+      try { env = JSON.parse(text); } catch (e) { throw new Error('فایل خوانا نیست (محتوای JSON معتبر ندارد)'); }
+      validateBackupEnvelope(env);
+      pendingEnv = env;
+      passRow.style.display = env.encrypted ? '' : 'none';
+      restoreBtn.disabled = false;
+      restoreBtn.textContent = 'بررسی فایل';
+      preview.innerHTML = '';
+      if (!env.encrypted) {
+        pendingState = (await openBackupObject(env, '')).stateObj;
+        showPreview(pendingState, env);
+        restoreBtn.textContent = 'بازیابی اطلاعات این فایل';
+        toast('فایل پشتیبان سالم است');
+      } else {
+        preview.innerHTML = '<p class="muted small" style="margin-top:10px">این فایل رمزدار است؛ رمز را وارد کنید و «بررسی فایل» را بزنید.</p>';
+      }
+    } catch (e) { pendingEnv = null; restoreBtn.disabled = true; toast(e.message, 'error'); }
+  });
+  if (restoreBtn) restoreBtn.addEventListener('click', async () => {
+    if (!pendingEnv) return;
+    try {
+      if (!pendingState) {
+        pendingState = (await openBackupObject(pendingEnv, (($('#bk-rpass') || {}).value || '').trim())).stateObj;
+        showPreview(pendingState, pendingEnv);
+        restoreBtn.textContent = 'بازیابی اطلاعات این فایل';
+        toast('رمز درست است؛ فایل باز شد');
+        return;
+      }
+      const okConfirm = await confirmDialog('جایگزینی اطلاعات فعلی؟', 'همه اطلاعات فعلی برنامه با محتوای این فایل پشتیبان جایگزین می‌شود. پیش از آن، نسخه‌ای از وضعیت فعلی نگه داشته می‌شود تا بتوان برگشت.', 'بازیابی اطلاعات');
+      if (!okConfirm) return;
+      restoreBackupState(pendingState);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  const preBtn = $('#bk-prerestore');
+  if (preBtn) preBtn.addEventListener('click', async () => {
+    const okConfirm = await confirmDialog('بازگردانی وضعیت پیش از بازیابی؟', 'اطلاعات فعلی با نسخه نگه‌داشته‌شده پیش از آخرین بازیابی جایگزین می‌شود.', 'بازگردانی');
+    if (okConfirm) restorePreRestoreState();
+  });
+}
+
 function confirmImport() {
   const rows = ui.importParsed || [];
   if (!rows.length) return;

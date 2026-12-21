@@ -518,3 +518,114 @@ function _jdBoot() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _jdState.open) _jdClose(); });
   window.addEventListener('resize', () => { if (_jdState.open) _jdPosition(); });
 }
+
+
+/* ================= پشتیبان‌گیری و بازیابی (فاز ۲) ================= */
+const BACKUP_KIND = 'saren-backup';
+const BACKUP_FORMAT_VERSION = 1;
+const DB_SCHEMA_ID = 'saren-fa-v2'; /* باید با LS_KEY در state.js یکی باشد */
+const BACKUP_PBKDF2_ITER = 150000;
+function _b64encode(bytes) {
+  let s = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(s);
+}
+function _b64decode(str) {
+  const bin = atob(str);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function _deriveBackupKey(password, salt) {
+  const mat = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: BACKUP_PBKDF2_ITER, hash: 'SHA-256' }, mat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function buildBackupObject(password) {
+  if (!crypto.subtle) throw new Error('مرورگر شما از WebCrypto پشتیبانی نمی‌کند؛ در مرورگر به‌روز یا روی HTTPS/لوکال‌هاست تلاش کنید');
+  const payloadStr = JSON.stringify(state);
+  const meta = { app: 'SAREN', kind: BACKUP_KIND, formatVersion: BACKUP_FORMAT_VERSION, schema: DB_SCHEMA_ID, createdAt: new Date().toISOString() };
+  const checksum = await sha256Hex(payloadStr);
+  if (password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await _deriveBackupKey(password, salt);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(payloadStr));
+    return Object.assign(meta, { encrypted: true, checksum: checksum, cipher: { algo: 'AES-GCM-256', kdf: 'PBKDF2-SHA256', iterations: BACKUP_PBKDF2_ITER, salt: _b64encode(salt), iv: _b64encode(iv), data: _b64encode(new Uint8Array(ct)) } });
+  }
+  return Object.assign(meta, { encrypted: false, checksum: checksum, payload: JSON.parse(payloadStr) });
+}
+function validateBackupEnvelope(env) {
+  if (!env || typeof env !== 'object' || env.kind !== BACKUP_KIND) throw new Error('این فایل، پشتیبان معتبر سارن نیست');
+  if (env.formatVersion !== BACKUP_FORMAT_VERSION) throw new Error('نسخه قالب این پشتیبان (' + env.formatVersion + ') با برنامه فعلی سازگار نیست');
+  if (env.schema !== DB_SCHEMA_ID) throw new Error('ناسازگاری نسخه پایگاه داده: این پشتیبان برای طرح «' + env.schema + '» است و برنامه فعلی طرح «' + DB_SCHEMA_ID + '» را می‌خواند');
+  return env;
+}
+async function openBackupObject(env, password) {
+  validateBackupEnvelope(env);
+  let payloadStr = '';
+  if (env.encrypted) {
+    if (!password) throw new Error('این پشتیبان رمزدار است؛ رمز آن را وارد کنید');
+    if (!crypto.subtle) throw new Error('مرورگر شما از رمزگشایی پشتیبانی نمی‌کند');
+    try {
+      const key = await _deriveBackupKey(password, _b64decode(env.cipher.salt));
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: _b64decode(env.cipher.iv) }, key, _b64decode(env.cipher.data));
+      payloadStr = new TextDecoder().decode(pt);
+    } catch (e) { throw new Error('رمز پشتیبان اشتباه است یا فایل خراب شده است'); }
+  } else {
+    payloadStr = JSON.stringify(env.payload);
+  }
+  if ((await sha256Hex(payloadStr)) !== env.checksum) throw new Error('صحت فایل تأیید نشد؛ فایل خراب یا دستکاری شده است');
+  const st = JSON.parse(payloadStr);
+  if (!st || typeof st !== 'object' || !st.shop || !Array.isArray(st.products)) throw new Error('محتوای فایل پشتیبان، پایگاه داده معتبر نیست');
+  return { stateObj: st, meta: env };
+}
+function backupSummary(st) {
+  return {
+    shop: (st.shop && st.shop.name) || '—',
+    sales: (st.sales || []).length, purchases: (st.purchases || []).length,
+    products: (st.products || []).length, customers: (st.customers || []).length,
+    journal: (st.journal || []).length,
+  };
+}
+function lastBackupISO() { try { return localStorage.getItem('saren-last-backup') || ''; } catch (e) { return ''; } }
+function markBackupDone() { try { localStorage.setItem('saren-last-backup', new Date().toISOString()); } catch (e) { void e; } }
+function backupOverdue() {
+  const last = lastBackupISO();
+  if (!last) return true;
+  return (Date.now() - new Date(last).getTime()) > 7 * 86400000;
+}
+async function downloadBackup(password) {
+  const env = await buildBackupObject(password || '');
+  const now = new Date();
+  const hhmm = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+  downloadBlob('saren-backup-' + todayISO() + '-' + hhmm + (password ? '-enc' : '') + '.json', new Blob([JSON.stringify(env)], { type: 'application/json' }));
+  markBackupDone();
+  return env;
+}
+const PRERESTORE_KEY = 'saren-fa-v2-prerestore';
+function hasPreRestore() { try { return !!localStorage.getItem(PRERESTORE_KEY); } catch (e) { return false; } }
+function restoreBackupState(stObj) {
+  try {
+    const cur = localStorage.getItem(LS_KEY);
+    if (cur) localStorage.setItem(PRERESTORE_KEY, cur);
+  } catch (e) { void e; }
+  localStorage.setItem(LS_KEY, JSON.stringify(stObj));
+  try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
+  location.reload();
+}
+function restorePreRestoreState() {
+  try {
+    const pre = localStorage.getItem(PRERESTORE_KEY);
+    if (!pre) return false;
+    localStorage.setItem(LS_KEY, pre);
+    localStorage.removeItem(PRERESTORE_KEY);
+  } catch (e) { return false; }
+  try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
+  location.reload();
+  return true;
+}
