@@ -179,7 +179,7 @@ function dashDailyChartHTML(preset) {
   const total = vals.reduce((a, b) => a + b, 0);
   return '<section class="card"><div class="card-head"><h3>' + icon('chart') + ' نمودار فروش روزانه</h3><a class="link-arrow" href="#/reports">گزارش کامل ' + icon('chevL') + '</a></div>' +
     '<div class="legend-row"><span><i class="dot deep"></i>فروش خالص بازه نمودار: <strong>' + money(total) + '</strong></span></div>' +
-    '<div class="bars">' + days.map((iso, i) => {
+    '<div class="bars bars-daily">' + days.map((iso, i) => {
       const v = vals[i];
       const lab = fmtDate(iso).split('/').slice(1).join('/');
       return '<div class="bar-col" title="' + fmtDate(iso) + ' — ' + money(v) + '"><span class="bar-val">' + (v ? (Math.abs(v) >= 1000000 ? faNum(Math.round(v / 1000000)) + ' م' : faNum(Math.round(v / 1000)) + ' هـ') : '') + '</span><div class="bar' + (v < 0 ? ' neg' : '') + '" style="height:' + Math.max(3, Math.round(Math.abs(v) / max * 100)) + '%"></div><span class="bar-lab">' + esc(lab) + '</span></div>';
