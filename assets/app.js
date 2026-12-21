@@ -136,11 +136,6 @@ function resolveView(seg) {
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
   if (a === 'warehouse') return { html: viewWarehouse(), bind: bindWarehouse, nav: 'products' };
   if (a === 'sales-returns') return { html: viewSaleReturns(), nav: 'sales' };
-  if (a === 'support') {
-    if (b === 'new') return { html: viewTicketNew(), bind: bindTicketNew, nav: 'settings' };
-    if (b) return { html: viewTicketDetail(b), bind: bindTicketDetail, nav: 'settings' };
-    return { html: viewTickets(), nav: 'settings' };
-  }
   if (a === 'help') return { html: viewHelp(), nav: 'settings' };
   if (a === 'accounting') {
     if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
@@ -343,12 +338,6 @@ document.addEventListener('click', async (e) => {
       state.products = state.products.filter((x) => x.id !== id);
       saveState(); toast('کالا حذف شد');
       location.hash = '#/products';
-      break;
-    }
-    case 'ticket-reopen': {
-      ticketReply(id, '', 'باز');
-      toast('تیکت بازگشایی شد');
-      render();
       break;
     }
     case 'run-depreciation': {
@@ -609,7 +598,6 @@ document.addEventListener('click', async (e) => {
       saveState(); toast('قانون امتیازدهی افزوده شد'); render();
       break;
     }
-    case 'ticket-filter': ui.ticketFilter = el.dataset.value; render(); break;
     case 'warehouse-tab': ui.warehouseTab = el.dataset.value; render(); break;
     case 'help-toggle': ui.helpOpen = ui.helpOpen === el.dataset.value ? '' : el.dataset.value; render(); break;
     case 'logout': {

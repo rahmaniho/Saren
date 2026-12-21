@@ -709,19 +709,10 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 .label-item small { color: var(--primary-dark); font-weight: 800; }
 .prod-status-seg { flex-wrap: wrap; }
 
-/* ---------- فاز ۴: انبار، تیکت‌ها، راهنما، قفل ---------- */
+/* ---------- فاز ۴: انبار، راهنما، قفل ---------- */
 .side-logout { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 6px 12px 2px; padding: 10px 14px; border-radius: 12px; background: none; border: 1px solid var(--border, #e5e7eb); font: inherit; font-weight: 700; font-size: 13.5px; color: #b91c1c; cursor: pointer; text-align: right; }
 .side-logout:hover { background: #fef2f2; }
 .side-logout .ic { width: 18px; height: 18px; }
-.ticket-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
-.ticket-thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
-.tk-msg { border-radius: 14px; padding: 12px 14px; max-width: 92%; }
-.tk-msg p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.9; white-space: pre-wrap; }
-.tk-msg-head { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
-.tk-msg-head .ic { width: 15px; height: 15px; }
-.tk-msg-head small { color: var(--muted, #94a3b8); margin-inline-start: auto; }
-.tk-msg.mine { background: var(--surface2); border: 1px solid #bbf7d0; align-self: flex-start; }
-.tk-msg.support { background: #eff6ff; border: 1px solid #bfdbfe; align-self: flex-end; }
 .help-sec { padding: 0; overflow: hidden; }
 .help-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; background: none; border: none; font: inherit; cursor: pointer; text-align: right; color: inherit; }
 .help-head strong { font-size: 15px; }
@@ -1113,20 +1104,14 @@ body.side-collapsed .side-collapse-fab .ic { transform: rotate(180deg); }
 #sidebar .nav-dot { box-shadow: 0 0 0 2px #0E3A2B; }
 body.side-collapsed #sidebar .side-user { background: transparent; border-color: transparent; }
 body.side-collapsed .side-promo { display: none; }
-body.side-collapsed .side-support-phone { display: none !important; }
-body.side-collapsed .side-support { justify-content: center; }
 
-/* کارت تبلیغی و پشتیبانی پایین سایدبار */
+/* کارت تبلیغی پایین سایدبار */
 .side-promo { position: relative; overflow: hidden; margin: 10px 2px 8px; border-radius: 18px; padding: 14px; color: #fff; isolation: isolate; }
 .side-promo-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
 .side-promo::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to left, rgba(8, 44, 30, .92), rgba(8, 44, 30, .52)); }
 .side-promo-tx strong { display: block; font-size: 15px; }
 .side-promo-tx small { display: block; color: rgba(255, 255, 255, .86); margin: 3px 0 9px; font-size: 12px; }
 .side-promo-link { display: inline-block; background: rgba(255, 255, 255, .94); color: #0B3D2E; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 99px; }
-.side-support { display: flex; align-items: center; gap: 10px; margin: 0 2px 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .11); color: #EAF5EE; }
-.side-support:hover { background: rgba(255, 255, 255, .12); }
-.side-support .ic { color: #7BE3B0; flex: none; }
-.side-support-phone { margin-inline-start: auto; font-size: 12px; font-weight: 700; color: rgba(234, 245, 238, .78); direction: ltr; unicode-bidi: embed; }
 
 /* هدر: جست‌وجوی سراسری، تاریخ، چیپ کاربر */
 .appbar { gap: 10px; }

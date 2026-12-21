@@ -1,8 +1,7 @@
-/* Saren — فاز ۴: صفحه انبار، برگشت از فروش، پشتیبانی/تیکت‌ها، راهنما و آموزش، قفل صفحه */
+/* Saren — فاز ۴: صفحه انبار، برگشت از فروش، راهنما و آموزش، قفل صفحه */
 'use strict';
 
 Object.assign(ui, {
-  ticketFilter: 'همه',
   helpOpen: '',
   warehouseTab: 'بچ‌ها',
   adjustProduct: '',
@@ -106,95 +105,6 @@ function viewSaleReturns() {
   return h;
 }
 
-/* ================= پشتیبانی و تیکت‌ها ================= */
-function ticketBadge(st) {
-  const m = { 'باز': 'b-blue', 'در حال بررسی': 'b-amber', 'حل‌شده': 'b-green', 'بسته': 'b-gray' };
-  return badge(st, m[st] || 'b-gray');
-}
-function viewTickets() {
-  const filter = ui.ticketFilter || 'همه';
-  let list = (state.tickets || []).slice().sort((a, b) => b.date.localeCompare(a.date));
-  if (filter !== 'همه') list = list.filter((t) => t.status === filter);
-  const counts = { 'همه': (state.tickets || []).length, 'باز': 0, 'در حال بررسی': 0, 'حل‌شده': 0 };
-  (state.tickets || []).forEach((t) => { if (counts[t.status] !== undefined) counts[t.status]++; });
-  let h = pageHead('پشتیبانی', 'تیکت‌های پشتیبانی و پاسخ کارشناسان',
-    '<a class="btn btn-primary" href="#/support/new">' + icon('plus') + ' تیکت جدید</a>');
-  h += '<section class="grid-kpi small-kpis">';
-  h += statCard('doc', 'همه تیکت‌ها', faNum(counts['همه']), 'blue');
-  h += statCard('bell', 'باز', faNum(counts['باز']), 'amber', 'در انتظار پاسخ');
-  h += statCard('eye', 'در حال بررسی', faNum(counts['در حال بررسی']), 'purple');
-  h += statCard('checkCircle', 'حل‌شده', faNum(counts['حل‌شده']), 'green');
-  h += '</section>';
-  h += '<div class="chips scroll-chips">' + ['همه', 'باز', 'در حال بررسی', 'حل‌شده', 'بسته'].map((f) =>
-    '<button type="button" class="chip' + (filter === f ? ' active' : '') + '" data-action="ticket-filter" data-value="' + f + '">' + f + '</button>').join('') + '</div>';
-  h += '<div class="list-stack">';
-  if (!list.length) h += emptyState('doc', 'تیکتی در این وضعیت نیست', 'با دکمه «تیکت جدید» اولین درخواست را ثبت کنید؛ پاسخ کارشناسان همین‌جا می‌آید.');
-  else h += list.map((t) => {
-    const last = t.messages[t.messages.length - 1];
-    return '<a class="list-card" href="#/support/' + t.id + '"><span class="list-ic ' + (t.status === 'باز' ? 'tone-amber' : t.status === 'حل‌شده' ? 'tone-green' : 'tone-blue') + '">' + icon('doc') + '</span>' +
-      '<span class="list-main"><span class="list-title">' + esc(t.title) + ' ' + ticketBadge(t.status) + '</span>' +
-      '<span class="list-sub">تیکت ' + esc(t.number) + ' · ' + esc(t.category) + ' · اولویت ' + esc(t.priority) + '</span>' +
-      '<span class="list-sub muted">' + fmtDate(t.date) + ' · آخرین پیام: ' + esc((last || {}).text || '').slice(0, 60) + '…</span></span>' +
-      '<span class="list-side"><strong>' + faNum(t.messages.length) + ' پیام</strong></span>' + icon('chevL') + '</a>';
-  }).join('');
-  h += '</div>';
-  return h;
-}
-function viewTicketNew() {
-  let h = backLink('#/support', 'بازگشت به پشتیبانی');
-  h += pageHead('ثبت تیکت جدید', 'موضوع را کوتاه بنویسید و شرح کامل را در پیام اول بیاورید.');
-  h += '<form id="ticketForm" class="card form-card"><div class="form-grid">';
-  h += '<label class="fld grow"><span>موضوع *</span><input id="tk-title" class="inp" required placeholder="مثلاً چاپ فاکتور روی A5 به‌هم‌ریخته است"></label>';
-  h += '<label class="fld"><span>دسته</span><select id="tk-cat" class="inp"><option>عمومی</option><option>حسابداری</option><option>انبار و موجودی</option><option>چاپ و فاکتور</option><option>گزارش‌ها</option><option>کاربران و دسترسی</option></select></label>';
-  h += '<label class="fld"><span>اولویت</span><select id="tk-pri" class="inp"><option>کم</option><option selected>عادی</option><option>فوری</option></select></label>';
-  h += '</div>';
-  h += '<label class="fld"><span>شرح پیام *</span><textarea id="tk-text" class="inp" rows="4" required placeholder="مراحل انجام کار و نتیجه‌ای که دیدید را بنویسید…"></textarea></label>';
-  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('send') + ' ارسال تیکت</button></div></form>';
-  return h;
-}
-function bindTicketNew() {
-  const f = $('#ticketForm'); if (!f) return;
-  f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!$('#tk-title').value.trim() || !$('#tk-text').value.trim()) { toast('موضوع و شرح پیام را وارد کنید', 'error'); return; }
-    const tk = createTicket({ title: $('#tk-title').value.trim(), category: $('#tk-cat').value, priority: $('#tk-pri').value, text: $('#tk-text').value.trim() });
-    toast('تیکت ' + tk.number + ' ثبت شد');
-    location.hash = '#/support/' + tk.id; render();
-  });
-}
-function viewTicketDetail(id) {
-  const tk = (state.tickets || []).find((t) => t.id === id);
-  if (!tk) return emptyState('doc', 'تیکت یافت نشد', 'این تیکت وجود ندارد.');
-  let h = backLink('#/support', 'بازگشت به پشتیبانی');
-  h += pageHead('تیکت ' + esc(tk.number), esc(tk.title));
-  h += '<div class="ticket-meta">' + ticketBadge(tk.status) + badge(tk.category, 'b-gray') + badge('اولویت ' + tk.priority, tk.priority === 'فوری' ? 'b-red' : 'b-amber') + '<span class="muted small">ثبت: ' + fmtDate(tk.date) + '</span></div>';
-  h += '<div class="ticket-thread">';
-  tk.messages.forEach((m) => {
-    const isUser = m.from === 'user';
-    h += '<div class="tk-msg ' + (isUser ? 'mine' : 'support') + '"><div class="tk-msg-head">' + icon(isUser ? 'user' : 'shield') + '<strong>' + (isUser ? 'شما' : 'پشتیبانی') + '</strong><small>' + fmtDate(m.date) + '</small></div><p>' + esc(m.text) + '</p></div>';
-  });
-  h += '</div>';
-  if (tk.status === 'بسته') {
-    h += '<section class="card"><p class="muted small">این تیکت بسته شده است؛ برای ادامه گفتگو آن را بازگشایی کنید.</p><button type="button" class="btn btn-primary" data-action="ticket-reopen" data-id="' + tk.id + '">' + icon('refresh') + ' بازگشایی تیکت</button></section>';
-  }
-  if (tk.status !== 'بسته') {
-    h += '<form id="ticketReplyForm" class="card form-card" data-id="' + tk.id + '"><label class="fld"><span>پاسخ کارشناسان / تغییر وضعیت</span><textarea id="tk-reply" class="inp" rows="3" placeholder="متن پاسخ را بنویسید…"></textarea></label>';
-    h += '<div class="form-grid"><label class="fld"><span>وضعیت جدید</span><select id="tk-status" class="inp"><option>بدون تغییر</option><option>باز</option><option>در حال بررسی</option><option>حل‌شده</option><option>بسته</option></select></label></div>';
-    h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('send') + ' ثبت پاسخ</button></div></form>';
-  }
-  return h;
-}
-function bindTicketDetail() {
-  const f = $('#ticketReplyForm'); if (!f) return;
-  f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const st = $('#tk-status').value;
-    ticketReply(f.dataset.id, $('#tk-reply').value, st === 'بدون تغییر' ? '' : st);
-    toast('پاسخ ثبت شد');
-    render();
-  });
-}
-
 /* ================= راهنما و آموزش ================= */
 function viewHelp() {
   const sections = [
@@ -232,7 +142,6 @@ function viewHelp() {
     },
   ];
   let h = pageHead('راهنما و آموزش', 'راهنمای استفاده از بخش‌های مختلف سامانه');
-  h += '<div class="info-card blue"><span class="info-ic">' + icon('shield') + '</span><div><strong>سؤال فنی دارید؟</strong><p>از بخش «پشتیبانی» تیکت ثبت کنید؛ کارشناسان پاسخ را در همان تیکت می‌نویسند و وضعیت آن (باز/در حال بررسی/حل‌شده) قابل پیگیری است.</p><a href="#/support/new">ثبت تیکت پشتیبانی</a></div></div>';
   const open = ui.helpOpen || 'start';
   sections.forEach((sec) => {
     const isOpen = open === sec.id;
