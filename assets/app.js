@@ -183,6 +183,16 @@ function resolveView(seg) {
   return { html: viewDashboard(), nav: 'dashboard' };
 }
 let _lastHash = '';
+function annotateTables() {
+  // برچسب ستون‌ها روی سلول‌ها؛ در موبایل جدول‌ها با همین برچسب‌ها به کارت تبدیل می‌شوند
+  $$('table.tbl').forEach((t) => {
+    const heads = $$('thead th', t).map((th) => (th.textContent || '').trim());
+    if (!heads.length) return;
+    $$('tbody tr', t).forEach((tr) => {
+      $$('td', tr).forEach((td, i) => { if (heads[i] && td.setAttribute) td.setAttribute('data-label', heads[i]); });
+    });
+  });
+}
 function render() {
   if (!state) return;
   syncCurrency();
@@ -200,6 +210,7 @@ function render() {
   document.body.classList.remove('drawer-open');
   renderShell(r.nav);
   if (r.bind) { try { r.bind(); } catch (err) { console.error(err); } }
+  try { annotateTables(); } catch (err) { console.error(err); }
   if (location.hash !== _lastHash) { _lastHash = location.hash; window.scrollTo({ top: 0 }); }
 }
 
@@ -239,6 +250,12 @@ document.addEventListener('click', async (e) => {
       saveState(); applyTheme();
       break;
     }
+    case 'collapse-side': {
+      const collapsed = document.body.classList.toggle('side-collapsed');
+      try { localStorage.setItem('saren-collapsed', collapsed ? '1' : '0'); } catch (e) { void e; }
+      break;
+    }
+    case 'dash-preset': ui.dashPreset = el.dataset.value; render(); break;
     case 'menu': document.body.classList.toggle('drawer-open'); break;
     case 'back': if (history.length > 1) history.back(); else location.hash = '#/dashboard'; break;
     case 'close-drawer': document.body.classList.remove('drawer-open'); break;
@@ -597,5 +614,6 @@ document.addEventListener('click', (e) => {
 
 /* ============ شروع ============ */
 loadState();
+try { if (localStorage.getItem('saren-collapsed') === '1') document.body.classList.add('side-collapsed'); } catch (e) { void e; }
 applyTheme();
 render();
