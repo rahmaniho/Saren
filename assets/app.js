@@ -616,6 +616,7 @@ document.addEventListener('click', async (e) => {
       const ok = await confirmDialog('خروج از حساب', 'صفحه قفل می‌شود و برای ورود دوباره به رمز نیاز دارید. ادامه می‌دهید؟', 'قفل کردن صفحه');
       if (!ok) break;
       ui.locked = true;
+      try { sessionStorage.setItem('saren-locked', '1'); } catch (e) { void e; }
       render();
       break;
     }
@@ -624,6 +625,7 @@ document.addEventListener('click', async (e) => {
       if (!ok) break;
       resetState();
       ui.locked = false;
+      try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
       toast('داده‌های نمونه بازنشانی شد');
       location.hash = '#/dashboard';
       render();
@@ -764,4 +766,5 @@ loadState();
 try { if (localStorage.getItem('saren-collapsed') === '1') document.body.classList.add('side-collapsed'); } catch (e) { void e; }
 applyTheme();
 registerPWA();
+try { if (sessionStorage.getItem('saren-locked') === '1') ui.locked = true; } catch (e) { void e; }
 render();
