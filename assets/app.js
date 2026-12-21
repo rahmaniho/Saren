@@ -133,6 +133,14 @@ function resolveView(seg) {
     return { html: viewVisits(), nav: 'customers' };
   }
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
+  if (a === 'warehouse') return { html: viewWarehouse(), nav: 'products' };
+  if (a === 'sales-returns') return { html: viewSaleReturns(), nav: 'sales' };
+  if (a === 'support') {
+    if (b === 'new') return { html: viewTicketNew(), bind: bindTicketNew, nav: 'settings' };
+    if (b) return { html: viewTicketDetail(b), bind: bindTicketDetail, nav: 'settings' };
+    return { html: viewTickets(), nav: 'settings' };
+  }
+  if (a === 'help') return { html: viewHelp(), nav: 'settings' };
   if (a === 'accounting') {
     if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
     if (b === 'suppliers') return { html: viewAccountingSuppliers(), nav: 'accounting' };
@@ -175,6 +183,13 @@ let _lastHash = '';
 function render() {
   if (!state) return;
   syncCurrency();
+  if (ui.locked) {
+    const app = $('#app');
+    if (app) app.innerHTML = '<div class="page">' + viewLock() + '</div>';
+    document.body.classList.remove('drawer-open');
+    bindLock();
+    return;
+  }
   const seg = parseRoute();
   const r = resolveView(seg);
   const app = $('#app');
@@ -488,10 +503,21 @@ document.addEventListener('click', async (e) => {
       saveState(); toast('قانون امتیازدهی افزوده شد'); render();
       break;
     }
+    case 'ticket-filter': ui.ticketFilter = el.dataset.value; render(); break;
+    case 'warehouse-tab': ui.warehouseTab = el.dataset.value; render(); break;
+    case 'help-toggle': ui.helpOpen = ui.helpOpen === el.dataset.value ? '' : el.dataset.value; render(); break;
+    case 'logout': {
+      const ok = await confirmDialog('خروج از حساب', 'صفحه قفل می‌شود و برای ورود دوباره به رمز نیاز دارید. ادامه می‌دهید؟', 'قفل کردن صفحه');
+      if (!ok) break;
+      ui.locked = true;
+      render();
+      break;
+    }
     case 'reset-demo': {
       const ok = await confirmDialog('بازنشانی داده‌ها', 'همه داده‌های فعلی (فاکتور، کالا، مشتری و اسناد) حذف و داده نمونه جایگزین می‌شود.', 'بازنشانی');
       if (!ok) break;
       resetState();
+      ui.locked = false;
       toast('داده‌های نمونه بازنشانی شد');
       location.hash = '#/dashboard';
       render();
