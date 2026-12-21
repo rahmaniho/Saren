@@ -652,9 +652,9 @@ function downloadSample(kind) {
   if (kind === 'کالاها') {
     downloadCSV('saren-products-sample.csv', [
       ['نام', 'کد', 'دسته', 'واحد', 'قیمت خرید', 'قیمت فروش', 'موجودی', 'حداقل موجودی', 'بچ', 'تاریخ انقضاء'],
-      ['کود اوره ۴۶٪', 'KD-100', 'کود', 'کیسه', '1080000', '1380000', '50', '20', 'UR-1405-30', '2027-06-01'],
-      ['سم قارچ‌کش', 'SM-100', 'سم', 'لیتر', '230000', '320000', '30', '10', 'FG-1405-150', '2026-09-01'],
-      ['بذر گندم رقم سردار', 'BZ-100', 'بذر', 'کیسه', '980000', '1290000', '100', '30', 'WG-1405-40', '2027-03-01'],
+      ['کود اوره ۴۶٪', 'KD-100', 'کود', 'کیسه', '1080000', '1380000', '50', '20', 'UR-1405-30', '1406/03/11'],
+      ['سم قارچ‌کش', 'SM-100', 'سم', 'لیتر', '230000', '320000', '30', '10', 'FG-1405-150', '1405/06/10'],
+      ['بذر گندم رقم سردار', 'BZ-100', 'بذر', 'کیسه', '980000', '1290000', '100', '30', 'WG-1405-40', '1405/12/10'],
     ]);
   } else {
     downloadCSV('saren-customers-sample.csv', [
@@ -674,7 +674,7 @@ function confirmImport() {
       if (state.products.some((p) => p.code.toLowerCase() === code.toLowerCase())) return;
       const p = { id: uid('k'), code, name: r.name, category: r.category || 'سایر نهاده', unit: r.unit || 'عدد', purchasePrice: r.purchasePrice || 0, salePrice: r.salePrice || 0, minStock: r.minStock || 0, reorderMode: 'خودکار', leadDays: 0, supplierId: '', registrationNo: '', desc: 'ورود از فایل', batches: [] };
       if (r.qty > 0) {
-        const exp = /^\d{4}-\d{2}-\d{2}$/.test(r.expiryDate || '') ? r.expiryDate : '';
+        const exp = parseDateInput(r.expiryDate);
         p.batches.push({ id: uid('B'), batchNo: r.batchNo || ('IMP-' + (state.counters.product++)), qty: r.qty, cost: r.purchasePrice || 0, productionDate: '', expiryDate: exp });
       }
       state.products.push(p); added++;

@@ -268,3 +268,253 @@ function downloadCSV(filename, rows) {
   const csv = rows.map((r) => r.map((c) => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
   downloadBlob(filename, new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
 }
+
+
+/* ================= تقویم شمسی: تبدیل، پارس ورودی، انتخاب‌گر تاریخ ================= */
+function _jdiv(a, b) { return Math.trunc(a / b); }
+function _jmod(a, b) { return a - Math.trunc(a / b) * b; }
+function _jalCal(jy) {
+  const breaks = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+  const bl = breaks.length;
+  const gy = jy + 621;
+  let leapJ = -14;
+  let jp = breaks[0];
+  let jm = 0, jump = 0, leap = 0, n = 0, i = 0;
+  if (jy < jp || jy >= breaks[bl - 1]) throw new Error('سال شمسی نامعتبر: ' + jy);
+  for (i = 1; i < bl; i += 1) {
+    jm = breaks[i];
+    jump = jm - jp;
+    if (jy < jm) break;
+    leapJ += _jdiv(jump, 33) * 8 + _jdiv(_jmod(jump, 33), 4);
+    jp = jm;
+  }
+  n = jy - jp;
+  leapJ += _jdiv(n, 33) * 8 + _jdiv(_jmod(n, 33) + 3, 4);
+  if (_jmod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+  const leapG = _jdiv(gy, 4) - _jdiv((_jdiv(gy, 100) + 1) * 3, 4) - 150;
+  const march = 20 + leapJ - leapG;
+  if (jump - n < 6) n = n - jump + _jdiv(jump + 4, 33) * 33;
+  leap = _jmod(_jmod(n + 1, 33) - 1, 4);
+  if (leap === -1) leap = 4;
+  return { leap: leap, gy: gy, march: march };
+}
+function _g2d(gy, gm, gd) {
+  let d = _jdiv((gy + _jdiv(gm - 8, 6) + 100100) * 1461, 4) + _jdiv(153 * _jmod(gm + 9, 12) + 2, 5) + gd - 34840408;
+  d = d - _jdiv(_jdiv(gy + 100100 + _jdiv(gm - 8, 6), 100) * 3, 4) + 752;
+  return d;
+}
+function _d2g(jdn) {
+  let j = 4 * jdn + 139361631;
+  j = j + _jdiv(_jdiv(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+  const i = _jdiv(_jmod(j, 1461), 4) * 5 + 308;
+  const gd = _jdiv(_jmod(i, 153), 5) + 1;
+  const gm = _jmod(_jdiv(i, 153), 12) + 1;
+  const gy = _jdiv(j, 1461) - 100100 + _jdiv(8 - gm, 6);
+  return { gy: gy, gm: gm, gd: gd };
+}
+function _j2d(jy, jm, jd) {
+  const r = _jalCal(jy);
+  return _g2d(r.gy, 3, r.march) + (jm - 1) * 31 - _jdiv(jm, 7) * (jm - 7) + jd - 1;
+}
+function _d2j(jdn) {
+  const gy = _d2g(jdn).gy;
+  let jy = gy - 621;
+  const r = _jalCal(jy);
+  const jdn1f = _g2d(gy, 3, r.march);
+  let k = jdn - jdn1f;
+  let jm = 0, jd = 0;
+  if (k >= 0) {
+    if (k <= 185) {
+      jm = 1 + _jdiv(k, 31);
+      jd = _jmod(k, 31) + 1;
+      return { jy: jy, jm: jm, jd: jd };
+    }
+    k -= 186;
+  } else {
+    jy -= 1;
+    k += 179;
+    if (r.leap === 1) k += 1;
+  }
+  jm = 7 + _jdiv(k, 30);
+  jd = _jmod(k, 30) + 1;
+  return { jy: jy, jm: jm, jd: jd };
+}
+function toJalaali(gy, gm, gd) { return _d2j(_g2d(gy, gm, gd)); }
+function toGregorian(jy, jm, jd) { return _d2g(_j2d(jy, jm, jd)); }
+function isLeapJalaali(jy) { return _jalCal(jy).leap === 0; }
+function jalaliMonthDays(jy, jm) { return jm <= 6 ? 31 : jm <= 11 ? 30 : (isLeapJalaali(jy) ? 30 : 29); }
+function jalaliToISO(jy, jm, jd) {
+  const g = toGregorian(jy, jm, jd);
+  return g.gy + '-' + String(g.gm).padStart(2, '0') + '-' + String(g.gd).padStart(2, '0');
+}
+/* پارس تاریخ ورودی کاربر: شمسی (ارقام فارسی/لاتین، جداکننده / - . ) یا ISO میلادی — خروجی ISO یا '' */
+function parseDateInput(str) {
+  if (!str) return '';
+  const s = String(str).trim()
+    .replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٠-٩]/g, (c) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
+  if (!s) return '';
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m && +m[1] >= 1600) {
+    const iso = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    return isNaN(new Date(iso + 'T12:00:00')) ? '' : iso;
+  }
+  m = s.match(/^(\d{3,4})[\/\-.](\d{1,2})(?:[\/\-.](\d{1,2}))?$/);
+  if (!m) return '';
+  const jy = +m[1], jm = +m[2], jd = m[3] ? +m[3] : 1;
+  if (jy < 1200 || jy > 1600 || jm < 1 || jm > 12 || jd < 1 || jd > jalaliMonthDays(jy, jm)) return '';
+  try { return jalaliToISO(jy, jm, jd); } catch (e) { return ''; }
+}
+
+/* ---------- انتخاب‌گر تقویم شمسی روی همه فیلدهای type=date ---------- */
+let _jdPopup = null;
+const _jdState = { target: null, display: null, jy: 0, jm: 0, open: false };
+function _jdEnsurePopup() {
+  if (_jdPopup) return _jdPopup;
+  const d = document.createElement('div');
+  d.id = 'jalaliPopup';
+  d.className = 'jd-popup';
+  d.hidden = true;
+  document.body.appendChild(d);
+  d.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
+  d.addEventListener('click', (e) => {
+    const dayBtn = e.target.closest('[data-jd-day]');
+    const navBtn = e.target.closest('[data-jd-nav]');
+    const todayBtn = e.target.closest('[data-jd-today]');
+    if (dayBtn) { _jdPick(_jdState.jy, _jdState.jm, +dayBtn.dataset.jdDay); return; }
+    if (navBtn) { _jdStep(+navBtn.dataset.jdNav); return; }
+    if (todayBtn) { const t = jalaliParts(todayISO()); _jdPick(t.jy, t.jm, t.jd); }
+  });
+  _jdPopup = d;
+  return d;
+}
+function _jdClose() {
+  if (!_jdPopup) return;
+  _jdPopup.hidden = true;
+  _jdState.open = false;
+  document.removeEventListener('mousedown', _jdDocDown, true);
+  document.removeEventListener('scroll', _jdOnScroll, true);
+}
+function _jdOnScroll() { if (_jdState.open) requestAnimationFrame(_jdPosition); }
+function _jdDocDown(e) {
+  if (!_jdState.open) return;
+  const t = e.target;
+  if (_jdPopup && _jdPopup.contains(t)) return;
+  if (t === _jdState.display || (t.classList && t.classList.contains('jd-text'))) return;
+  _jdClose();
+}
+function _jdOpen(target, display) {
+  _jdEnsurePopup();
+  _jdState.target = target;
+  _jdState.display = display;
+  const cur = target.value ? jalaliParts(target.value) : jalaliParts(todayISO());
+  _jdState.jy = cur.jy;
+  _jdState.jm = cur.jm;
+  _jdRender();
+  _jdPopup.hidden = false;
+  _jdState.open = true;
+  document.addEventListener('mousedown', _jdDocDown, true);
+  document.addEventListener('scroll', _jdOnScroll, true);
+  _jdPosition();
+  requestAnimationFrame(_jdPosition);
+  setTimeout(_jdPosition, 80);
+}
+function _jdPosition() {
+  if (!_jdPopup || !_jdState.display) return;
+  const r = _jdState.display.getBoundingClientRect();
+  const w = _jdPopup.offsetWidth, h = _jdPopup.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  let top = r.bottom + 6;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  _jdPopup.style.left = left + 'px';
+  _jdPopup.style.top = top + 'px';
+}
+function _jdStep(n) {
+  let jm = _jdState.jm + n, jy = _jdState.jy;
+  if (jm > 12) { jm = 1; jy += 1; }
+  if (jm < 1) { jm = 12; jy -= 1; }
+  _jdState.jm = jm; _jdState.jy = jy;
+  _jdRender();
+}
+function _jdPick(jy, jm, jd) {
+  const iso = jalaliToISO(jy, jm, jd);
+  const target = _jdState.target, display = _jdState.display;
+  if (target) { target.value = iso; target.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (display) display.value = fmtDate(iso);
+  _jdClose();
+  if (display) display.focus();
+}
+function _jdRender() {
+  const jy = _jdState.jy, jm = _jdState.jm;
+  const first = toGregorian(jy, jm, 1);
+  const dow = new Date(Date.UTC(first.gy, first.gm - 1, first.gd)).getUTCDay();
+  const offset = (dow + 1) % 7;
+  const days = jalaliMonthDays(jy, jm);
+  const sel = _jdState.target && _jdState.target.value ? jalaliParts(_jdState.target.value) : null;
+  const today = jalaliParts(todayISO());
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<span class="jd-day jd-blank"></span>';
+  for (let d = 1; d <= days; d++) {
+    let cls = 'jd-day';
+    if (sel && sel.jy === jy && sel.jm === jm && sel.jd === d) cls += ' sel';
+    if (today.jy === jy && today.jm === jm && today.jd === d) cls += ' today';
+    cells += '<button type="button" class="' + cls + '" data-jd-day="' + d + '">' + faNum(d) + '</button>';
+  }
+  const wd = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].map((w) => '<span class="jd-wd">' + w + '</span>').join('');
+  _jdPopup.innerHTML =
+    '<div class="jd-head">' +
+      '<button type="button" class="jd-nav" data-jd-nav="-1" aria-label="ماه قبل">' + icon('chevR') + '</button>' +
+      '<strong class="jd-title">' + MONTH_NAMES_J[jm - 1] + ' ' + faNum(jy) + '</strong>' +
+      '<button type="button" class="jd-nav" data-jd-nav="1" aria-label="ماه بعد">' + icon('chevL') + '</button>' +
+    '</div>' +
+    '<div class="jd-grid jd-wdrow">' + wd + '</div>' +
+    '<div class="jd-grid">' + cells + '</div>' +
+    '<div class="jd-foot"><button type="button" class="jd-today" data-jd-today="1">امروز</button></div>';
+}
+function enhanceDateInputs(root) {
+  _jdBoot();
+  const scope = root && root.querySelectorAll ? root : document;
+  scope.querySelectorAll('input[type="date"]').forEach((inp) => {
+    if (inp.dataset.jdDone) return;
+    inp.dataset.jdDone = '1';
+    const disp = document.createElement('input');
+    disp.type = 'text';
+    disp.className = (inp.className || '') + ' jd-text';
+    disp.setAttribute('inputmode', 'numeric');
+    disp.setAttribute('autocomplete', 'off');
+    disp.placeholder = '۱۴۰۵/۰۹/۳۰';
+    if (inp.getAttribute('aria-label')) disp.setAttribute('aria-label', inp.getAttribute('aria-label'));
+    if (inp.required) { inp.required = false; disp.required = true; }
+    inp.classList.add('jd-hidden');
+    const sync = () => { disp.value = inp.value ? fmtDate(inp.value) : ''; };
+    const commit = () => {
+      const raw = disp.value.trim();
+      if (!raw) { inp.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); sync(); return; }
+      const iso = parseDateInput(raw);
+      if (iso) { inp.value = iso; inp.dispatchEvent(new Event('change', { bubbles: true })); sync(); }
+      else sync();
+    };
+    inp._jdDisplay = disp;
+    inp.addEventListener('change', sync);
+    disp.addEventListener('focus', () => { sync(); _jdOpen(inp, disp); });
+    disp.addEventListener('click', () => { sync(); _jdOpen(inp, disp); });
+    disp.addEventListener('change', commit);
+    disp.addEventListener('blur', commit);
+    sync();
+    inp.parentNode.insertBefore(disp, inp);
+  });
+}
+let _jdBootDone = false;
+function _jdBoot() {
+  if (_jdBootDone) return;
+  _jdBootDone = true;
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && t.type === 'date' && !t.dataset.jdDone) {
+      enhanceDateInputs(document);
+      if (t._jdDisplay) t._jdDisplay.focus();
+    }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _jdState.open) _jdClose(); });
+  window.addEventListener('resize', () => { if (_jdState.open) _jdPosition(); });
+}

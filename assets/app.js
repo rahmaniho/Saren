@@ -206,6 +206,7 @@ function render() {
   renderShell(r.nav);
   if (r.bind) { try { r.bind(); } catch (err) { console.error(err); } }
   try { annotateTables(); } catch (err) { console.error(err); }
+  try { enhanceDateInputs(document); } catch (err) { console.error(err); }
   if (location.hash !== _lastHash) { _lastHash = location.hash; window.scrollTo({ top: 0 }); }
 }
 
