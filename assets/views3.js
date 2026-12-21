@@ -13,7 +13,7 @@ function viewMore() {
   let h = pageHead('بیشتر', 'عملیات، مالی، گزارش‌ها و تنظیمات شرکت پخش');
   h += '<h3 class="section-title">دسترسی سریع</h3><div class="quick-chips">';
   [['حساب کاربری من', 'userGear', 'green', '#/settings/profile'], ['امنیت و رمز عبور', 'shield', 'red', '#/settings/security'], ['اطلاعات فروشگاه', 'store', 'blue', '#/settings/shop'], ['ظاهر و واحد پول', 'palette', 'purple', '#/settings/appearance'], ['قالب فاکتور', 'doc', 'green', '#/settings/invoice-template'], ['پلن و اشتراک', 'card', 'purple', '#/settings/plan'], ['کاربران و نقش‌ها', 'users', 'amber', '#/settings/users']].forEach((q) => {
-    h += '<a class="qchip tone-' + q[2] + '" href="' + q[4] + '"><span>' + icon(q[1]) + '</span>' + q[0] + '</a>';
+    h += '<a class="qchip tone-' + q[2] + '" href="' + q[3] + '"><span>' + icon(q[1]) + '</span>' + q[0] + '</a>';
   });
   h += '</div>';
   h += settingsGroup('cart', 'خرید و انبار', 'خرید از تأمین‌کننده، بچ‌ها و هوش انبار', faNum(6) + ' بخش',
@@ -46,7 +46,7 @@ function viewSettingsHub() {
   let h = pageHead('تنظیمات', 'پیکربندی سامانه، فروشگاه و کاربران');
   h += '<h3 class="section-title">دسترسی سریع</h3><div class="quick-chips">';
   [['حساب کاربری من', 'userGear', 'green', '#/settings/profile'], ['امنیت و رمز عبور', 'shield', 'red', '#/settings/security'], ['اطلاعات فروشگاه', 'store', 'blue', '#/settings/shop'], ['ظاهر و واحد پول', 'palette', 'purple', '#/settings/appearance'], ['قالب فاکتور', 'doc', 'green', '#/settings/invoice-template'], ['پلن و اشتراک', 'card', 'purple', '#/settings/plan'], ['کاربران و نقش‌ها', 'users', 'amber', '#/settings/users']].forEach((q) => {
-    h += '<a class="qchip tone-' + q[2] + '" href="' + q[4] + '"><span>' + icon(q[1]) + '</span>' + q[0] + '</a>';
+    h += '<a class="qchip tone-' + q[2] + '" href="' + q[3] + '"><span>' + icon(q[1]) + '</span>' + q[0] + '</a>';
   });
   h += '</div>';
   h += settingsGroup('sliders', 'عمومی', 'حساب کاربری، فروشگاه، ظاهر و داشبورد', faNum(4) + ' بخش',
