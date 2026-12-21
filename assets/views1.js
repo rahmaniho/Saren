@@ -890,10 +890,10 @@ function viewProductDetail(id) {
   h += '</section>';
   if (p.desc) h += '<p class="card pad muted">' + esc(p.desc) + '</p>';
   h += '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' بچ‌ها و انقضاء</h3></div>';
-  if (!p.batches.length) h += '<p class="muted pad">بچی ثبت نشده است. از بخش خرید، بچ جدید وارد کنید.</p>';
+  if (!(p.batches || []).length) h += '<p class="muted pad">بچی ثبت نشده است. از بخش خرید، بچ جدید وارد کنید.</p>';
   else {
     h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>شماره بچ</th><th>تولید</th><th>انقضاء</th><th>موجودی بچ</th><th>قیمت خرید بچ</th><th>ارزش</th><th></th></tr></thead><tbody>';
-    p.batches.slice().sort((a, b2) => (a.expiryDate || '9999').localeCompare(b2.expiryDate || '9999')).forEach((b) => {
+    (p.batches || []).slice().sort((a, b2) => (a.expiryDate || '9999').localeCompare(b2.expiryDate || '9999')).forEach((b) => {
       const d = b.expiryDate ? daysDiff(todayISO(), b.expiryDate) : null;
       const expCls = d !== null && d < 0 ? 'text-danger' : d !== null && d <= 30 ? 'text-warn' : '';
       h += '<tr><td><strong dir="ltr">' + esc(b.batchNo) + '</strong></td><td>' + (b.productionDate ? fmtDate(b.productionDate) : '—') + '</td><td class="' + expCls + '">' + (b.expiryDate ? fmtDate(b.expiryDate) + (d !== null ? ' <small>(' + (d < 0 ? 'منقضی' : faNum(d) + ' روز مانده') + ')</small>' : '') : '—') + '</td><td>' + faNum(b.qty) + ' ' + esc(p.unit) + '</td><td>' + money(b.cost) + '</td><td>' + money(b.qty * b.cost) + '</td><td><button type="button" class="btn btn-ghost btn-sm" data-action="adjust-batch" data-pid="' + p.id + '" data-bid="' + b.id + '">اصلاح موجودی</button></td></tr>';
@@ -901,7 +901,7 @@ function viewProductDetail(id) {
     h += '</tbody></table></div>';
   }
   h += '<form id="batchAdjustForm" class="inner-form" data-pid="' + p.id + '"><h4>اصلاح موجودی بچ (انبارگردانی)</h4><div class="form-grid">';
-  h += '<label class="fld"><span>بچ</span><select id="ba-batch" class="inp">' + p.batches.map((b) => '<option value="' + b.id + '">' + esc(b.batchNo) + ' — موجودی ' + faNum(b.qty) + '</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>بچ</span><select id="ba-batch" class="inp">' + (p.batches || []).map((b) => '<option value="' + b.id + '">' + esc(b.batchNo) + ' — موجودی ' + faNum(b.qty) + '</option>').join('') + '</select></label>';
   h += '<label class="fld"><span>تغییر تعداد (+ افزایش / − کاهش)</span><input id="ba-delta" class="inp" type="number" step="1" required placeholder="مثلاً -2"></label>';
   h += '<label class="fld"><span>علت</span><input id="ba-reason" class="inp" placeholder="اختلاف انبارگردانی"></label>';
   h += '</div><button class="btn btn-primary" type="submit">' + icon('save') + ' ثبت اصلاح موجودی</button><p class="muted tiny">کاهش موجودی خودکار سند «اختلافات موجودی 5903» می‌زند؛ افزایش، برگشت همان حساب است.</p></form>';

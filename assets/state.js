@@ -84,11 +84,30 @@ const LS_KEY = 'saren-fa-v2';
 const LS_V1 = 'saren-fa-v1';
 
 function syncCurrency() { _currency = (state && state.appearance && state.appearance.currency) || 'تومان'; }
+let _saveWarned = false;
 function saveState() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); syncCurrency(); }
-  catch (e) { /* پر بودن حافظه (لوگوی بزرگ) — بی‌صدا رد می‌شود */ }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); syncCurrency(); _saveWarned = false; }
+  catch (e) {
+    // پر بودن حافظه مرورگر (مثلاً لوگوی حجیم) — حداقل یک‌بار هشدار بده تا داده‌ای بی‌صدا گم نشود
+    if (!_saveWarned) {
+      _saveWarned = true;
+      try { if (typeof toast === 'function') toast('هشدار: حافظه ذخیره‌سازی مرورگر پر است و تغییرات جدید ذخیره نمی‌شوند؛ از تنظیمات خروجی پشتیبان بگیرید.', 'error'); } catch (err) { void err; }
+    }
+  }
 }
 function ensureStateDefaults() {
+  if (!state || typeof state !== 'object') return;
+  // فیلدهای جاافتاده در داده‌های قدیمی/مهاجرت‌شده را با الگوی بذر پر کن؛ وگرنه ویوها روی undefined کرش می‌کنند
+  const D = seedState();
+  ['sales', 'purchases', 'receipts', 'customers', 'suppliers', 'products', 'journal', 'expenses', 'users'].forEach((k) => { if (!Array.isArray(state[k])) state[k] = []; });
+  if (!state.shop || typeof state.shop !== 'object') state.shop = D.shop;
+  if (!state.user || typeof state.user !== 'object') state.user = D.user;
+  state.appearance = Object.assign({}, D.appearance, (state.appearance && typeof state.appearance === 'object') ? state.appearance : {});
+  state.dashboardPrefs = Object.assign({}, D.dashboardPrefs, (state.dashboardPrefs && typeof state.dashboardPrefs === 'object') ? state.dashboardPrefs : {});
+  state.warehouse = Object.assign({}, D.warehouse, (state.warehouse && typeof state.warehouse === 'object') ? state.warehouse : {});
+  state.invoiceTemplate = Object.assign({}, D.invoiceTemplate, (state.invoiceTemplate && typeof state.invoiceTemplate === 'object') ? state.invoiceTemplate : {});
+  state.counters = Object.assign({}, D.counters, (state.counters && typeof state.counters === 'object') ? state.counters : {});
+  (state.products || []).forEach((p2) => { if (p2 && !Array.isArray(p2.batches)) p2.batches = []; });
   if (!state.banks) state.banks = [{ id: 'bank1', name: 'حساب جاری بانک ملی', bankName: 'بانک ملی', accountNo: '010123456789', code: '1102' }];
   if (!state.partners) state.partners = [
     { id: 'pt1', name: 'شریک اول — مدیریت', type: 'حقیقی', sharePercent: 60, contribution: 0 },
@@ -356,15 +375,16 @@ function nearestBatch(p) {
 }
 function saleCalc(s) {
   const sub = (s.items || []).reduce((a, i) => a + i.qty * i.unitPrice, 0);
-  const disc = s.discountAmount || 0;
+  const disc = Math.min(Math.max(s.discountAmount || 0, 0), sub);
   const vat = s.vatApplies === false ? 0 : Math.round(Math.max(sub - disc, 0) * (s.vatRate ?? 10) / 100);
-  const shipping = s.shipping || 0;
+  const shipping = Math.max(s.shipping || 0, 0);
   return { sub, discount: disc, vat, shipping, total: sub - disc + vat + shipping, revenue: sub - disc };
 }
 function purchaseCalc(p) {
   const goods = (p.items || []).reduce((a, i) => a + i.qty * i.unitPrice, 0);
   const vat = Math.round(goods * (p.vatRate ?? 10) / 100);
-  return { goods, vat, shipping: p.shipping || 0, total: goods + vat + (p.shipping || 0) };
+  const shipping = Math.max(p.shipping || 0, 0);
+  return { goods, vat, shipping, total: goods + vat + shipping };
 }
 const saleCogs = (s) => (s.items || []).reduce((a, i) => a + (i.allocations || []).reduce((x, al) => x + al.qty * al.unitCost, 0), 0);
 const salePaid = (saleId) => state.receipts.filter((r) => r.type === 'customer' && r.saleId === saleId).reduce((a, r) => a + r.amount, 0);
@@ -461,6 +481,8 @@ function postSaleJournal(s) {
 }
 function createSale(data, confirmed) {
   const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
+  if (!(s.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
+  s.items.forEach((i) => { if (!(i.qty > 0)) throw new Error('تعداد هر قلم باید بیشتر از صفر باشد'); if ((i.unitPrice || 0) < 0) throw new Error('قیمت واحد نمی‌تواند منفی باشد'); });
   s.number = String(state.counters.sale++);
   const instN = parseInt(data && data.installmentsCount, 10) || 1;
   if (instN > 1 && s.kind === 'sale') {
@@ -493,6 +515,7 @@ function returnedQtyForBatch(origSaleId, batchId) {
 }
 function createReturn(orig, returnItems, opts) {
   // returnItems: [{productId, qty}] — برگشت بچ‌به‌بچ به همان بچ‌های فاکتور اصلی
+  if (!(returnItems || []).length) throw new Error('حداقل یک قلم برای برگشت لازم است');
   const items = [];
   returnItems.forEach((ri) => {
     const oi = orig.items.find((i) => i.productId === ri.productId);
@@ -534,6 +557,7 @@ function createReturn(orig, returnItems, opts) {
 /* ================= عملیات خرید ================= */
 function receivePurchase(data, initialPayment) {
   const p = Object.assign({ id: uid('PU'), number: String(state.counters.purchase++), date: todayISO(), shipping: 0, vatRate: 10, items: [] }, data);
+  if (!(p.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
   p.items.forEach((i) => {
     const prod = findProduct(i.productId);
     if (!prod) return;
@@ -560,6 +584,7 @@ function receivePurchase(data, initialPayment) {
 
 /* ================= دریافت / پرداخت / هزینه ================= */
 function recordReceipt(r) {
+  if (!r || !(Number(r.amount) > 0)) throw new Error('مبلغ دریافت باید بیشتر از صفر باشد');
   const rec = Object.assign({ id: uid('RC'), date: todayISO(), method: 'نقد', note: '', saleId: '', purchaseId: '', chequeDue: '', cleared: r.method !== 'چک' }, r);
   state.receipts.push(rec);
   if (rec.type === 'customer') {
