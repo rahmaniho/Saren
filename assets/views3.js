@@ -694,7 +694,7 @@ function confirmImport() {
 /* ================= پلن و اشتراک ================= */
 function viewPlan() {
   const activeUsers = state.users.filter((u) => u.active).length;
-  let h = pageHead('پلن و اشتراک', 'وضعیت اشتراک سامانه ساران');
+  let h = pageHead('پلن و اشتراک', 'وضعیت اشتراک سامانه سارن');
   h += '<section class="card plan-card"><div class="plan-head"><span class="settings-ic tone-green">' + icon('crown') + '</span><div><strong>پلن نامحدود</strong><small>فعال برای فروشگاه ' + esc(state.shop.name) + '</small></div>' + badge('فعال', 'b-green') + '</div>';
   h += '<ul class="plan-feats">';
   ['کاربر نامحدود با نقش و دسترسی جدا', 'فاکتور، خرید، انبار بچ‌دار و هشدار انقضاء', 'گزارش‌های مالی کامل: تراز، سود و زیان، گردش نقد و ارزش افزوده', 'قالب چاپ سفارشی فاکتور با لوگو و رنگ برند', 'نقطه سفارش و پیشنهاد خرید خودکار', 'ورود داده از Excel و CSV'].forEach((f) => { h += '<li>' + icon('check') + ' ' + f + '</li>'; });

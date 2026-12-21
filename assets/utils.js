@@ -252,7 +252,7 @@ function logoHTML(sizeCls) {
   if (state && state.shop && state.shop.logoData) {
     return '<img class="shop-logo ' + (sizeCls || '') + '" src="' + state.shop.logoData + '" alt="لوگو">';
   }
-  return '<img class="shop-logo brand-badge ' + (sizeCls || '') + '" src="assets/logo-saren.jpg" alt="لوگوی ساران">';
+  return '<img class="shop-logo brand-badge ' + (sizeCls || '') + '" src="assets/logo-saren.jpg" alt="لوگوی سارن">';
 }
 
 /* ---------- خروجی فایل ---------- */

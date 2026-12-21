@@ -109,7 +109,7 @@ function viewSaleReturns() {
 function viewHelp() {
   const sections = [
     {
-      id: 'start', icon: 'sparkles', title: 'شروع کار با ساران',
+      id: 'start', icon: 'sparkles', title: 'شروع کار با سارن',
       body: 'پس از ورود، داده نمونهٔ شرکت پخش کود، سم و بذر بارگذاری می‌شود. از بخش «تنظیمات › اطلاعات فروشگاه» نام و لوگوی شرکت خود را بگذارید، در «قالب فاکتور» سربرگ و رنگ چاپ را تنظیم کنید و برای هر کاربر از «کاربران و نقش‌ها» حساب بسازید. در صورت نیاز از «بازنشانی داده‌ها» در انتهای تنظیمات می‌توانید داده نمونه را برگردانید.'
     },
     {
@@ -154,7 +154,7 @@ function viewHelp() {
 /* ================= قفل صفحه (خروج) ================= */
 function viewLock() {
   return '<div class="lock-wrap"><div class="card lock-card">' +
-    '<img class="lock-logo" src="assets/logo-saren.jpg" alt="لوگوی ساران">' +
+    '<img class="lock-logo" src="assets/logo-saren.jpg" alt="لوگوی سارن">' +
     '<h2>صفحه قفل شد</h2><p class="muted small">برای ورود دوباره رمز را وارد کنید.<br>رمز پیش‌فرض: <b dir="ltr">1234</b> (از بخش امنیت قابل تغییر است)</p>' +
     '<form id="lockForm"><label class="fld"><span>رمز ورود</span><input id="lock-pin" class="inp" type="password" inputmode="numeric" autocomplete="off" placeholder="رمز را وارد کنید"></label>' +
     '<button class="btn btn-primary wide-btn" type="submit">' + icon('key') + ' ورود به سامانه</button></form>' +
