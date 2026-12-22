@@ -644,11 +644,11 @@ function invoicePrintHTML(o, tplIn, shopIn) {
   h += '<div class="inv2-boxes"><div class="inv2-box"><h4>' + icon('store') + ' ' + esc(o.sellerTitle) + '</h4>' + o.seller.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
   h += '<div class="inv2-sidecol"><div class="inv2-box inv2-meta">' + o.meta.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
   h += '<div class="inv2-box"><h4>' + icon('user') + ' ' + esc(o.buyerTitle) + '</h4>' + o.buyer.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div></div></div>';
-  h += '<table class="inv2-table"><thead><tr><th class="c">ردیف</th><th>شرح کالا</th><th>برند / شرکت تولیدکننده</th><th class="c">تعداد</th><th class="c">واحد</th><th class="num">قیمت واحد (تومان)</th><th class="num">مبلغ کل (تومان)</th></tr></thead><tbody>';
+  h += '<div class="inv2-tablewrap"><table class="inv2-table"><thead><tr><th class="c">ردیف</th><th>شرح کالا</th><th>برند / شرکت تولیدکننده</th><th class="c">تعداد</th><th class="c">واحد</th><th class="num">قیمت واحد (تومان)</th><th class="num">مبلغ کل (تومان)</th></tr></thead><tbody>';
   o.rows.forEach((r, idx) => {
     h += '<tr><td class="c">' + faNum(idx + 1) + '</td><td><strong>' + esc(r.name) + '</strong>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</td><td>' + esc(r.brand || '—') + '</td><td class="c">' + faNum(r.qty) + '</td><td class="c">' + esc(r.unit || '') + '</td><td class="num">' + faNum(r.price) + '</td><td class="num">' + faNum(r.qty * r.price) + '</td></tr>';
   });
-  h += '</tbody></table>';
+  h += '</tbody></table></div>';
   const c = o.calc;
   h += '<div class="inv2-bottom"><div class="inv2-side2">';
   if (tpl.amountInWords !== false) h += '<div class="inv2-box"><h4>مبلغ به حروف</h4><p class="inv2-words">' + esc(amountWords(c.total)) + ' تومان</p></div>';
