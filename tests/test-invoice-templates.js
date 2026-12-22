@@ -2,7 +2,9 @@
    نیازمند: puppeteer-core و @sparticuz/chromium (در پوشه tests نصب شوند: npm i)
    چک‌ها: در موبایل ۳۹۰px صفحه قالب با نام طولانی فروشگاه innerWidth را باد نمی‌کند (رفع باگ 668px)؛
    چهار طرح (کلاسیک/مدرن/تیره/سازمانی) در پیش‌نمایش اعمال و پس از ذخیره ماندگار می‌شوند؛
-   هر طرح روی فاکتور فروش و خرید چاپ می‌شود و در یک صفحه A4 جا می‌شود؛ بدون سرریز دسکتاپ و خطای صفحه. */
+   هر طرح روی فاکتور فروش و خرید چاپ می‌شود و در یک صفحه A4 جا می‌شود؛
+   چاپ A5 فاکتور ۱۵ قلمی با فیت خودکار تک‌صفحه و بدون اعمال چیدمان موبایل؛
+   مبلغ به حروف بدون «تومان تومان» تکراری؛ بدون سرریز دسکتاپ و خطای صفحه. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -61,16 +63,17 @@ async function nav(page, hash) {
     const sup = { id: uid('sup'), name: 'شرکت کود پارس', mobile: '09121112233' };
     state.suppliers.push(sup);
     const prods = [];
-    for (let i = 1; i <= 8; i++) {
+    for (let i = 1; i <= 15; i++) {
       const p = { id: uid('P'), name: 'کالای نمونه ' + i, code: 'P' + i, unit: 'کیسه', category: 'کود شیمیایی', supplierId: sup.id, salePrice: 500000, purchasePrice: 400000, batches: [] };
       state.products.push(p); prods.push(p);
     }
     receivePurchase({ supplierId: sup.id, date: todayISO(), shipping: 0, vatRate: 10, items: prods.map((p) => ({ productId: p.id, qty: 30, unitPrice: 400000, batchNo: 'B-' + p.code, expiryDate: addDaysISO(200) })) });
     const cust = { id: uid('c'), name: 'علی رضایی', type: 'کشاورز', mobile: '09120000001', creditLimit: 900000000, termDays: 30, clubBonus: 0, clubRedeemed: 0 };
     state.customers.push(cust);
-    const s = createSale({ customerId: cust.id, date: todayISO(), items: prods.map((p) => ({ productId: p.id, qty: 2, unitPrice: 500000 })), discountAmount: 0, shipping: 50000, vatRate: 10 }, true);
+    const s = createSale({ customerId: cust.id, date: todayISO(), items: prods.slice(0, 8).map((p) => ({ productId: p.id, qty: 2, unitPrice: 500000 })), discountAmount: 0, shipping: 50000, vatRate: 10 }, true);
+    const s15 = createSale({ customerId: cust.id, date: todayISO(), items: prods.map((p) => ({ productId: p.id, qty: 2, unitPrice: 500000 })), discountAmount: 0, shipping: 50000, vatRate: 10 }, true);
     saveState();
-    return { saleId: s.id, purchaseId: state.purchases[state.purchases.length - 1].id };
+    return { saleId: s.id, sale15Id: s15.id, purchaseId: state.purchases[state.purchases.length - 1].id };
   });
 
   // --- صفحه قالب فاکتور در دسکتاپ: کارت‌های طرح + فریم پیش‌نمایش + بدون سرریز ---
@@ -152,6 +155,32 @@ async function nav(page, hash) {
   await nav(page, '#/purchases/' + ids.purchaseId + '/print');
   const purPr = await page.evaluate(() => { const el = document.querySelector('.inv2'); return el ? el.className : ''; });
   ok('print purchase uses chosen style (dark)', purPr.indexOf('inv2--dark') >= 0, purPr);
+
+  // --- چاپ A5: قوانین موبایل نباید در پرینت اعمال شوند + فیت خودکار در یک صفحه ---
+  await page.setViewport({ width: 559, height: 794 }); // عرض A5 در 96dpi
+  await page.evaluate(() => { state.invoiceTemplate = Object.assign({}, state.invoiceTemplate, { paper: 'A5', orientation: 'عمودی', style: 'classic' }); saveState(); });
+  await nav(page, '#/dashboard');
+  await nav(page, '#/sales/' + ids.sale15Id + '/print');
+  const a5 = await page.evaluate(() => {
+    printInvoice(); // printPaperPx را برای A5/8mm تنظیم می‌کند (window.print در headless بی‌اثر است)
+    window.dispatchEvent(new Event('beforeprint'));
+    const el = document.querySelector('.inv2');
+    const boxes = document.querySelector('.inv2-boxes');
+    const words = document.querySelector('.inv2-words');
+    const out = {
+      h: el ? Math.round(el.getBoundingClientRect().height) : -1,
+      boxesDir: boxes ? getComputedStyle(boxes).flexDirection : '-',
+      words: words ? words.textContent : '',
+      pz: document.documentElement.style.getPropertyValue('--pz') || '',
+    };
+    window.dispatchEvent(new Event('afterprint'));
+    return out;
+  });
+  const A5_PRINTABLE_PX = Math.round((210 - 16) / 25.4 * 96);
+  console.log('A5 print (15 items):', JSON.stringify(a5), 'limit', A5_PRINTABLE_PX);
+  ok('A5 print: boxes stay side-by-side (no mobile stacking in print)', a5.boxesDir === 'row', JSON.stringify(a5));
+  ok('A5 print: 15-item invoice fits one page (auto zoom-fit)', a5.h > 0 && a5.h <= A5_PRINTABLE_PX, JSON.stringify(a5));
+  ok('amount in words has no duplicated "تومان تومان"', a5.words.indexOf('تومان تومان') === -1, a5.words);
   await page.emulateMediaType('screen');
 
   console.log('\nPAGE ERRORS:', pageErrors.length ? pageErrors.join(' | ') : 'none');
