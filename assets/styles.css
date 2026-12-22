@@ -1434,3 +1434,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 /* ===== فاز ۴ (اصلاحیه): نسخه تیره کارت‌های نرم ===== */
 [data-theme="dark"] .warn-soft { background: #33270F; border-color: #6B4D15; }
 [data-theme="dark"] .danger-soft { background: #36161D; border-color: #7A2B38; }
+
+/* ===== فاز ۵: دکمه‌های اکشن کنار تیتر کارت گزارش ===== */
+.head-actions-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
