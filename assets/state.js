@@ -139,10 +139,10 @@ function ensureStateDefaults() {
   if (!state.clubRules) state.clubRules = defaultClubRules();
   if (!state.counters.cheque) state.counters.cheque = 1001;
   if (!state.schemaVersion) state.schemaVersion = 3;
-  if (!state.lockPin) state.lockPin = '1234';
+  if (!state.lockPin) state.lockPin = DEFAULT_LOCK_PIN_HASH;
   if (!state.assets) state.assets = seedAssetsDefault();
   if (!state.fiscal) state.fiscal = {};
-  if (state.user && !state.user.password) state.user.password = '123456';
+  if (state.user && !state.user.password) state.user.password = DEFAULT_USER_PASS_HASH;
   // مهاجرت یک‌بارهٔ نسخهٔ دادهٔ ۳: حذف کامل داده‌های نمونه از نصب‌هایی که هنوز دست‌نخورده‌اند.
   // فقط وقتی دقیقاً همان مجموعهٔ بذریِ قدیم باشد؛ هر دادهٔ واقعیِ کاربر دست‌نخورده می‌ماند.
   if ((+state.schemaVersion || 2) < 3) {
@@ -185,21 +185,38 @@ function clearDemoData(s2) {
   ['products', 'customers', 'suppliers', 'sales', 'purchases', 'receipts', 'expenses', 'journal', 'cheques', 'visits', 'stockEvents', 'assets', 'banks', 'partners'].forEach((k) => { s2[k] = []; });
   s2.counters = Object.assign({}, s2.counters, { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 });
 }
+function quarantineState(raw) {
+  // دادهٔ خراب/ناقص دور ریخته نمی‌شود: عینِ خام نگه داشته می‌شود تا قابل بازیابی باشد
+  try {
+    localStorage.setItem('saren-fa-v2-quarantine', raw);
+    window.__sarenQuarantineNotice = true;
+  } catch (e) { void e; }
+}
 function loadState() {
   try {
     const raw = localStorage.getItem(LS_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.shop && parsed.products) { state = parsed; ensureStateDefaults(); syncCurrency(); return; }
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (parsed.shop && parsed.products) { state = parsed; ensureStateDefaults(); syncCurrency(); return; }
+        // دادهٔ واقعی با فیلد ناقص: به‌جای ریختن و بذر تازه، با پیش‌فرض‌ها ترمیم می‌شود (فقط فیلد اضافه می‌شود)
+        const looksLikeState = ['shop', 'products', 'sales', 'purchases', 'journal', 'customers', 'suppliers'].some((k) => parsed[k] != null);
+        if (looksLikeState) {
+          quarantineState(raw);
+          state = parsed; ensureStateDefaults(); saveState(); syncCurrency(); return;
+        }
+      }
+      quarantineState(raw);
     }
-  } catch (e) { /* داده خراب: ادامه به مهاجرت/نمونه‌سازی */ }
+  } catch (e) { /* ادامه به مهاجرت/بذر خالی */ }
   try {
     const raw1 = localStorage.getItem(LS_V1);
     if (raw1) {
       const parsed = JSON.parse(raw1);
       if (parsed && parsed.shop && parsed.products) { state = migrateV1(parsed); ensureStateDefaults(); saveState(); return; }
     }
-  } catch (e) { /* نمونه‌سازی مجدد */ }
+  } catch (e) { /* بذر خالی */ }
   state = seedState();
   saveState();
 }
@@ -217,7 +234,7 @@ function resetState() {
 function seedState() {
   return {
     shop: { name: 'سارن', phone: '', email: '', address: '', econCode: '', nationalId: '', logoData: null },
-    user: { name: 'مدیر سارن', mobile: '', email: '', avatar: 'flower', password: '123456' },
+    user: { name: 'مدیر سارن', mobile: '', email: '', avatar: 'flower', password: DEFAULT_USER_PASS_HASH },
     users: [
       { id: 'u1', name: 'مدیر سارن', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
     ],
@@ -230,7 +247,7 @@ function seedState() {
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: [], visits: [], stockEvents: [], stockCounts: [], assets: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
-    schemaVersion: 3, lockPin: '1234', fiscal: {},
+    schemaVersion: 3, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
     counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 },
   };
 }
@@ -300,6 +317,10 @@ const totalSupplierDebt = () => state.suppliers.reduce((a, s) => a + Math.max(su
 /* ================= سند حسابداری ================= */
 function postJournal(date, desc, lines, ref, source) {
   const clean = lines.filter((l) => l.debit || l.credit).map((l) => ({ code: l.code, name: accName(l.code), debit: Math.round(l.debit || 0), credit: Math.round(l.credit || 0) }));
+  // گارد توازن: سند نامتوازن هرگز ثبت نمی‌شود و شمارهٔ JV هم مصرف نمی‌کند
+  const totD = clean.reduce((a, l) => a + l.debit, 0);
+  const totC = clean.reduce((a, l) => a + l.credit, 0);
+  if (totD !== totC) throw new Error('سند «' + desc + '» متوازن نیست (بدهکار ' + faNum(totD) + ' ≠ بستانکار ' + faNum(totC) + ')؛ ثبت سند متوقف شد');
   if (!state.counters) state.counters = {};
   const num = state.counters.journal || (state.journal.length + 1);
   state.counters.journal = num + 1;

@@ -163,10 +163,12 @@ function viewLock() {
 }
 function bindLock() {
   const f = $('#lockForm'); if (!f) return;
-  f.addEventListener('submit', (e) => {
+  f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = $('#lock-pin').value.trim();
-    if (v === String(state.lockPin || '1234')) {
+    const stored = String(state.lockPin || '1234');
+    if (await verifySecret(v, stored)) {
+      if (!isHashedSecret(stored)) { state.lockPin = await hashSecret(v); saveState(); }
       ui.locked = false;
       try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
       toast('خوش برگشتید، ' + (state.user.name || ''));

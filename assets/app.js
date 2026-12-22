@@ -253,6 +253,12 @@ document.addEventListener('click', async (e) => {
   if (!el) return;
   const act = el.dataset.action;
   const id = el.dataset.id || '';
+  // قفل ضدتکرار: اجرای دوبارهٔ همان دکمه تا یک ثانیه نادیده گرفته می‌شود (جلوگیری از ثبت دوبل)
+  if (act !== 'theme' && act !== 'collapse-side') {
+    if (el.dataset.busy === '1') return;
+    el.dataset.busy = '1';
+    setTimeout(() => { el.dataset.busy = ''; }, 900);
+  }
   switch (act) {
     case 'theme': {
       if (!state.appearance || typeof state.appearance !== 'object') state.appearance = { theme: 'light', currency: 'تومان', persianDigits: true };
@@ -751,8 +757,21 @@ function registerPWA() {
   });
 }
 
+/* قفل ضدتکرار فرم‌ها: ارسال دوم در کمتر از یک ثانیه (دابل‌کلیک/اینتر دوباره) جلویش گرفته می‌شود */
+document.addEventListener('submit', (e) => {
+  const f = e.target;
+  if (!f || f.tagName !== 'FORM') return;
+  if (f.dataset.busy === '1') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  f.dataset.busy = '1';
+  setTimeout(() => { f.dataset.busy = ''; }, 900);
+}, true);
+
 /* ============ شروع ============ */
 loadState();
+if (window.__sarenQuarantineNotice) {
+  try { toast('هشدار: دادهٔ ذخیره‌شدهٔ قبلی خراب یا ناقص تشخیص داده شد و نسخهٔ خام آن نگه داشته شد تا قابل بازیابی باشد.', 'error'); } catch (e) { void e; }
+}
+verifySecret('123456', state.user.password).then((b) => { if (b) ui.defaultPassWarn = true; }).catch(() => {});
 try { if (localStorage.getItem('saren-collapsed') === '1') document.body.classList.add('side-collapsed'); } catch (e) { void e; }
 applyTheme();
 registerPWA();
