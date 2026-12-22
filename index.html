@@ -18,6 +18,110 @@
 <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
+<div id="sarenLoader" role="progressbar" aria-label="در حال بارگذاری سامانه" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="loader-inner">
+    <div class="loader-logo"><img src="assets/logo-saren.jpg" alt="سارن"></div>
+    <h1 class="loader-title">سارن</h1>
+    <p class="loader-sub">سامانه مدیریت پخش نهاده‌های کشاورزی</p>
+    <div class="loader-scene">
+      <svg viewBox="0 0 800 270" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="loaderSunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#E9A23B" stop-opacity=".55"/>
+            <stop offset="100%" stop-color="#E9A23B" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="84" cy="54" r="72" fill="url(#loaderSunGlow)"/>
+        <circle class="loader-sun" cx="84" cy="54" r="26" fill="#FFCF6B"/>
+        <g class="loader-cloud c1" fill="#FFFFFF" opacity=".85">
+          <ellipse cx="300" cy="46" rx="36" ry="13"/>
+          <ellipse cx="276" cy="50" rx="24" ry="10"/>
+          <ellipse cx="326" cy="51" rx="27" ry="11"/>
+        </g>
+        <g class="loader-cloud c2" fill="#FFFFFF" opacity=".5">
+          <ellipse cx="566" cy="30" rx="28" ry="10"/>
+          <ellipse cx="546" cy="34" rx="19" ry="8"/>
+          <ellipse cx="586" cy="34" rx="20" ry="8"/>
+        </g>
+        <g class="loader-birds" fill="none" stroke="#CFE8D8" stroke-width="2.2" stroke-linecap="round" opacity=".75">
+          <path d="M428 44 Q434 37 440 44 Q446 37 452 44"/>
+          <path d="M468 60 Q472.5 54.5 477 60 Q481.5 54.5 486 60"/>
+        </g>
+        <path d="M0 118 C160 92 300 122 460 104 C600 90 720 108 800 98 L800 270 L0 270 Z" fill="#256B4C"/>
+        <path d="M0 158 C180 134 340 168 540 148 C660 136 750 152 800 144 L800 270 L0 270 Z" fill="#1B563C"/>
+        <path id="loaderRoadPath" d="M740 92 C642 88 596 164 486 170 C372 176 322 116 208 120 C150 122 104 128 74 133" fill="none" stroke="#C8A06B" stroke-width="30" stroke-linecap="round"/>
+        <path id="loaderRoadProg" d="M740 92 C642 88 596 164 486 170 C372 176 322 116 208 120 C150 122 104 128 74 133" fill="none" stroke="#E9A23B" stroke-width="30" stroke-linecap="round" opacity=".45"/>
+        <path class="road-dashes" d="M740 92 C642 88 596 164 486 170 C372 176 322 116 208 120 C150 122 104 128 74 133" fill="none" stroke="#FFF3D6" stroke-width="3.5" stroke-dasharray="16 14" stroke-linecap="round" opacity=".9"/>
+        <g>
+          <rect x="14.5" y="98" width="3.5" height="44" rx="1.5" fill="#6B4F35"/>
+          <path class="loader-flag" d="M18 100 L46 107.5 L18 115 Z" fill="#E9A23B"/>
+          <circle cx="16" cy="98" r="3" fill="#27845D"/>
+        </g>
+        <path d="M0 234 Q40 220 80 234 T160 234 T240 234 T320 234 T400 234 T480 234 T560 234 T640 234 T720 234 T800 234 L800 270 L0 270 Z" fill="#0E3D2C"/>
+        <g fill="none" stroke="#2E9A6B" stroke-width="3" stroke-linecap="round">
+          <path d="M130 244 L130 232 M130 238 C122 232 116 233 112 226 M130 238 C138 232 144 233 148 226"/>
+          <path d="M352 248 L352 234 M352 240 C344 234 338 235 334 228 M352 240 C360 234 366 235 370 228"/>
+          <path d="M560 242 L560 230 M560 236 C552 230 546 231 542 224 M560 236 C568 230 574 231 578 224"/>
+          <path d="M700 246 L700 234 M700 240 C692 234 686 235 682 228 M700 240 C708 234 714 235 718 228"/>
+        </g>
+        <g id="loaderTractor" transform="translate(740,92) rotate(-4)">
+          <ellipse cx="0" cy="3" rx="60" ry="6" fill="#06231A" opacity=".35"/>
+          <g class="tr-bob">
+            <circle class="tr-dust" cx="56" cy="-4" r="4" fill="#D9C29A"/>
+            <circle class="tr-dust" cx="64" cy="-8" r="3" fill="#D9C29A" style="animation-delay:.45s"/>
+            <g transform="translate(30,-20)">
+              <circle r="20" fill="#182620"/>
+              <g class="tr-wheel-spin">
+                <circle r="11.5" fill="#EFE9DC"/>
+                <rect x="-1.6" y="-11" width="3.2" height="22" rx="1.6" fill="#7E968A"/>
+                <rect x="-1.6" y="-11" width="3.2" height="22" rx="1.6" fill="#7E968A" transform="rotate(60)"/>
+                <rect x="-1.6" y="-11" width="3.2" height="22" rx="1.6" fill="#7E968A" transform="rotate(120)"/>
+              </g>
+              <circle r="4.5" fill="#27845D" stroke="#153F32" stroke-width="1.5"/>
+            </g>
+            <g transform="translate(-34,-12)">
+              <circle r="12" fill="#182620"/>
+              <g class="tr-wheel-spin">
+                <circle r="7" fill="#EFE9DC"/>
+                <rect x="-1.3" y="-7" width="2.6" height="14" rx="1.3" fill="#7E968A"/>
+                <rect x="-1.3" y="-7" width="2.6" height="14" rx="1.3" fill="#7E968A" transform="rotate(60)"/>
+                <rect x="-1.3" y="-7" width="2.6" height="14" rx="1.3" fill="#7E968A" transform="rotate(120)"/>
+              </g>
+              <circle r="3" fill="#27845D" stroke="#153F32" stroke-width="1.2"/>
+            </g>
+            <rect x="-52" y="-45" width="98" height="24" rx="9" fill="#27845D"/>
+            <rect x="-40" y="-26" width="70" height="8" rx="4" fill="#1E6B4B"/>
+            <path d="M-52 -45 L-48 -58 L-18 -58 L-16 -45 Z" fill="#2F9E6E"/>
+            <rect x="-53" y="-52" width="5" height="16" rx="2" fill="#153F32"/>
+            <rect x="-53" y="-49" width="5" height="2" fill="#BFE3D0" opacity=".85"/>
+            <rect x="-53" y="-44" width="5" height="2" fill="#BFE3D0" opacity=".85"/>
+            <rect x="-53" y="-39" width="5" height="2" fill="#BFE3D0" opacity=".85"/>
+            <circle cx="-52" cy="-47" r="7" fill="#FFD97A" opacity=".3"/>
+            <circle cx="-52" cy="-47" r="3.2" fill="#FFE6A6"/>
+            <rect x="-15" y="-56" width="17" height="13" rx="6" fill="#1E6B4B"/>
+            <rect x="-31" y="-74" width="5" height="20" fill="#2C3E35"/>
+            <rect x="-34" y="-77" width="11" height="4.5" rx="2" fill="#1B2A22"/>
+            <rect x="4" y="-84" width="40" height="42" rx="8" fill="#17503A"/>
+            <rect x="9" y="-78" width="30" height="26" rx="5" fill="#CDEEDD"/>
+            <circle cx="17" cy="-66" r="4.2" fill="#103526" opacity=".85"/>
+            <path d="M11 -52 Q17 -60 23 -52 Z" fill="#103526" opacity=".85"/>
+            <rect x="22" y="-78" width="3" height="26" fill="#17503A"/>
+            <rect x="1" y="-90" width="46" height="9" rx="4.5" fill="#E9A23B"/>
+            <path d="M7 -19 A24.5 24.5 0 0 1 53 -19" fill="none" stroke="#1E6B4B" stroke-width="7" stroke-linecap="round"/>
+            <rect x="-4" y="-15" width="20" height="5" rx="2" fill="#2C3E35"/>
+            <rect x="46" y="-27" width="9" height="6" rx="2" fill="#223129"/>
+            <circle class="tr-puff" cx="-31" cy="-81" r="4.5" fill="#DCEFE4"/>
+            <circle class="tr-puff" cx="-29" cy="-80" r="3.5" fill="#DCEFE4" style="animation-delay:.35s"/>
+            <circle class="tr-puff" cx="-33" cy="-82" r="5" fill="#DCEFE4" style="animation-delay:.7s"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+    <div class="loader-pct">۰٪</div>
+    <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+    <p class="loader-text">در حال بارگذاری سامانه…</p>
+  </div>
+</div>
 <div id="drawerOverlay" data-action="close-drawer" aria-hidden="true"></div>
 
 <aside id="sidebar" class="no-print" aria-label="پیمایش اصلی">

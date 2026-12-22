@@ -757,6 +757,51 @@ function registerPWA() {
   });
 }
 
+/* اسکرین لودینگ: تراکتور در ۲٫۷ ثانیه مسیر را طی می‌کند و درصد ۰ تا ۱۰۰ هم‌گام پر می‌شود */
+function startLoaderAnimation() {
+  const el = document.getElementById('sarenLoader');
+  if (!el) return Promise.resolve();
+  const pctEl = el.querySelector('.loader-pct');
+  const barEl = el.querySelector('.loader-bar-fill');
+  const tractor = el.querySelector('#loaderTractor');
+  const road = el.querySelector('#loaderRoadProg');
+  const path = el.querySelector('#loaderRoadPath');
+  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const DURATION = reduced ? 400 : 2700;
+  let len = 0;
+  try { len = path ? path.getTotalLength() : 0; } catch (e) { void e; }
+  if (road && len) { road.style.strokeDasharray = len; road.style.strokeDashoffset = len; }
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    function frame(now) {
+      const t = Math.min(1, (now - t0) / DURATION);
+      const e2 = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const pct = Math.round(e2 * 100);
+      if (pctEl) pctEl.textContent = faNum(pct) + '٪';
+      el.setAttribute('aria-valuenow', String(pct));
+      if (barEl) barEl.style.transform = 'scaleX(' + e2 + ')';
+      if (len && tractor && path) {
+        const d = len * e2;
+        const pt = path.getPointAtLength(d);
+        const pa = path.getPointAtLength(Math.max(0, d - 2));
+        const pb = path.getPointAtLength(Math.min(len, d + 2));
+        const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+        tractor.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ') rotate(' + (ang - 180).toFixed(1) + ')');
+        if (road) road.style.strokeDashoffset = len * (1 - e2);
+      }
+      if (t < 1) requestAnimationFrame(frame);
+      else resolve();
+    }
+    requestAnimationFrame(frame);
+  });
+}
+function hideLoader() {
+  const el = document.getElementById('sarenLoader');
+  if (!el) return;
+  el.classList.add('loader-hide');
+  setTimeout(() => { try { el.remove(); } catch (e) { void e; } }, 600);
+}
+
 /* قفل ضدتکرار فرم‌ها: ارسال دوم در کمتر از یک ثانیه (دابل‌کلیک/اینتر دوباره) جلویش گرفته می‌شود */
 document.addEventListener('submit', (e) => {
   const f = e.target;
@@ -767,6 +812,7 @@ document.addEventListener('submit', (e) => {
 }, true);
 
 /* ============ شروع ============ */
+const loaderPromise = startLoaderAnimation();
 loadState();
 if (window.__sarenQuarantineNotice) {
   try { toast('هشدار: دادهٔ ذخیره‌شدهٔ قبلی خراب یا ناقص تشخیص داده شد و نسخهٔ خام آن نگه داشته شد تا قابل بازیابی باشد.', 'error'); } catch (e) { void e; }
@@ -777,3 +823,4 @@ applyTheme();
 registerPWA();
 try { if (sessionStorage.getItem('saren-locked') === '1') ui.locked = true; } catch (e) { void e; }
 render();
+loaderPromise.then(hideLoader);
