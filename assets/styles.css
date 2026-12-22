@@ -1352,3 +1352,85 @@ body.side-collapsed .side-promo { display: none; }
   .inv2-boxes, .inv2-bottom, .inv2-signs { flex-direction: column; }
   .inv2-pad { padding: 12px 12px 14px; }
 }
+
+/* ===== فاز ۴: پس‌زمینه محیطی، عمق شیشه‌ای و حرکت ===== */
+body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 520px at 85% -10%, color-mix(in srgb, var(--primary2) 13%, transparent), transparent 60%),
+    radial-gradient(900px 480px at -10% 105%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
+    radial-gradient(700px 420px at 45% 118%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 65%);
+  background-attachment: fixed;
+  transition: background-color .3s ease;
+}
+[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1100px 520px at 85% -10%, color-mix(in srgb, var(--primary2) 15%, transparent), transparent 60%),
+    radial-gradient(900px 480px at -10% 105%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 60%),
+    radial-gradient(700px 420px at 45% 118%, color-mix(in srgb, var(--primary2) 9%, transparent), transparent 65%);
+}
+.card:not(.danger-soft):not(.warn-soft) {
+  background-image: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface2) 42%, var(--surface)));
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .55);
+  transition: background-color .3s ease, border-color .3s ease, box-shadow .18s ease;
+}
+[data-theme="dark"] .card:not(.danger-soft):not(.warn-soft) {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, #ffffff 3%), var(--surface));
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+a.list-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, .55); }
+[data-theme="dark"] a.list-card:hover { box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, .06); }
+
+/* بنتو غنی‌تر: شعاع بزرگ‌تر، هایلایت لبه بالا، آیکون با سایه */
+.bento-kpi { border-radius: 22px; box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .5); }
+[data-theme="dark"] .bento-kpi { box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .07); }
+.bento-kpi .bento-ic { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 5px 12px rgba(15, 40, 30, .18); }
+@media (min-width: 1024px) {
+  .bento-kpi:first-child { grid-column: span 2; }
+  .bento-kpi:first-child .bento-value { font-size: 22px; }
+  .bento-kpi:first-child .bento-spark { height: 34px; }
+}
+
+/* تایال‌های دسترسی سریع: گرادیان هم‌خانواده بنتو */
+.quick-item.tone-green { background: linear-gradient(135deg, #E2F3E9, #C9EAD6); }
+.quick-item.tone-blue { background: linear-gradient(135deg, #E1EEFE, #C9DEFC); }
+.quick-item.tone-purple { background: linear-gradient(135deg, #EEE8FE, #DED1FE); }
+.quick-item.tone-amber { background: linear-gradient(135deg, #FCF0DA, #F9E0AF); }
+.quick-item.tone-red { background: linear-gradient(135deg, #FFE5E8, #FFCCD4); }
+.quick-item.tone-gray { background: linear-gradient(135deg, #EDF1F5, #DBE3EC); }
+[data-theme="dark"] .quick-item.tone-green { background: linear-gradient(135deg, #153A29, #0F2C1F); }
+[data-theme="dark"] .quick-item.tone-blue { background: linear-gradient(135deg, #16283F, #101E30); }
+[data-theme="dark"] .quick-item.tone-purple { background: linear-gradient(135deg, #241A45, #1B1436); }
+[data-theme="dark"] .quick-item.tone-amber { background: linear-gradient(135deg, #3D2B10, #2E200B); }
+[data-theme="dark"] .quick-item.tone-red { background: linear-gradient(135deg, #3F1B22, #2E141A); }
+[data-theme="dark"] .quick-item.tone-gray { background: linear-gradient(135deg, #22303C, #1A2530); }
+.quick-item:hover { filter: brightness(1.04); box-shadow: var(--shadow-lg); }
+.quick-item .quick-ic { color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 5px 12px rgba(15, 40, 30, .18); }
+.quick-item.tone-green .quick-ic { background: #1FA36B; }
+.quick-item.tone-blue .quick-ic { background: #3B82F6; }
+.quick-item.tone-purple .quick-ic { background: #8B5CF6; }
+.quick-item.tone-amber .quick-ic { background: #F59E0B; }
+.quick-item.tone-red .quick-ic { background: #EF4444; }
+.quick-item.tone-gray .quick-ic { background: #64748B; }
+
+/* چیپ آیکون ردیف‌های جمع داشبورد */
+.sum-label { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.sum-ic { width: 30px; height: 30px; border-radius: 10px; background: var(--tbg, var(--surface2)); color: var(--tfg, var(--primary-dark)); display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.sum-ic .ic { width: 16px; height: 16px; }
+
+/* هاله نور بالای سایدبار (لایه روی رنگ پایه، بدون تغییر رنگ) */
+#sidebar { background-image: radial-gradient(640px 320px at 50% -6%, rgba(255, 255, 255, .13), transparent 62%); }
+
+/* اسکرول‌بار ظریف هم‌خانواده برند */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--primary2) 45%, transparent) transparent; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--primary2) 38%, transparent); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--primary2) 62%, transparent); border: 2px solid transparent; background-clip: content-box; }
+
+/* فوکوس صفحه‌کلید واضح و یکدست */
+a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outline-offset: 2px; border-radius: 8px; }
+
+/* ===== فاز ۴ (اصلاحیه): نسخه تیره کارت‌های نرم ===== */
+[data-theme="dark"] .warn-soft { background: #33270F; border-color: #6B4D15; }
+[data-theme="dark"] .danger-soft { background: #36161D; border-color: #7A2B38; }
