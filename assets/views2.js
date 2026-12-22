@@ -275,6 +275,51 @@ function financePanelHTML() {
 }
 function emptyStatePlain(txt) { return '<p class="muted pad">' + esc(txt) + '</p>'; }
 
+function salesByProductRows(st) {
+  const byProd = {};
+  st.normals.forEach((s) => s.items.forEach((i) => {
+    byProd[i.productId] = byProd[i.productId] || { name: i.name || (findProduct(i.productId) || {}).name || 'کالا', qty: 0, rev: 0, cogs: 0 };
+    byProd[i.productId].qty += i.qty; byProd[i.productId].rev += i.qty * i.unitPrice;
+    byProd[i.productId].cogs += (i.allocations || []).reduce((a, al) => a + al.qty * al.unitCost, 0);
+  }));
+  return Object.values(byProd).sort((a, b) => b.rev - a.rev).map((r) => ({ name: r.name, qty: r.qty, rev: r.rev, profit: r.rev - r.cogs }));
+}
+function salesByCustomerRows(st) {
+  const by = {};
+  const ensure = (cid) => {
+    if (!by[cid]) { const c = findCustomer(cid); by[cid] = { id: cid, name: c ? c.name : 'مشتری حذف‌شده', count: 0, gross: 0, ret: 0, last: '' }; }
+    return by[cid];
+  };
+  st.normals.forEach((s) => { const c = ensure(s.customerId); c.count++; c.gross += saleCalc(s).revenue; if (s.date > c.last) c.last = s.date; });
+  st.returns.forEach((s) => { const c = ensure(s.customerId); c.ret += saleCalc(s).revenue; });
+  return Object.values(by).map((c) => ({ id: c.id, name: c.name, count: c.count, gross: c.gross, ret: c.ret, net: c.gross - c.ret, last: c.last, balance: customerBalance(c.id) })).sort((a, b) => b.net - a.net);
+}
+function purchasesBySupplierRows(st, preset, custom) {
+  const by = {};
+  const ensure = (sid) => {
+    if (!by[sid]) { const s2 = findSupplier(sid); by[sid] = { id: sid, name: s2 ? s2.name : 'تأمین‌کننده حذف‌شده', count: 0, total: 0, paid: 0, last: '' }; }
+    return by[sid];
+  };
+  st.purchasesIn.forEach((p) => { const s2 = ensure(p.supplierId); s2.count++; s2.total += purchaseCalc(p).total; if (p.date > s2.last) s2.last = p.date; });
+  state.receipts.filter((r) => r.type === 'supplier' && inRange(r.date, preset, custom)).forEach((r) => { if (r.partyId && by[r.partyId]) by[r.partyId].paid += r.amount || 0; });
+  return Object.values(by).map((s2) => ({ id: s2.id, name: s2.name, count: s2.count, total: s2.total, paid: s2.paid, last: s2.last, balance: supplierBalance(s2.id) })).sort((a, b) => b.total - a.total);
+}
+function expiryHorizonRows() {
+  const t0 = todayISO();
+  const out = { expired: [], d30: [], d60: [], d90: [], laterCount: 0 };
+  state.products.forEach((p) => (p.batches || []).forEach((b) => {
+    if (!b || !(b.qty > 0)) return;
+    const it = { pid: p.id, pname: p.name, unit: p.unit, batchNo: b.batchNo || '—', expiryDate: b.expiryDate || '', qty: b.qty, value: Math.round(b.qty * (b.cost || 0)), days: b.expiryDate ? daysDiff(t0, b.expiryDate) : 99999 };
+    if (it.days < 0) out.expired.push(it);
+    else if (it.days <= 30) out.d30.push(it);
+    else if (it.days <= 60) out.d60.push(it);
+    else if (it.days <= 90) out.d90.push(it);
+    else out.laterCount++;
+  }));
+  const byDays = (a, b) => a.days - b.days;
+  out.expired.sort(byDays); out.d30.sort(byDays); out.d60.sort(byDays); out.d90.sort(byDays);
+  return out;
+}
 function reportTabHTML() {
   const preset = ui.reportPreset, custom = { from: ui.customFrom, to: ui.customTo };
   const st = periodStats(preset, custom);
@@ -317,18 +362,31 @@ function reportTabHTML() {
     h += sumRow('بدهی به تأمین‌کنندگان:', money(totalSupplierDebt()), 'text-danger');
     h += '</section>';
   } else if (tab === 'sales') {
-    const byProd = {};
-    st.normals.forEach((s) => s.items.forEach((i) => {
-      byProd[i.productId] = byProd[i.productId] || { name: i.name, qty: 0, rev: 0, cogs: 0 };
-      byProd[i.productId].qty += i.qty; byProd[i.productId].rev += i.qty * i.unitPrice;
-      byProd[i.productId].cogs += (i.allocations || []).reduce((a, al) => a + al.qty * al.unitCost, 0);
-    }));
-    const rows = Object.values(byProd).sort((a, b) => b.rev - a.rev);
+    const rows = salesByProductRows(st);
     if (!rows.length) h += emptyState('cart', 'فروشی در این بازه نیست', 'با ثبت و تأیید فاکتور فروش، جدول پرفروش‌ترین کالاها پر می‌شود.', '<a class="btn btn-primary" href="#/sales/new">' + icon('plus') + ' فاکتور جدید</a>');
     else {
-      h += '<section class="card"><div class="card-head"><h3>' + icon('trend') + ' پرفروش‌ترین کالاها در بازه</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>تعداد فروش</th><th>فروش (بدون تخفیف)</th><th>سود تقریبی</th></tr></thead><tbody>';
-      rows.forEach((r) => { h += '<tr><td><strong>' + esc(r.name) + '</strong></td><td>' + faNum(r.qty) + '</td><td>' + money(r.rev) + '</td><td class="text-green">' + money(r.rev - r.cogs) + '</td></tr>'; });
+      h += '<section class="card"><div class="card-head"><h3>' + icon('trend') + ' پرفروش‌ترین کالاها در بازه</h3><button type="button" class="btn btn-ghost btn-sm" data-action="export-report" data-kind="tab-products">' + icon('download') + ' Excel</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>تعداد فروش</th><th>فروش (بدون تخفیف)</th><th>سود تقریبی</th></tr></thead><tbody>';
+      rows.forEach((r) => { h += '<tr><td><strong>' + esc(r.name) + '</strong></td><td>' + faNum(r.qty) + '</td><td>' + money(r.rev) + '</td><td class="text-green">' + money(r.profit) + '</td></tr>'; });
       h += '</tbody></table></div></section>';
+    }
+  } else if (tab === 'customers') {
+    const rows = salesByCustomerRows(st);
+    if (!rows.length) h += emptyState('users', 'خریدی از مشتریان در این بازه نیست', 'مشتری‌ای در این بازه خرید یا برگشتی نداشته است.');
+    else {
+      const totNet = rows.reduce((a, r) => a + r.net, 0);
+      h += '<section class="card"><div class="card-head"><h3>' + icon('users') + ' مشتریان برتر در بازه</h3><button type="button" class="btn btn-ghost btn-sm" data-action="export-report" data-kind="tab-customers">' + icon('download') + ' Excel</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>فاکتور</th><th>خرید ناخالص</th><th>برگشت</th><th>خرید خالص</th><th>سهم</th><th>مانده کل</th><th>آخرین خرید</th></tr></thead><tbody>';
+      rows.forEach((r) => { h += '<tr><td><a href="#/customers/' + r.id + '"><strong>' + esc(r.name) + '</strong></a></td><td>' + faNum(r.count) + '</td><td>' + money(r.gross) + '</td><td>' + (r.ret ? '<span class="text-danger">− ' + money(r.ret) + '</span>' : '—') + '</td><td><strong>' + money(r.net) + '</strong></td><td>' + faNum(totNet > 0 ? Math.round(r.net / totNet * 100) : 0) + '٪</td><td>' + money(r.balance) + '</td><td>' + (r.last ? fmtDate(r.last) : '—') + '</td></tr>'; });
+      h += '<tr class="tbl-total"><td>جمع</td><td>' + faNum(rows.reduce((a, r) => a + r.count, 0)) + '</td><td>' + money(rows.reduce((a, r) => a + r.gross, 0)) + '</td><td>' + money(rows.reduce((a, r) => a + r.ret, 0)) + '</td><td>' + money(totNet) + '</td><td></td><td></td><td></td></tr>';
+      h += '</tbody></table></div><p class="muted tiny">مانده کل، مانده امروز مشتری است (همه دوره‌ها)؛ بقیه ستون‌ها مربوط به بازه انتخاب‌شده‌اند.</p></section>';
+    }
+  } else if (tab === 'purchases') {
+    const rows = purchasesBySupplierRows(st, preset, custom);
+    if (!rows.length) h += emptyState('truck', 'خریدی در این بازه نیست', 'با ثبت خرید، جدول تأمین‌کنندگان بازه پر می‌شود.', '<a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' ثبت خرید</a>');
+    else {
+      h += '<section class="card"><div class="card-head"><h3>' + icon('truck') + ' خرید به تفکیک تأمین‌کننده</h3><button type="button" class="btn btn-ghost btn-sm" data-action="export-report" data-kind="tab-suppliers">' + icon('download') + ' Excel</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>تأمین‌کننده</th><th>سفارش</th><th>مبلغ خرید</th><th>پرداخت در بازه</th><th>مانده کل بدهی</th><th>آخرین خرید</th></tr></thead><tbody>';
+      rows.forEach((r) => { h += '<tr><td><a href="#/suppliers/' + r.id + '"><strong>' + esc(r.name) + '</strong></a></td><td>' + faNum(r.count) + '</td><td>' + money(r.total) + '</td><td>' + money(r.paid) + '</td><td>' + money(r.balance) + '</td><td>' + (r.last ? fmtDate(r.last) : '—') + '</td></tr>'; });
+      h += '<tr class="tbl-total"><td>جمع</td><td>' + faNum(rows.reduce((a, r) => a + r.count, 0)) + '</td><td>' + money(rows.reduce((a, r) => a + r.total, 0)) + '</td><td>' + money(rows.reduce((a, r) => a + r.paid, 0)) + '</td><td></td><td></td></tr>';
+      h += '</tbody></table></div><p class="muted tiny">مانده کل بدهی، مانده امروز به تأمین‌کننده است؛ پرداخت در بازه فقط رسیدهای پرداخت همین بازه را می‌شمارد.</p></section>';
     }
   } else if (tab === 'returns') {
     if (!st.returns.length) h += emptyState('undo', 'برگشتی در این بازه نیست', 'موردی ثبت نشده است. برگشت از فروش از داخل هر فاکتور انجام می‌شود.');
@@ -336,9 +394,30 @@ function reportTabHTML() {
       h += '<div class="list-stack">' + st.returns.map((s) => saleCardHTML(s)).join('') + '</div>';
       h += '<section class="card"><div class="dual-stats"><div><span>مبلغ برگشتی این بازه</span><strong class="text-danger">' + money(st.retRev) + '</strong></div><div><span>نرخ برگشت</span><strong>' + faNum(Math.round(st.returnRate)) + '٪</strong></div></div></section>';
     }
+  } else if (tab === 'trend') {
+    const series = dashMonthlySeries();
+    h += '<div class="note-box">' + icon('chart') + ' روند ۶ ماه اخیر شمسی — مستقل از بازه بالا. فروش خالص یعنی فروش منهای برگشت از فروش همان ماه.</div>';
+    h += '<section class="card"><div class="card-head"><h3>' + icon('chart') + ' روند ماهانه فروش، خرید و سود ناخالص</h3><button type="button" class="btn btn-ghost btn-sm" data-action="export-report" data-kind="tab-trend">' + icon('download') + ' Excel</button></div><div class="table-wrap"><table class="tbl"><thead><tr><th>ماه</th><th>فروش خالص</th><th>خرید</th><th>سود ناخالص</th><th>حاشیه سود</th></tr></thead><tbody>';
+    series.forEach((x) => { h += '<tr><td><strong>' + esc(x.label) + '</strong></td><td>' + money(x.sales) + '</td><td>' + money(x.buys) + '</td><td class="' + (x.gross >= 0 ? 'text-green' : 'text-danger') + '">' + money(x.gross) + '</td><td>' + faNum(x.sales > 0 ? Math.round(x.gross / x.sales * 100) : 0) + '٪</td></tr>'; });
+    h += '<tr class="tbl-total"><td>جمع ۶ ماه</td><td>' + money(series.reduce((a, x) => a + x.sales, 0)) + '</td><td>' + money(series.reduce((a, x) => a + x.buys, 0)) + '</td><td>' + money(series.reduce((a, x) => a + x.gross, 0)) + '</td><td></td></tr>';
+    h += '</tbody></table></div></section>';
   } else if (tab === 'inventory') {
+    const hz = expiryHorizonRows();
+    const hzVal = (arr) => arr.reduce((a2, x) => a2 + x.value, 0);
+    h += '<section class="grid-kpi small-kpis">'
+      + statCard('alert', 'بچ منقضی‌شده', faNum(hz.expired.length) + ' بچ', 'red', money(hzVal(hz.expired)))
+      + statCard('clock', 'انقضاء تا ۳۰ روز', faNum(hz.d30.length) + ' بچ', 'amber', money(hzVal(hz.d30)))
+      + statCard('clock', '۳۱ تا ۶۰ روز آینده', faNum(hz.d60.length) + ' بچ', 'amber', money(hzVal(hz.d60)))
+      + statCard('clock', '۶۱ تا ۹۰ روز آینده', faNum(hz.d90.length) + ' بچ', 'blue', money(hzVal(hz.d90)))
+      + '</section>';
+    const risk = hz.expired.concat(hz.d30);
+    if (risk.length) {
+      h += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' بچ‌های در معرض خطر (منقضی یا تا ۳۰ روز)</h3>' + badge(faNum(risk.length) + ' بچ', 'b-red') + '</div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ</th><th>انقضاء</th><th>موجودی بچ</th><th>ارزش در معرض خطر</th></tr></thead><tbody>';
+      risk.forEach((x) => { h += '<tr><td><a href="#/products/' + x.pid + '"><strong>' + esc(x.pname) + '</strong></a></td><td>' + esc(x.batchNo) + '</td><td>' + (x.expiryDate ? fmtDate(x.expiryDate) : '—') + (x.days < 0 ? ' <span class="badge b-red">منقضی</span>' : ' <span class="badge b-amber">' + faNum(x.days) + ' روز مانده</span>') + '</td><td>' + faNum(x.qty) + ' ' + esc(x.unit) + '</td><td>' + money(x.value) + '</td></tr>'; });
+      h += '</tbody></table></div></section>';
+    }
     const rows = state.products.slice().sort((a, b) => categoryTone(a.category).localeCompare(categoryTone(b.category)));
-    h += '<section class="card"><div class="card-head"><h3>' + icon('box') + ' وضعیت انبار کود، سم و بذر</h3><a class="link-arrow" href="#/reorder">پیشنهاد خرید ' + icon('chevL') + '</a></div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>دسته</th><th>موجودی</th><th>نزدیک‌ترین انقضاء</th><th>ارزش موجودی</th></tr></thead><tbody>';
+    h += '<section class="card"><div class="card-head"><h3>' + icon('box') + ' وضعیت انبار کود، سم و بذر</h3><span class="head-actions-row"><button type="button" class="btn btn-ghost btn-sm" data-action="export-report" data-kind="tab-inventory">' + icon('download') + ' Excel</button><a class="link-arrow" href="#/reorder">پیشنهاد خرید ' + icon('chevL') + '</a></span></div><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>دسته</th><th>موجودی</th><th>نزدیک‌ترین انقضاء</th><th>ارزش موجودی</th></tr></thead><tbody>';
     rows.forEach((p) => {
       const nb = nearestBatch(p);
       const expTxt = nb && nb.expiryDate ? fmtDate(nb.expiryDate) + (daysDiff(todayISO(), nb.expiryDate) <= 30 ? ' <span class="badge b-amber">زیر ۳۰ روز</span>' : '') : '—';
@@ -352,13 +431,13 @@ function reportTabHTML() {
 
 function viewReports() {
   const presets = [['today', 'امروز'], ['7d', '۷ روز اخیر'], ['30d', '۳۰ روز اخیر'], ['thisMonth', 'این ماه'], ['3m', 'سه ماه اخیر'], ['thisYear', 'سال جاری'], ['all', 'همه']];
-  let h = pageHead('گزارش‌ها', 'تحلیل تفصیلی عملکرد کسب‌وکار: ' + rangeLabel(ui.reportPreset));
+  let h = pageHead('گزارش‌ها', 'تحلیل تفصیلی عملکرد کسب‌وکار: ' + rangeLabel(ui.reportPreset), '<button type="button" class="btn btn-ghost" data-action="print-page">' + icon('printer') + ' چاپ گزارش</button>');
   h += '<div class="chips scroll-chips">' + presets.map((p) => '<button type="button" class="chip' + (ui.reportPreset === p[0] ? ' active' : '') + '" data-action="preset" data-value="' + p[0] + '">' + p[1] + '</button>').join('') + '<button type="button" class="chip' + (ui.reportPreset === 'custom' ? ' active' : '') + '" data-action="preset" data-value="custom">بازه دلخواه</button></div>';
   if (ui.reportPreset === 'custom') {
     h += '<form id="customRangeForm" class="card inline-form"><label class="fld"><span>از تاریخ</span><input id="cr-from" class="inp" type="date" value="' + esc(ui.customFrom) + '"></label><label class="fld"><span>تا تاریخ</span><input id="cr-to" class="inp" type="date" value="' + esc(ui.customTo) + '"></label><button class="btn btn-primary" type="submit">اعمال بازه</button></form>';
   }
   h += '<div class="tabs">';
-  [['overview', 'نمای کلی', 'doc'], ['sales', 'فروش', 'trend'], ['returns', 'برگشت از فروش', 'undo'], ['inventory', 'انبار', 'box']].forEach((t) => {
+  [['overview', 'نمای کلی', 'doc'], ['sales', 'فروش', 'trend'], ['customers', 'مشتریان', 'users'], ['purchases', 'خرید و تأمین‌کنندگان', 'truck'], ['returns', 'برگشت از فروش', 'undo'], ['inventory', 'انبار و انقضا', 'box'], ['trend', 'روند ماهانه', 'chart']].forEach((t) => {
     h += '<button type="button" class="tab' + (ui.reportTab === t[0] ? ' active' : '') + '" data-action="report-tab" data-value="' + t[0] + '">' + icon(t[2]) + ' ' + t[1] + '</button>';
   });
   h += '</div>';
@@ -425,6 +504,31 @@ function exportReport(kind) {
     rows = [['شماره خرید', 'تاریخ', 'تأمین‌کننده', 'جمع']];
     state.purchases.forEach((p) => rows.push([p.number, fmtDate(p.date), (findSupplier(p.supplierId) || {}).name, purchaseCalc(p).total]));
     name = 'purchases.csv';
+  }
+  else if (kind === 'tab-products') {
+    const st2 = periodStats(preset, custom);
+    rows = [['کالا', 'تعداد فروش', 'فروش (بدون تخفیف)', 'سود تقریبی']];
+    salesByProductRows(st2).forEach((r) => rows.push([r.name, r.qty, r.rev, r.profit]));
+    name = 'sales-by-product.csv';
+  } else if (kind === 'tab-customers') {
+    const st2 = periodStats(preset, custom);
+    rows = [['مشتری', 'تعداد فاکتور', 'خرید ناخالص', 'برگشت', 'خرید خالص', 'مانده کل', 'آخرین خرید']];
+    salesByCustomerRows(st2).forEach((r) => rows.push([r.name, r.count, r.gross, r.ret, r.net, r.balance, r.last ? fmtDate(r.last) : '']));
+    name = 'customers-report.csv';
+  } else if (kind === 'tab-suppliers') {
+    const st2 = periodStats(preset, custom);
+    rows = [['تأمین‌کننده', 'تعداد سفارش', 'مبلغ خرید', 'پرداخت در بازه', 'مانده کل بدهی', 'آخرین خرید']];
+    purchasesBySupplierRows(st2, preset, custom).forEach((r) => rows.push([r.name, r.count, r.total, r.paid, r.balance, r.last ? fmtDate(r.last) : '']));
+    name = 'suppliers-report.csv';
+  } else if (kind === 'tab-trend') {
+    rows = [['ماه', 'فروش خالص', 'خرید', 'سود ناخالص', 'حاشیه سود (٪)']];
+    dashMonthlySeries().forEach((x) => rows.push([x.label, x.sales, x.buys, x.gross, x.sales > 0 ? Math.round(x.gross / x.sales * 100) : 0]));
+    name = 'monthly-trend.csv';
+  } else if (kind === 'tab-inventory') {
+    const hz = expiryHorizonRows();
+    rows = [['کالا', 'بچ', 'تاریخ انقضاء', 'موجودی بچ', 'واحد', 'ارزش (تومان)', 'وضعیت']];
+    [['منقضی‌شده', hz.expired], ['تا ۳۰ روز آینده', hz.d30], ['۳۱ تا ۶۰ روز آینده', hz.d60], ['۶۱ تا ۹۰ روز آینده', hz.d90]].forEach((pair) => { const lab = pair[0], arr = pair[1]; arr.forEach((x) => rows.push([x.pname, x.batchNo, x.expiryDate ? fmtDate(x.expiryDate) : '—', x.qty, x.unit, x.value, lab])); });
+    name = 'inventory-expiry.csv';
   }
   if (rows.length) downloadCSV(name, rows);
 }
