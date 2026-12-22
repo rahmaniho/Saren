@@ -555,9 +555,9 @@ function bindPayment() {
 /* ================= هشدارها ================= */
 function viewAlerts() {
   const alerts = alertsList();
-  let h = pageHead('اعلان‌ها و هشدارها', 'موجودی کم، انقضای نزدیک، چک‌های سررسید و مطالبات گذشته');
+  let h = pageHead('اعلان‌ها و هشدارها', 'موجودی کم، انقضای نزدیک، چک‌های سررسید، مطالبات گذشته و یادآوری پشتیبان‌گیری');
   if (!alerts.length) { h += emptyState('bell', 'هشداری وجود ندارد', 'همه‌چیز مرتب است؛ موجودی‌ها کافی و مطالبات به‌روزند.'); return h; }
-  const groups = { expiry: ['انقضای سم و بذر', 'clock', 'red'], overdue: ['مطالبات سررسیدگذشته', 'alert', 'red'], stock: ['موجودی کم', 'box', 'amber'], reorder: ['نقطه سفارش و پیشنهاد خرید', 'cart', 'amber'], cheque: ['چک‌های نزدیک سررسید', 'doc', 'purple'] };
+  const groups = { backup: ['پشتیبان‌گیری', 'save', 'amber'], expiry: ['انقضای سم و بذر', 'clock', 'red'], overdue: ['مطالبات سررسیدگذشته', 'alert', 'red'], stock: ['موجودی کم', 'box', 'amber'], reorder: ['نقطه سفارش و پیشنهاد خرید', 'cart', 'amber'], cheque: ['چک‌های نزدیک سررسید', 'doc', 'purple'] };
   Object.entries(groups).forEach(([key, g]) => {
     const items = alerts.filter((a) => a.type === key);
     if (!items.length) return;

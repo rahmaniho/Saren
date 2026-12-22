@@ -234,8 +234,6 @@ function renderShell(activeNav) {
     badgeEl.textContent = faNum(n);
     badgeEl.style.display = n ? '' : 'none';
   }
-  const navDot = $('#navAlertsDot');
-  if (navDot) navDot.hidden = !alertsList().length;
   const ad = $('#appbarDate');
   if (ad) { try { ad.textContent = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch (e) { void e; ad.textContent = fmtDate(todayISO()); } }
   const aav = $('#appbarAvatar'); if (aav) aav.innerHTML = avatarHTML(state.user);
