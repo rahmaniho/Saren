@@ -614,6 +614,8 @@ function restoreBackupState(stObj) {
     const cur = localStorage.getItem(LS_KEY);
     if (cur) localStorage.setItem(PRERESTORE_KEY, cur);
   } catch (e) { void e; }
+  // نسخهٔ دادهٔ بازیابی‌شده دست‌کم ۳ شود تا مهاجرت حذف دادهٔ نمونه روی آن اجرا نشود
+  try { stObj.schemaVersion = Math.max(+stObj.schemaVersion || 0, 3); } catch (e) { void e; }
   localStorage.setItem(LS_KEY, JSON.stringify(stObj));
   try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
   location.reload();

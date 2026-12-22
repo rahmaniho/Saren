@@ -812,6 +812,6 @@ function viewPlan() {
   h += '</div>';
   h += '<button class="btn btn-primary" data-action="plan-info">' + icon('card') + ' مدیریت اشتراک</button>';
   h += '<p class="muted tiny">در نسخهٔ تجاری، پرداخت و تمدید اشتراک از درگاه بانکی انجام می‌شود.</p></section>';
-  h += '<button class="btn btn-danger wide-btn" data-action="reset-demo">' + icon('refresh') + ' بازنشانی داده‌های نمونه</button>';
+  h += '<button class="btn btn-danger wide-btn" data-action="factory-reset">' + icon('refresh') + ' حذف همه داده‌ها و شروع از صفر</button>';
   return h;
 }
