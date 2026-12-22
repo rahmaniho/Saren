@@ -510,6 +510,7 @@ function viewSaleNew() {
   h += '<button type="button" class="btn btn-ghost" id="addSaleItem">' + icon('plus') + ' افزودن قلم کالا</button></div>';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>تخفیف (تومان)</span><input id="sf-discount" class="inp" type="text" inputmode="numeric" value="۰"></label>';
+  h += '<label class="fld"><span>امتیاز باشگاه برای تخفیف</span><input id="sf-clubpoints" class="inp" type="number" min="0" step="1" value="0"><small class="cell-sub" id="sf-clubhint"></small></label>';
   h += '<label class="fld"><span>هزینه حمل (تومان)</span><input id="sf-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>نرخ ارزش افزوده (٪)</span><input id="sf-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
   h += '<label class="check-row"><input id="sf-vat" type="checkbox" checked> مشمول مالیات ارزش افزوده</label>';
@@ -541,19 +542,28 @@ function updateSaleTotals() {
   const custIdNow = $('#sf-customer') ? $('#sf-customer').value : '';
   const lvlNow = custIdNow ? clubLevelForCustomer(custIdNow) : null;
   const clubDisc = (!disc && lvlNow && lvlNow.discountPercent) ? Math.round(sub * lvlNow.discountPercent / 100) : 0;
-  const effDisc = disc || clubDisc;
+  const baseDisc = disc || clubDisc;
+  const cs = clubSettings();
+  const clubReq = Math.max(0, Math.floor(parseInt(($('#sf-clubpoints') || {}).value, 10) || 0));
+  const clubToman = Math.min(clubReq * cs.pointValueToman, Math.max(0, sub - baseDisc));
+  const pointsBurned = clubToman > 0 ? Math.ceil(clubToman / cs.pointValueToman) : 0;
+  const hint = $('#sf-clubhint');
+  if (hint) hint.textContent = custIdNow ? ('قابل استفاده: ' + faNum(clubAvailablePoints(custIdNow)) + ' امتیاز — هر امتیاز ' + faNum(cs.pointValueToman) + ' تومان تخفیف') : '';
+  const effDisc = baseDisc + clubToman;
   const ship = parseNum($('#sf-shipping').value);
   const vatRate = parseNum($('#sf-vatrate').value) || 10;
   const vat = $('#sf-vat').checked ? Math.round(Math.max(sub - effDisc, 0) * vatRate / 100) : 0;
   const total = sub - effDisc + vat + ship;
   box.innerHTML = '<div class="t-row"><span>جمع اقلام</span><strong>' + money(sub) + '</strong></div>' +
-    '<div class="t-row"><span>تخفیف' + (clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(effDisc) + '</strong></div>' +
+    '<div class="t-row"><span>تخفیف' + (clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(baseDisc) + '</strong></div>' +
+    (pointsBurned ? '<div class="t-row"><span>امتیاز باشگاه (' + faNum(pointsBurned) + ' امتیاز)</span><strong class="text-danger">− ' + money(clubToman) + '</strong></div>' : '') +
     '<div class="t-row"><span>ارزش افزوده (' + faNum(vatRate) + '٪)</span><strong>' + money(vat) + '</strong></div>' +
     '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div>' +
     '<div class="t-row total"><span>مبلغ قابل پرداخت</span><strong>' + money(total) + '</strong></div>' +
     '<div class="t-words">' + esc(amountWords(total)) + '</div>';
-  return { items, sub, disc: effDisc, ship, vat, total };
+  return { items: items, sub: sub, disc: baseDisc, clubPoints: pointsBurned, clubReq: clubReq, clubToman: clubToman, ship: ship, vat: vat, total: total };
 }
+
 function bindSaleForm() {
   const form = $('#saleForm'); if (!form) return;
   const updCust = () => {
@@ -561,6 +571,7 @@ function bindSaleForm() {
     const cust = findCustomer(cid);
     $('#sf-custbal').value = cust ? money(customerBalance(cid)) + ' (سقف اعتبار: ' + money(cust.creditLimit || 0) + ')' : '—';
     if (cust) $('#sf-term').value = cust.termDays || 30;
+    updateSaleTotals();
   };
   $('#sf-customer').addEventListener('change', updCust); updCust();
   form.addEventListener('input', (e) => {
@@ -602,7 +613,7 @@ function bindSaleForm() {
         customerId: cid, date: $('#sf-date').value || todayISO(),
         dueDate: addDaysISO(parseInt($('#sf-term').value, 10) || 0, $('#sf-date').value || todayISO()),
         installmentsCount: parseInt($('#sf-instcount').value, 10) || 1, termDays: parseInt($('#sf-term').value, 10) || 30,
-        items: t.items, discountAmount: t.disc, shipping: t.ship, vatRate: parseNum($('#sf-vatrate').value) || 10,
+        items: t.items, discountAmount: t.disc, clubPoints: t.clubReq, shipping: t.ship, vatRate: parseNum($('#sf-vatrate').value) || 10,
         vatApplies: $('#sf-vat').checked, note: $('#sf-note').value.trim(),
       }, confirmed);
       toast(confirmed ? 'فاکتور ' + s.number + ' ثبت و موجودی کم شد' : 'پیش‌فاکتور ' + s.number + ' ذخیره شد');
@@ -615,45 +626,143 @@ function bindSaleForm() {
 }
 
 /* ---------- جزئیات و چاپ فاکتور ---------- */
+/* ---------- چاپ حرفه‌ای فاکتور (فروش/خرید/برگشت) ---------- */
+function inv2Row(label, value) { return value ? '<div class="inv2-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>' : ''; }
+function invoicePrintHTML(o, tplIn, shopIn) {
+  const tpl = tplIn || state.invoiceTemplate || {};
+  const shop = shopIn || state.shop || {};
+  const slogan = (tpl.headerText && String(tpl.headerText).trim()) || 'کشاورزی موفق، آینده‌ای سبزتر';
+  const footSlogan = (tpl.footerText && String(tpl.footerText).trim() && String(tpl.footerText).trim() !== 'با تشکر از خرید شما') ? String(tpl.footerText).trim() : 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
+  const logo = shop.logoData ? shop.logoData : 'assets/logo-saren.jpg';
+  let h = '<div class="inv2" style="--ip:' + esc(tpl.primary || '#153F32') + ';--is:' + esc(tpl.secondary || '#27845D') + '">';
+  h += '<div class="inv2-banner"></div>';
+  h += '<div class="inv2-pad">';
+  h += '<div class="inv2-headrow"><div class="inv2-brand">' + (tpl.showLogo === false ? '' : '<img class="inv2-logo" src="' + logo + '" alt="">') + '<div><strong class="inv2-name">' + esc(shop.name || 'فروشگاه') + '</strong><small>شرکت پخش نهاده‌های کشاورزی</small></div></div><span class="inv2-slogan">' + esc(slogan) + '</span></div>';
+  h += '<div class="inv2-titlewrap"><span class="inv2-title-pill">' + esc(o.kindTitle) + '</span></div>';
+  if (o.refBox) h += o.refBox;
+  h += '<div class="inv2-boxes"><div class="inv2-box"><h4>' + icon('store') + ' ' + esc(o.sellerTitle) + '</h4>' + o.seller.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
+  h += '<div class="inv2-sidecol"><div class="inv2-box inv2-meta">' + o.meta.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
+  h += '<div class="inv2-box"><h4>' + icon('user') + ' ' + esc(o.buyerTitle) + '</h4>' + o.buyer.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div></div></div>';
+  h += '<table class="inv2-table"><thead><tr><th class="c">ردیف</th><th>شرح کالا</th><th>برند / شرکت تولیدکننده</th><th class="c">تعداد</th><th class="c">واحد</th><th class="num">قیمت واحد (تومان)</th><th class="num">مبلغ کل (تومان)</th></tr></thead><tbody>';
+  o.rows.forEach((r, idx) => {
+    h += '<tr><td class="c">' + faNum(idx + 1) + '</td><td><strong>' + esc(r.name) + '</strong>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</td><td>' + esc(r.brand || '—') + '</td><td class="c">' + faNum(r.qty) + '</td><td class="c">' + esc(r.unit || '') + '</td><td class="num">' + faNum(r.price) + '</td><td class="num">' + faNum(r.qty * r.price) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  const c = o.calc;
+  h += '<div class="inv2-bottom"><div class="inv2-side2">';
+  if (tpl.amountInWords !== false) h += '<div class="inv2-box"><h4>مبلغ به حروف</h4><p class="inv2-words">' + esc(amountWords(c.total)) + ' تومان</p></div>';
+  if (o.paymentRows && o.paymentRows.length) h += '<div class="inv2-box"><h4>' + icon('card') + ' اطلاعات پرداخت</h4>' + o.paymentRows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
+  if (o.paidBox) h += o.paidBox;
+  if (tpl.showBarcode) h += '<div class="inv2-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
+  h += '</div>';
+  h += '<div class="inv2-totals">';
+  h += '<div><span>جمع کالا و خدمات</span><b>' + faNum(c.sub) + '</b></div>';
+  if (c.discount > 0) h += '<div><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + '</b></div>';
+  h += '<div><span>مبلغ مشمول مالیات</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + '</b></div>';
+  h += '<div><span>مالیات بر ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪)') + '</span><b>' + faNum(c.vat) + '</b></div>';
+  if (c.shipping > 0) h += '<div><span>هزینه حمل</span><b>' + faNum(c.shipping) + '</b></div>';
+  h += '<div class="inv2-grand"><span>مبلغ نهایی قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
+  h += '</div></div>';
+  if (tpl.showSignature !== false || tpl.showStamp) {
+    h += '<div class="inv2-signs">';
+    h += '<div class="inv2-sign"><span>مهر و امضای ' + esc(o.signSeller) + '</span>' + (tpl.showStamp ? '<div class="inv2-stamp"><span>' + esc(shop.name || '') + '</span></div>' : '') + '</div>';
+    h += '<div class="inv2-sign"><span>مهر و امضای ' + esc(o.signBuyer) + '</span></div>';
+    h += '</div>';
+  }
+  if (o.terms && o.terms.length) {
+    h += '<div class="inv2-box inv2-termsbox"><h4>' + icon('doc') + ' ' + esc(o.termsTitle || 'توضیحات و شرایط') + '</h4><ol>' + o.terms.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>';
+  }
+  h += '</div>';
+  h += '<div class="inv2-foot"><div class="inv2-foot-txt"><span>' + esc(footSlogan) + '</span></div><div class="inv2-foot-con">';
+  if (shop.email) h += '<span dir="ltr">' + icon('mail') + ' ' + esc(shop.email) + '</span>';
+  if (shop.phone) h += '<span dir="ltr">' + icon('phone') + ' ' + esc(shop.phone) + '</span>';
+  h += '</div></div>';
+  h += '</div>';
+  return h;
+}
+function inv2Terms(tpl, defaults) {
+  const t = (tpl && tpl.terms ? String(tpl.terms) : '').trim();
+  if (t) return t.split('\n').map((x) => x.trim().replace(/^\d+[.)]\s*/, '')).filter(Boolean);
+  return defaults;
+}
+function shopRows(shop) {
+  shop = shop || state.shop || {};
+  return [['نام شرکت', shop.name], ['شناسه ملی', shop.nationalId], ['شماره اقتصادی', shop.econCode], ['نشانی', shop.address], ['تلفن', shop.phone]];
+}
 function invoiceDocHTML(sale, tpl, shop) {
   tpl = tpl || state.invoiceTemplate;
   shop = shop || state.shop;
   const c = saleCalc(sale);
   const cust = sale.customerId ? findCustomer(sale.customerId) : sale._customer;
   const isReturn = sale.kind === 'return';
-  const typeLabel = isReturn ? 'برگشت از فروش' : (sale.status === 'پیش‌فاکتور' ? 'پیش‌فاکتور' : (tpl.type || 'فاکتور فروش'));
+  const orig = isReturn ? findSale(sale.refSaleId) : null;
   const paid = sale.id && state.sales.some((x) => x.id === sale.id) ? salePaid(sale.id) : (sale._paid || 0);
-  let h = '<div class="invoice-doc" style="--ip:' + esc(tpl.primary) + ';--is:' + esc(tpl.secondary) + '">';
-  if (tpl.headerText) h += '<div class="inv-invocation">' + esc(tpl.headerText) + '</div>';
-  h += '<div class="inv-head"><div class="inv-shop">' + (tpl.showLogo ? (shop.logoData ? '<img class="shop-logo lg" src="' + shop.logoData + '" alt="">' : '<img class="shop-logo lg brand-badge" src="assets/logo-saren.jpg" alt="">') : '') + '<div><strong>' + esc(shop.name || 'فروشگاه') + '</strong>' + (shop.phone ? '<small>شماره تماس: ' + esc(shop.phone) + '</small>' : '') + (shop.address ? '<small>' + esc(shop.address) + '</small>' : '') + '</div></div>';
-  h += '<span class="inv-type">' + esc(typeLabel) + '</span></div>';
-  h += '<div class="inv-meta"><span>شماره: <b>' + esc(sale.number || '—') + '</b></span><span>تاریخ: <b>' + fmtDate(sale.date) + '</b></span>' + (sale.dueDate && !isReturn ? '<span>سررسید: <b>' + fmtDate(sale.dueDate) + '</b></span>' : '') + (cust ? '<span>مخاطب: <b>' + esc(cust.name) + '</b></span>' : '') + (cust && cust.mobile ? '<span>موبایل: <b dir="ltr">' + esc(cust.mobile) + '</b></span>' : '') + '</div>';
-  h += '<table class="inv-table"><thead><tr><th>شرح کالا</th><th>تعداد</th><th>مبلغ</th></tr></thead><tbody>';
-  sale.items.forEach((i) => {
-    const allocTxt = (i.allocations || []).map((al) => 'بچ ' + esc(al.batchNo) + ' × ' + faNum(al.qty)).join('، ');
-    h += '<tr><td>' + esc(i.name) + (allocTxt ? '<small class="inv-batch">' + allocTxt + '</small>' : '') + '<small class="inv-batch">' + faNum(i.unitPrice) + ' × ' + faNum(i.qty) + ' ' + esc(i.unit || '') + '</small></td><td>' + faNum(i.qty) + '</td><td>' + faNum(i.qty * i.unitPrice) + '</td></tr>';
+  const rows = (sale.items || []).map((i) => {
+    const p = i.productId ? findProduct(i.productId) : null;
+    const sup = p && p.supplierId ? findSupplier(p.supplierId) : null;
+    const allocTxt = (i.allocations || []).map((al) => 'بچ ' + al.batchNo + ' × ' + faNum(al.qty)).join('، ');
+    const sub = [allocTxt, p && p.registrationNo ? 'شماره ثبت: ' + p.registrationNo : ''].filter(Boolean).join(' | ');
+    return { name: i.name || (p && p.name) || 'کالا', sub: sub, brand: sup ? sup.name : ((p && p.category) || ''), qty: i.qty, unit: i.unit || (p && p.unit) || '', price: i.unitPrice || 0 };
   });
-  h += '</tbody></table>';
-  h += '<div class="inv-totals">';
-  if (c.discount) h += '<div><span>تخفیف</span><b>− ' + faNum(c.discount) + '</b></div>';
-  if (c.vat) h += '<div><span>ارزش افزوده (' + faNum(sale.vatRate ?? 10) + '٪)</span><b>' + faNum(c.vat) + '</b></div>';
-  if (c.shipping) h += '<div><span>حمل</span><b>' + faNum(c.shipping) + '</b></div>';
-  h += '<div class="inv-grand"><span>مبلغ قابل پرداخت</span><b>' + faNum(c.total) + '</b></div></div>';
-  if (tpl.amountInWords) h += '<div class="inv-words">' + esc(amountWords(c.total)) + '</div>';
-  if (paid > 0) h += '<div class="inv-paid">پرداخت‌شده: ' + money(paid) + (c.total - paid > 0 && !isReturn ? ' — مانده: ' + money(c.total - paid) : '') + '</div>';
-  if (tpl.terms) h += '<div class="inv-terms">' + esc(tpl.terms) + '</div>';
-  if (tpl.footerText) h += '<div class="inv-foot">' + esc(tpl.footerText) + '</div>';
-  if (tpl.showSignature || tpl.showStamp) {
-    h += '<div class="inv-signs">';
-    if (tpl.showSignature) h += '<div class="inv-sign">امضاء فروشنده</div>';
-    if (tpl.showSignature) h += '<div class="inv-sign">امضاء خریدار</div>';
-    if (tpl.showStamp) h += '<div class="inv-sign stamp-box">محل مهر فروشگاه</div>';
-    h += '</div>';
+  let refBox = '';
+  if (isReturn) {
+    const extraNote = sale.note && !(orig && sale.note === 'برگشت از فروش فاکتور ' + orig.number) ? ' — ' + esc(sale.note) : '';
+    refBox = '<div class="inv2-refbox">' + icon('undo') + '<span>این سند، <strong>برگشت از فاکتور فروش شماره ' + esc(orig ? orig.number : (sale.refSaleId || '—')) + '</strong>' + (orig ? ' مورخ ' + fmtDate(orig.date) : '') + ' است' + (sale.reason ? ' — علت برگشت: <strong>' + esc(sale.reason) + '</strong>' : '') + extraNote + '</span></div>';
   }
-  if (tpl.showBarcode) h += '<div class="inv-barcode">' + barcodeHTML(sale.number) + '<small dir="ltr">' + esc(sale.number || '') + '</small></div>';
-  h += '</div>';
+  const bank = (state.banks && state.banks[0]) || null;
+  return invoicePrintHTML({
+    kindTitle: isReturn ? 'برگشت از فروش' : (sale.status === 'پیش‌فاکتور' ? 'پیش‌فاکتور' : (tpl.type || 'فاکتور فروش')),
+    sellerTitle: 'مشخصات فروشنده', buyerTitle: 'مشخصات خریدار',
+    seller: { rows: shopRows(shop) },
+    buyer: { rows: cust ? [['نام', cust.name], ['شناسه ملی', cust.nationalId], ['تلفن', cust.mobile], ['نشانی', [cust.city, cust.address].filter(Boolean).join('، ')]] : [] },
+    meta: [['شماره فاکتور', sale.number], ['تاریخ صدور', fmtDate(sale.date)], sale.dueDate && !isReturn ? ['تاریخ اعتبار / سررسید', fmtDate(sale.dueDate)] : null].filter(Boolean),
+    rows: rows,
+    calc: { sub: c.sub, discount: c.discount, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, total: c.total },
+    paymentRows: bank ? [['نام بانک', bank.bankName || bank.name], ['شماره حساب', bank.accountNo], ['نام صاحب حساب', shop.name || '']] : [],
+    paidBox: paid > 0 ? '<div class="inv2-box"><h4>' + icon('banknote') + ' وضعیت پرداخت</h4>' + inv2Row('پرداخت‌شده', money(paid)) + (c.total - paid > 0 && !isReturn ? inv2Row('مانده', money(c.total - paid)) : '') + '</div>' : '',
+    barcodeNo: sale.number,
+    termsTitle: 'توضیحات و شرایط فروش',
+    terms: inv2Terms(tpl, ['قیمت‌های مندرج در فاکتور صرفاً برای این فاکتور و تاریخ صدور آن معتبر است.', 'تحویل کالا پس از تأیید پرداخت و هماهنگی با خریدار انجام می‌شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
+    signSeller: 'فروشنده', signBuyer: 'خریدار',
+    refBox: refBox,
+  }, tpl, shop);
+}
+function purchaseDocHTML(pur, tpl, shop) {
+  tpl = tpl || state.invoiceTemplate;
+  shop = shop || state.shop;
+  const c = purchaseCalc(pur);
+  const sup = findSupplier(pur.supplierId);
+  const rows = (pur.items || []).map((i) => {
+    const p = i.productId ? findProduct(i.productId) : null;
+    const sub = [i.batchNo ? 'بچ ' + i.batchNo : '', i.expiryDate ? 'انقضاء ' + fmtDate(i.expiryDate) : ''].filter(Boolean).join(' | ');
+    return { name: i.name || (p && p.name) || '', sub: sub, brand: sup ? sup.name : ((p && p.category) || ''), qty: i.qty, unit: i.unit || (p && p.unit) || '', price: i.unitPrice || 0 };
+  });
+  return invoicePrintHTML({
+    kindTitle: 'رسید خرید',
+    sellerTitle: 'مشخصات فروشنده (تأمین‌کننده)', buyerTitle: 'مشخصات خریدار',
+    seller: { rows: sup ? [['نام شرکت', sup.name], ['تلفن', sup.mobile], ['مسئول تماس', sup.contact], ['نشانی', sup.address]] : [] },
+    buyer: { rows: shopRows(shop) },
+    meta: [['شماره خرید', pur.number], ['شماره فاکتور تأمین‌کننده', pur.supplierInvoice], ['تاریخ خرید', fmtDate(pur.date)]].filter((r) => r[1]),
+    rows: rows,
+    calc: { sub: c.goods, discount: 0, clubDiscount: 0, vat: c.vat, vatRate: pur.vatRate == null ? 10 : pur.vatRate, vatApplies: true, shipping: c.shipping, total: c.total },
+    paymentRows: [], paidBox: '',
+    barcodeNo: pur.number,
+    termsTitle: 'توضیحات و شرایط خرید',
+    terms: inv2Terms(tpl, ['کالاها پس از کنترل کیفی و تطابق با حواله، تحویل انبار می‌شوند.', 'مغایرت در تعداد یا کیفیت کالا حداکثر ظرف ۴۸ ساعت از زمان تحویل اعلام شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
+    signSeller: 'فروشنده (تأمین‌کننده)', signBuyer: 'خریدار',
+    refBox: '',
+  }, tpl, shop);
+}
+function viewPurchasePrint(id) {
+  const p = state.purchases.find((x) => x.id === id);
+  if (!p) return emptyState('doc', 'خرید یافت نشد', 'این خرید وجود ندارد.');
+  const tpl = state.invoiceTemplate;
+  let h = backLink('#/purchases/' + id, 'بازگشت به خرید');
+  h += pageHead('پیش‌نمایش چاپ رسید خرید ' + p.number, 'قالب چاپ از تنظیمات قالب فاکتور می‌آید: ' + tpl.paper + ' — ' + tpl.orientation, '<button class="btn btn-primary no-print" data-action="print-invoice">' + icon('printer') + ' چاپ / PDF</button>');
+  h += '<div id="printArea">' + purchaseDocHTML(p, tpl, state.shop) + '</div>';
   return h;
 }
+
 function viewSalePrint(id) {
   const s = findSale(id);
   if (!s) return emptyState('doc', 'فاکتور یافت نشد', 'این فاکتور وجود ندارد.');
@@ -674,6 +783,11 @@ function viewSaleDetail(id) {
   let h = backLink('#/sales', 'بازگشت به فروش‌ها');
   h += pageHead((s.kind === 'return' ? 'برگشت از فروش ' : 'فاکتور فروش ') + s.number, 'تاریخ ' + fmtDate(s.date) + (s.dueDate ? ' · سررسید ' + fmtDate(s.dueDate) : ''), '<a class="btn btn-ghost" href="#/sales/' + s.id + '/print">' + icon('printer') + ' چاپ فاکتور</a>');
   h += '<div class="badges-row">' + toneBadgeForStatus(s) + (s.kind === 'return' ? badge('مرجع: فاکتور ' + ((findSale(s.refSaleId) || {}).number || s.refSaleId), 'b-gray') : '') + badge('ارزش افزوده ' + faNum(s.vatRate ?? 10) + '٪', 'b-blue') + doveDateBadge(s) + '</div>';
+  if (s.kind === 'return') {
+    const origR = findSale(s.refSaleId);
+    const extraNoteR = s.note && !(origR && s.note === 'برگشت از فروش فاکتور ' + origR.number) ? ' — ' + esc(s.note) : '';
+    h += '<div class="info-card amber"><span class="info-ic tone-amber">' + icon('undo') + '</span><div><strong>برگشت از فاکتور فروش شماره ' + esc(origR ? origR.number : (s.refSaleId || '—')) + '</strong>' + (origR ? ' — مورخ ' + fmtDate(origR.date) : '') + (cust ? ' — مشتری: ' + esc(cust.name) : '') + '<p>علت برگشت: <strong>' + esc(s.reason || 'ثبت نشده') + '</strong>' + extraNoteR + (origR ? ' — <a href="#/sales/' + origR.id + '">مشاهده فاکتور اصلی</a>' : '') + '</p></div></div>';
+  }
   if (cust) {
     h += '<section class="card info-card"><div class="card-head"><h3>' + icon('user') + ' ' + esc(cust.name) + '</h3><a class="link-arrow" href="#/customers/' + cust.id + '">پرونده مشتری ' + icon('chevL') + '</a></div>';
     h += '<div class="info-grid"><span>نوع: ' + esc(cust.type) + '</span><span>موبایل: <b dir="ltr">' + esc(cust.mobile) + '</b></span><span>شهر: ' + esc(cust.city || '—') + '</span><span>مانده حساب: <b>' + money(customerBalance(cust.id)) + '</b></span></div>';
@@ -696,6 +810,16 @@ function viewSaleDetail(id) {
   h += '</div>';
   if (s.note) h += '<p class="muted small">یادداشت: ' + esc(s.note) + '</p>';
   h += '</section>';
+  if (s.kind === 'sale') {
+    const saleReturns = state.sales.filter((x) => x.kind === 'return' && x.refSaleId === s.id);
+    if (saleReturns.length) {
+      h += '<section class="card"><div class="card-head"><h3>' + icon('undo') + ' برگشت‌های این فاکتور</h3>' + badge(faNum(saleReturns.length) + ' برگشت', 'b-amber') + '</div><ul class="mini-list">';
+      saleReturns.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach((x) => {
+        h += '<li><a href="#/sales/' + x.id + '"><span class="mini-ic tone-amber">' + icon('undo') + '</span><span><strong>برگشت ' + esc(x.number) + ' — ' + money(saleCalc(x).total) + '</strong><small>' + fmtDate(x.date) + ' — علت: ' + esc(x.reason || 'ثبت نشده') + '</small></span>' + icon('chevL') + '</a></li>';
+      });
+      h += '</ul></section>';
+    }
+  }
   if (receipts.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('wallet') + ' پرداخت‌ها</h3></div><ul class="mini-list">';
     receipts.forEach((r) => { h += '<li><span class="mini-ic tone-green">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</small></span></li>'; });
@@ -743,7 +867,8 @@ function viewSaleReturn(id) {
   h += '<label class="fld"><span>مبلغ استرداد نقدی (تومان)</span><input id="ret-refund" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>روش استرداد</span><select id="ret-method" class="inp"><option>نقد</option><option>حواله بانکی</option><option>کارت</option></select></label>';
   h += '<label class="fld"><span>تاریخ برگشت</span><input id="ret-date" class="inp" type="date" value="' + todayISO() + '"></label>';
-  h += '<label class="fld"><span>علت برگشت</span><input id="ret-note" class="inp" placeholder="مثلاً: آسیب‌دیدگی بسته‌بندی"></label>';
+  h += '<label class="fld"><span>علت برگشت *</span><select id="ret-reason" class="inp">' + ['آسیب‌دیده', 'تاریخ‌گذشته', 'کالای اشتباه', 'کیفیت نامناسب', 'مازاد بر نیاز', 'سایر'].map((r) => '<option>' + r + '</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>توضیحات برگشت (اختیاری)</span><input id="ret-note" class="inp" placeholder="مثلاً: آسیب‌دیدگی بسته‌بندی هنگام تحویل"></label>';
   h += '</div>';
   h += '<p class="muted tiny">اگر استرداد نقدی صفر باشد، مبلغ به‌صورت بستانکاری در حساب مشتری می‌نشیند و از خرید بعدی کم می‌شود.</p>';
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('undo') + ' ثبت برگشت</button></div>';
@@ -768,7 +893,7 @@ function bindSaleReturn(origId) {
     $$('.ret-qty', form).forEach((inp) => { const q = parseInt(inp.value, 10) || 0; if (q > 0) items.push({ productId: inp.closest('[data-pid]').dataset.pid, qty: q }); });
     if (!items.length) { toast('تعداد برگشتی حداقل یک قلم را وارد کنید', 'error'); return; }
     try {
-      const r = createReturn(orig, items, { date: $('#ret-date').value, note: $('#ret-note').value.trim(), refund: parseNum($('#ret-refund').value), refundMethod: $('#ret-method').value });
+      const r = createReturn(orig, items, { date: $('#ret-date').value, reason: ($('#ret-reason') || {}).value || 'سایر', note: $('#ret-note').value.trim(), refund: parseNum($('#ret-refund').value), refundMethod: $('#ret-method').value });
       toast('برگشت ' + r.number + ' ثبت شد و کالا به انبار برگشت');
       location.hash = '#/sales/' + r.id;
     } catch (err) { toast(err.message, 'error'); }
@@ -997,6 +1122,7 @@ function viewCustomerForm(id) {
   h += '<label class="fld"><span>شماره موبایل *</span><input id="cf-mobile" class="inp" required dir="ltr" inputmode="tel" value="' + esc(c ? c.mobile : '') + '" placeholder="09xxxxxxxxx"></label>';
   h += '<label class="fld"><span>کد ملی / شناسه ملی</span><input id="cf-nid" class="inp" dir="ltr" value="' + esc(c ? (c.nationalId || '') : '') + '"></label>';
   h += '<label class="fld"><span>شهر / روستا</span><input id="cf-city" class="inp" value="' + esc(c ? (c.city || '') : '') + '" placeholder="مثلاً ورامین — روستای علی‌آباد"></label>';
+  h += '<label class="fld"><span>معرف (مشتری‌ای که این مشتری را معرفی کرده)</span><select id="cf-referredby" class="inp"><option value="">ندارد</option>' + state.customers.filter((x) => !c || x.id !== c.id).map((x) => '<option value="' + x.id + '"' + (c && c.referredBy === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>';
   h += '<label class="fld"><span>سقف اعتبار فروش نسیه (تومان)</span><input id="cf-credit" class="inp" type="text" inputmode="numeric" value="' + (c ? faNum(c.creditLimit || 0) : '۰') + '"></label>';
   h += '<label class="fld"><span>مهلت تسویه پیش‌فرض (روز)</span><input id="cf-term" class="inp" type="number" min="0" value="' + (c ? (c.termDays || 30) : 30) + '"></label>';
   h += '</div>';
@@ -1012,10 +1138,20 @@ function bindCustomerForm() {
     const mobile = toEnDigits($('#cf-mobile').value.trim());
     if (!name) { toast('نام مشتری الزامی است', 'error'); return; }
     if (!/^09\d{9}$/.test(mobile)) { toast('شماره موبایل معتبر وارد کنید (۰۹...)', 'error'); return; }
-    const fields = { name, type: $('#cf-type').value, mobile, nationalId: $('#cf-nid').value.trim(), city: $('#cf-city').value.trim(), creditLimit: parseNum($('#cf-credit').value), termDays: parseInt($('#cf-term').value, 10) || 30, address: $('#cf-address').value.trim() };
+    const fields = { name, type: $('#cf-type').value, mobile, nationalId: $('#cf-nid').value.trim(), city: $('#cf-city').value.trim(), referredBy: ($('#cf-referredby') || {}).value || '', creditLimit: parseNum($('#cf-credit').value), termDays: parseInt($('#cf-term').value, 10) || 30, address: $('#cf-address').value.trim() };
     const id = form.dataset.id;
     if (id) { Object.assign(findCustomer(id), fields); toast('مشتری به‌روزرسانی شد'); saveState(); location.hash = '#/customers/' + id; }
-    else { const c = Object.assign({ id: uid('c'), createdDate: todayISO() }, fields); state.customers.push(c); toast('مشتری ثبت شد'); saveState(); location.hash = '#/customers/' + c.id; }
+    else {
+      const c = Object.assign({ id: uid('c'), createdDate: todayISO(), clubBonus: 0, clubRedeemed: 0 }, fields);
+      state.customers.push(c);
+      let bonusMsg = '';
+      if (c.referredBy && c.referredBy !== c.id) {
+        const ref = findCustomer(c.referredBy);
+        if (ref) { const b = clubSettings().referralBonusPoints; ref.clubBonus = (ref.clubBonus || 0) + b; bonusMsg = '؛ ' + faNum(b) + ' امتیاز معرفی به معرف (' + ref.name + ') هدیه داده شد'; }
+      }
+      toast('مشتری ثبت شد' + bonusMsg);
+      saveState(); location.hash = '#/customers/' + c.id;
+    }
   });
 }
 function ledgerRowsForCustomer(cid) {
@@ -1041,9 +1177,13 @@ function viewCustomerDetail(id) {
   if (c.nationalId) h += '<span>شناسه: <b dir="ltr">' + esc(c.nationalId) + '</b></span>';
   h += '<span>مهلت تسویه: ' + faNum(c.termDays || 30) + ' روز</span>';
   h += '<span>سقف اعتبار: <b>' + money(c.creditLimit || 0) + '</b></span>';
-  if (typeof clubPointsForCustomer === 'function') {
+  if (typeof clubAvailablePoints === 'function') {
     const lv = clubLevelForCustomer(c.id);
-    h += '<span>امتیاز باشگاه: <b>' + faNum(clubPointsForCustomer(c.id)) + ' امتیاز</b>' + (lv ? ' — ' + badge(lv.name, 'b-purple') : '') + '</span>';
+    const refBy = c.referredBy ? findCustomer(c.referredBy) : null;
+    const referred = state.customers.filter((x) => x.referredBy === c.id);
+    h += '<span>امتیاز قابل استفاده باشگاه: <b>' + faNum(clubAvailablePoints(c.id)) + ' امتیاز</b>' + (lv ? ' — ' + badge(lv.name, 'b-purple') : '') + ' <small class="muted">(کسب‌شده: ' + faNum(clubEarnedPoints(c.id)) + (c.clubRedeemed ? '، مصرف‌شده: ' + faNum(c.clubRedeemed) : '') + ')</small></span>';
+    if (refBy) h += '<span>معرف: <b>' + esc(refBy.name) + '</b></span>';
+    if (referred.length) h += '<span>مشتریان معرفی‌شده: <b>' + faNum(referred.length) + ' نفر</b> (' + referred.map((x) => esc(x.name)).join('، ') + ')</span>';
   }
   h += '</div>';
   if (c.address) h += '<p class="muted small">' + icon('pin') + ' ' + esc(c.address) + '</p>';
@@ -1065,7 +1205,7 @@ function viewCustomerDetail(id) {
     h += statCard('cart', 'مجموع خرید (تأییدشده)', money(cTotal), 'green', faNum(cSales.length) + ' فاکتور');
     h += statCard('doc', 'میانگین هر فاکتور', money(cAvg), 'blue');
     h += statCard('clock', 'آخرین خرید', lastSale ? fmtDate(lastSale.date) : '—', 'amber', lastSale ? faNum(daysDiff(lastSale.date, todayISO())) + ' روز پیش' : '');
-    h += statCard('star', 'امتیاز باشگاه', faNum(clubPointsForCustomer(c.id)), 'purple', (clubLevelForCustomer(c.id) || {}).name || '');
+    h += statCard('star', 'امتیاز قابل استفاده باشگاه', faNum(clubAvailablePoints(c.id)), 'purple', (clubLevelForCustomer(c.id) || {}).name || '');
     h += '</section><div class="pad"><strong class="small">روند خرید ۶ ماه اخیر (ماهانه)</strong><div class="trend-bars">' + buckets.map((v, i2) => '<div class="tb-col"><div class="tb-bar" style="height:' + Math.max(4, Math.round(v / bMax * 100)) + '%" title="' + money(v) + '"></div><span class="tb-lab">' + (i2 === 5 ? 'این ماه' : faNum(6 - i2) + ' ماه پیش') + '</span></div>').join('') + '</div></div></section>';
   }
   h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/customer/' + c.id + '">' + icon('wallet') + ' ثبت دریافت</a><button class="btn btn-ghost" data-action="new-sale-for" data-id="' + c.id + '">' + icon('doc') + ' فاکتور جدید برای مشتری</button></div>';
@@ -1283,7 +1423,7 @@ function viewPurchaseDetail(id) {
   const paid = purchasePaid(p.id);
   const recs = state.receipts.filter((r) => r.purchaseId === p.id);
   let h = backLink('#/purchases', 'بازگشت به خریدها');
-  h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), sup ? '<a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : '');
+  h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), '<a class="btn btn-ghost" href="#/purchases/' + p.id + '/print">' + icon('printer') + ' چاپ رسید خرید</a>' + (sup ? ' <a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : ''));
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ / انقضاء</th><th>تعداد</th><th>قیمت خرید</th><th>مبلغ</th></tr></thead><tbody>';
   p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
   h += '</tbody></table></div>';

@@ -397,10 +397,33 @@ function viewClub() {
     '<li><span class="mini-ic ' + (r.active ? 'tone-green' : 'tone-gray') + '">' + icon('star') + '</span><span><strong>' + esc(r.title) + '</strong><small>' + esc(r.kind) + ' ← ' + faNum(r.points) + ' امتیاز</small></span>' + badge(r.active ? 'فعال' : 'غیرفعال', r.active ? 'b-green' : 'b-gray') + '</li>').join('') + '</ul>';
   h += '<button type="button" class="btn btn-ghost btn-sm" data-action="club-add-rule">' + icon('plus') + ' افزودن قانون</button>';
   h += '</section>';
-  h += '<section class="card"><div class="card-head"><h3>' + icon('users') + ' امتیاز مشتریان</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>امتیاز</th><th>سطح فعلی</th></tr></thead><tbody>' +
-    state.customers.map((c2) => ({ c: c2, pts: clubPointsForCustomer(c2.id), lv: clubLevelForCustomer(c2.id) })).sort((a, b) => b.pts - a.pts).map((x) =>
-      '<tr><td><a href="#/customers/' + x.c.id + '">' + esc(x.c.name) + '</a></td><td>' + faNum(x.pts) + ' امتیاز</td><td>' + (x.lv ? badge(x.lv.name, 'b-purple') : '—') + '</td></tr>').join('') +
+  h += '<section class="card"><div class="card-head"><h3>' + icon('users') + ' امتیاز مشتریان</h3></div><div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>امتیاز کسب‌شده</th><th>سطح فعلی</th><th>قابل استفاده</th></tr></thead><tbody>' +
+    state.customers.map((c2) => ({ c: c2, pts: clubEarnedPoints(c2.id), lv: clubLevelForCustomer(c2.id) })).sort((a, b) => b.pts - a.pts).map((x) =>
+      '<tr><td><a href="#/customers/' + x.c.id + '">' + esc(x.c.name) + '</a></td><td>' + faNum(x.pts) + ' امتیاز</td><td>' + (x.lv ? badge(x.lv.name, 'b-purple') : '—') + '</td><td><strong>' + faNum(clubAvailablePoints(x.c.id)) + '</strong></td></tr>').join('') +
     '</tbody></table></div></section>';
+  const cs = clubSettings();
+  h += '<section class="card"><div class="card-head"><h3>' + icon('star') + ' معرفی مشتریان جدید و امتیاز قابل خرج</h3></div><div class="pad">';
+  h += '<p class="muted small">هر مشتری می‌تواند مشتری جدیدی معرفی کند؛ معرفی‌کننده <strong>' + faNum(cs.referralBonusPoints) + ' امتیاز</strong> می‌گیرد و می‌تواند امتیازهایش را در خریدهای بعدی خرج کند (هر امتیاز = <strong>' + money(cs.pointValueToman) + '</strong> تومان تخفیف). امتیاز کسب‌شده در عمر رابطه، سطح باشگاه را تعیین می‌کند و با خرج‌کردن امتیاز، سطح پایین نمی‌آید.</p>';
+  h += '<div class="form-grid"><label class="fld"><span>ارزش هر امتیاز (تومان)</span><input id="club-pointvalue" class="inp" type="number" min="1" value="' + cs.pointValueToman + '"></label>';
+  h += '<label class="fld"><span>امتیاز هدیه معرفی مشتری جدید</span><input id="club-refbonus" class="inp" type="number" min="0" value="' + cs.referralBonusPoints + '"></label></div>';
+  h += '<button class="btn btn-primary" id="club-save-settings">' + icon('save') + ' ذخیره تنظیمات امتیاز</button>';
+  const refRows = state.customers.map((cu) => ({ c: cu, kids: state.customers.filter((x) => x.referredBy === cu.id) })).filter((r) => r.kids.length || (r.c.clubBonus || 0) > 0 || (r.c.clubRedeemed || 0) > 0);
+  if (!refRows.length) h += '<p class="muted small">هنوز هیچ معرفی یا خرج امتیازی ثبت نشده است. در فرم ثبت مشتری، «معرف» را انتخاب کنید.</p>';
+  else {
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>مشتری</th><th>معرفی‌شده‌ها</th><th>امتیاز هدیه معرفی</th><th>امتیاز خرج‌شده</th><th>قابل استفاده</th></tr></thead><tbody>';
+    refRows.forEach((r) => { h += '<tr><td><a href="#/customers/' + r.c.id + '">' + esc(r.c.name) + '</a></td><td>' + (r.kids.length ? r.kids.map((k) => esc(k.name)).join('، ') : '—') + '</td><td>' + faNum(r.c.clubBonus || 0) + '</td><td>' + faNum(r.c.clubRedeemed || 0) + '</td><td><strong>' + faNum(clubAvailablePoints(r.c.id)) + '</strong></td></tr>'; });
+    h += '</tbody></table></div>';
+  }
+  h += '</div></section>';
+  setTimeout(() => {
+    const btn = $('#club-save-settings');
+    if (btn) btn.addEventListener('click', () => {
+      const pv = Math.max(1, Math.floor(parseInt($('#club-pointvalue').value, 10) || 0) || 1000);
+      const rb = Math.max(0, Math.floor(parseInt($('#club-refbonus').value, 10) || 0));
+      state.clubSettings = { pointValueToman: pv, referralBonusPoints: rb };
+      saveState(); toast('تنظیمات امتیاز باشگاه ذخیره شد');
+    });
+  }, 0);
   return h;
 }
 
