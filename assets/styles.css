@@ -257,7 +257,7 @@ textarea.inp { resize: vertical; line-height: 1.8; }
 .form-sec { margin: 18px 0 8px; }
 .form-sec h3 { margin-bottom: 12px; }
 .form-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 16px; }
-.fieldset { border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 16px 0; }
+.fieldset { border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin: 16px 0; min-width: 0; }
 .fieldset legend { font-weight: 700; font-size: 14px; padding: 0 8px; }
 .check-row { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 500; padding: 7px 0; cursor: pointer; }
 .check-row.big { padding: 11px 4px; border-bottom: 1px dashed var(--border); align-items: flex-start; }
@@ -1130,6 +1130,8 @@ body.side-collapsed .side-promo { display: none; }
 .appbar-search:focus-within { border-color: var(--primary2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary2) 20%, transparent); }
 .appbar-search .ic { width: 19px; height: 19px; color: var(--muted); flex: none; }
 .appbar-search input { flex: 1; min-width: 0; border: none; background: none; outline: none; font: inherit; font-size: 13.5px; color: var(--text); }
+.appbar-start, .appbar-end, .appbar-brand, .appbar-search { min-width: 0; }
+.appbar-brand .js-shop-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-results {
   position: absolute; top: calc(100% + 8px); inset-inline: 0; z-index: 170;
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
@@ -1395,6 +1397,83 @@ body.side-collapsed .side-promo { display: none; }
   .inv2-tablewrap .inv2-table { min-width: 580px; }
   .inv2-tablewrap .inv2-table th:first-child, .inv2-tablewrap .inv2-table td:first-child { border-top-right-radius: 0; }
 }
+
+/* جلوگیری از بادکردن چیدمان تنظیمات قالب روی موبایل (min-content فیلدست/گرید) */
+#invoiceTplForm .form-grid > *, .inv2-boxes > *, .inv2-sidecol, .inv2-bottom > *, .inv2-side2, .inv2-signs > * { min-width: 0; }
+.tpl-preview-frame { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; min-width: 0; background: var(--surface2); border: 1px dashed var(--border); border-radius: 14px; padding: 14px; }
+@media (max-width: 640px) { .tpl-preview-frame { padding: 8px; border-radius: 10px; } }
+
+/* ---------- انتخاب طرح فاکتور ---------- */
+.tpl-style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.tpl-style-card { position: relative; border: 1.5px solid var(--border); background: var(--surface); border-radius: 14px; padding: 10px; cursor: pointer; font: inherit; color: var(--text); display: flex; flex-direction: column; gap: 7px; text-align: right; width: 100%; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.tpl-style-card:hover { transform: translateY(-1px); border-color: var(--primary); }
+.tpl-style-card.active { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary2)33; }
+.tpl-style-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tpl-style-card strong { font-size: 13.5px; }
+.tpl-style-card small { color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+.tpl-style-check { position: absolute; top: 8px; inset-inline-start: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; display: none; align-items: center; justify-content: center; pointer-events: none; }
+.tpl-style-card.active .tpl-style-check { display: flex; }
+.tpl-style-check .ic { width: 13px; height: 13px; }
+.tpl-mock { display: block; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; pointer-events: none; }
+.tpl-mock .m-banner { display: block; height: 15px; }
+.tpl-mock .m-body { display: flex; flex-direction: column; gap: 4px; padding: 7px 8px 9px; }
+.tpl-mock .m-pill { display: block; width: 46%; height: 6px; border-radius: 99px; margin: 0 auto 2px; }
+.tpl-mock .m-line { display: block; height: 5px; border-radius: 3px; background: #e5e7eb; }
+.tpl-mock .m-line.short { width: 58%; }
+.tpl-mock .m-tbl { display: block; height: 13px; border-radius: 3px; margin-top: 2px; }
+.tpl-mock .m-foot { display: block; height: 8px; }
+.tpl-mock--classic .m-banner { height: 19px; background: #27845D url('hero-farm.jpg') center/cover no-repeat; }
+.tpl-mock--classic .m-pill, .tpl-mock--classic .m-tbl { background: #153F32; }
+.tpl-mock--classic .m-foot { background: linear-gradient(90deg, #153F32, #27845D); }
+.tpl-mock--modern .m-banner { height: 4px; background: linear-gradient(90deg, var(--ip2, #153F32), var(--is2, #27845D)); }
+.tpl-mock--modern .m-pill { background: #fff; border: 1.5px solid var(--primary); height: 7px; }
+.tpl-mock--modern .m-tbl { background: #e8edf2; border-top: 2px solid var(--primary); border-radius: 0 0 3px 3px; }
+.tpl-mock--modern .m-foot { background: #eef2f0; }
+.tpl-mock--dark .m-banner { background: linear-gradient(135deg, #111827, #374151); border-bottom: 2px solid #B45309; }
+.tpl-mock--dark .m-pill { background: #B45309; border-radius: 3px; }
+.tpl-mock--dark .m-tbl { background: #1F2937; border-radius: 2px; }
+.tpl-mock--dark .m-foot { background: linear-gradient(90deg, #1F2937, #B45309); }
+.tpl-mock--ocean .m-banner { background: linear-gradient(90deg, #1D4ED8, #0284C7); }
+.tpl-mock--ocean .m-pill { background: #1D4ED8; border-radius: 2px; }
+.tpl-mock--ocean .m-tbl { background: #1D4ED8; border-radius: 1px; }
+.tpl-mock--ocean .m-foot { background: linear-gradient(90deg, #1D4ED8, #0284C7); }
+
+/* ---------- طرح‌های فاکتور ---------- */
+.inv2--modern { border-radius: 10px; border-color: #e5e7eb; box-shadow: 0 6px 24px rgba(15,23,42,.08); }
+.inv2--modern .inv2-banner { height: 8px; background: linear-gradient(90deg, var(--ip), var(--is)); }
+.inv2--modern .inv2-logo { border-radius: 8px; }
+.inv2--modern .inv2-title-pill { background: #fff; color: var(--ip); border: 1.5px solid var(--ip); border-radius: 8px; box-shadow: none; }
+.inv2--modern .inv2-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; }
+.inv2--modern .inv2-row { border-bottom-color: #eef2f7; }
+.inv2--modern .inv2-table th { background: #fff; color: var(--ip); border-bottom: 2px solid var(--ip); }
+.inv2--modern .inv2-table td { border-bottom-color: #eef2f7; }
+.inv2--modern .inv2-table tbody tr:nth-child(even) td { background: #fff; }
+.inv2--modern .inv2-totals { border: 1px solid #e5e7eb; border-radius: 8px; }
+.inv2--modern .inv2-totals > div { border-bottom-color: #eef2f7; }
+.inv2--modern .inv2-sign { border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.inv2--dark { border-radius: 6px; border-color: #E7C46A; box-shadow: 0 10px 30px rgba(31,41,55,.18); }
+.inv2--dark .inv2-banner { background: linear-gradient(135deg, #111827, #1f2937 55%, #374151); border-bottom: 3px solid var(--is); }
+.inv2--dark .inv2-logo { border-radius: 6px; }
+.inv2--dark .inv2-title-pill { background: linear-gradient(90deg, #92400E, #B45309); border-radius: 6px; box-shadow: 0 4px 12px rgba(180,83,9,.35); }
+.inv2--dark .inv2-box { background: #FFFBEB; border-color: #E7C46A; border-radius: 6px; }
+.inv2--dark .inv2-row { border-bottom-color: #f3e5c3; }
+.inv2--dark .inv2-table th { background: #111827; }
+.inv2--dark .inv2-table td { border-bottom-color: #f0e2bd; }
+.inv2--dark .inv2-table tbody tr:nth-child(even) td { background: #FFFBEB; }
+.inv2--dark .inv2-totals { border-color: #E7C46A; border-radius: 6px; }
+.inv2--dark .inv2-sign { border-color: #E7C46A; border-radius: 6px; }
+.inv2--dark .inv2-foot { background: linear-gradient(90deg, #111827, #92400E); }
+.inv2--ocean { border-radius: 4px; border-color: #bfdbfe; box-shadow: 0 8px 24px rgba(29,78,216,.12); }
+.inv2--ocean .inv2-banner { background: linear-gradient(90deg, #1D4ED8, #0284C7); border-bottom: 4px solid #38BDF8; }
+.inv2--ocean .inv2-logo { border-radius: 4px; }
+.inv2--ocean .inv2-title-pill { border-radius: 4px; }
+.inv2--ocean .inv2-box { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 4px; }
+.inv2--ocean .inv2-row { border-bottom-color: #DBEAFE; }
+.inv2--ocean .inv2-table th { background: linear-gradient(90deg, #1D4ED8, #0284C7); }
+.inv2--ocean .inv2-table td { border-bottom-color: #DBEAFE; }
+.inv2--ocean .inv2-table tbody tr:nth-child(even) td { background: #EFF6FF; }
+.inv2--ocean .inv2-totals { border-color: #BFDBFE; border-radius: 4px; }
+.inv2--ocean .inv2-sign { border-color: #BFDBFE; border-radius: 4px; }
 
 /* ===== فاز ۴: پس‌زمینه محیطی، عمق شیشه‌ای و حرکت ===== */
 body {

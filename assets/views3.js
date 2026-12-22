@@ -386,6 +386,12 @@ function viewInvoiceTemplate() {
     h += '<button type="button" class="chip' + (t.type === tp ? ' active' : '') + '" data-tpltype="' + tp + '">' + tp + '</button>';
   });
   h += '<input type="hidden" id="tpl-type" value="' + esc(t.type) + '"></div></fieldset>';
+  const curStyle = invoiceStyleKey(t);
+  h += '<fieldset class="fieldset"><legend>طرح فاکتور</legend><div class="tpl-style-grid" id="tplStyleCards">';
+  INVOICE_STYLES.forEach((s) => {
+    h += '<button type="button" class="tpl-style-card' + (curStyle === s.key ? ' active' : '') + '" data-tplstyle="' + s.key + '" aria-pressed="' + (curStyle === s.key) + '"><span class="tpl-mock tpl-mock--' + s.key + '"><span class="m-banner"></span><span class="m-body"><span class="m-pill"></span><span class="m-line"></span><span class="m-line short"></span><span class="m-tbl"></span><span class="m-foot"></span></span></span><strong>' + s.name + '</strong><small>' + s.desc + '</small><span class="tpl-style-check">' + icon('check') + '</span></button>';
+  });
+  h += '<input type="hidden" id="tpl-style" value="' + curStyle + '"></div><p class="hint">در طرح‌های «تیره لوکس» و «سازمانی آبی»، پالت رنگ اختصاصی طرح اعمال می‌شود؛ در دو طرح دیگر، رنگ‌های سفارشی بخش «قالب چاپ» استفاده می‌شوند.</p></fieldset>';
   h += '<fieldset class="fieldset"><legend>اطلاعات فروشگاه</legend>' + shopFieldsHTML('tpl', state.shop) + logoUploadHTML('tpl') + '</fieldset>';
   h += '<fieldset class="fieldset"><legend>متن‌ها</legend><div class="form-grid">';
   h += '<label class="fld"><span>متن بالای فاکتور</span><input id="tpl-headerText" class="inp" value="' + esc(t.headerText) + '" placeholder="مثلاً: به نام خدا"></label>';
@@ -403,7 +409,7 @@ function viewInvoiceTemplate() {
   h += '<label class="fld"><span>رنگ اصلی</span><span class="color-row"><input type="color" id="tpl-primary-color" class="color-swatch" value="' + esc(t.primary) + '"><input id="tpl-primary" class="inp" dir="ltr" value="' + esc(t.primary) + '"></span></label>';
   h += '<label class="fld"><span>رنگ فرعی</span><span class="color-row"><input type="color" id="tpl-secondary-color" class="color-swatch" value="' + esc(t.secondary) + '"><input id="tpl-secondary" class="inp" dir="ltr" value="' + esc(t.secondary) + '"></span></label>';
   h += '</div></fieldset>';
-  h += '<fieldset class="fieldset"><legend>پیش‌نمایش سربرگ فاکتور</legend><div id="tplPreview"></div></fieldset>';
+  h += '<fieldset class="fieldset"><legend>پیش‌نمایش زنده فاکتور</legend><div class="tpl-preview-frame"><div id="tplPreview"></div></div></fieldset>';
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('save') + ' ذخیره قالب</button><button type="button" class="btn btn-ghost" id="tplFactory">' + icon('refresh') + ' بازنشانی به پیش‌فرض سامانه</button></div>';
   h += '<div class="dirty-bar" id="tplDirtyBar"><span id="tplDirtyText">همه تغییرات ذخیره شده است</span><span class="dirty-actions"><button type="button" class="btn btn-ghost btn-sm" id="tplRevert">' + icon('refresh') + ' بازگشت به حالت پیش‌فرض</button><button type="submit" class="btn btn-primary btn-sm">' + icon('save') + ' ذخیره تغییرات</button></span></div>';
   h += '</form>';
@@ -413,7 +419,7 @@ function viewInvoiceTemplate() {
 function tplFromForm() {
   const colorOk = (v, fb) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : fb);
   return {
-    type: $('#tpl-type').value, headerText: $('#tpl-headerText').value, footerText: $('#tpl-footerText').value, terms: $('#tpl-terms').value,
+    type: $('#tpl-type').value, style: $('#tpl-style').value, headerText: $('#tpl-headerText').value, footerText: $('#tpl-footerText').value, terms: $('#tpl-terms').value,
     showLogo: $('#tpl-showLogo').checked, showBarcode: $('#tpl-showBarcode').checked, showSignature: $('#tpl-showSignature').checked,
     showStamp: $('#tpl-showStamp').checked, amountInWords: $('#tpl-amountInWords').checked,
     paper: $('#tpl-paper').value, orientation: $('#tpl-orientation').value,
@@ -447,6 +453,16 @@ function bindInvoiceTemplate() {
     hex.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(hex.value)) col.value = hex.value; });
     col.addEventListener('input', () => { hex.value = col.value; });
   });
+  const syncStyleCards = () => {
+    const cur = $('#tpl-style').value;
+    $$('#tplStyleCards .tpl-style-card').forEach((c2) => { const on = c2.dataset.tplstyle === cur; c2.classList.toggle('active', on); c2.setAttribute('aria-pressed', on); });
+  };
+  $('#tplStyleCards').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tplstyle]'); if (!b) return;
+    $('#tpl-style').value = b.dataset.tplstyle;
+    syncStyleCards();
+    renderPreview();
+  });
   form.addEventListener('input', renderPreview);
   $('#tplRevert').addEventListener('click', () => { render(); });
   $('#tplFactory').addEventListener('click', async () => {
@@ -454,6 +470,8 @@ function bindInvoiceTemplate() {
     if (!ok) return;
     $('#tpl-type').value = 'فاکتور فروش';
     $$('#tplTypeChips .chip').forEach((c2) => c2.classList.toggle('active', c2.dataset.tpltype === 'فاکتور فروش'));
+    $('#tpl-style').value = 'classic';
+    syncStyleCards();
     $('#tpl-headerText').value = ''; $('#tpl-footerText').value = 'با تشکر از خرید شما'; $('#tpl-terms').value = '';
     $('#tpl-showLogo').checked = true; $('#tpl-showBarcode').checked = true; $('#tpl-showSignature').checked = true; $('#tpl-showStamp').checked = false; $('#tpl-amountInWords').checked = true;
     $('#tpl-paper').value = 'A4'; $('#tpl-orientation').value = 'عمودی';
