@@ -629,13 +629,23 @@ function bindSaleForm() {
 /* ---------- جزئیات و چاپ فاکتور ---------- */
 /* ---------- چاپ حرفه‌ای فاکتور (فروش/خرید/برگشت) ---------- */
 function inv2Row(label, value) { return value ? '<div class="inv2-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>' : ''; }
+/* طرح‌های قابل انتخاب فاکتور (کلید style در state.invoiceTemplate) */
+const INVOICE_STYLES = [
+  { key: 'classic', name: 'کلاسیک', desc: 'نوار عکس مزرعه و قاب‌های سبز؛ طرح پیش‌فرض سامانه' },
+  { key: 'modern', name: 'مدرن مینیمال', desc: 'نوار باریک رنگی، قاب‌های سفید و جدول روشن و خلوت' },
+  { key: 'dark', name: 'تیره لوکس', desc: 'سربرگ تیره با لهجه طلایی و قاب‌های کرم گرم' },
+  { key: 'ocean', name: 'سازمانی آبی', desc: 'پالت آبی شرکتی با گوشه‌های تیز و رسمی' },
+];
+function invoiceStyleKey(tpl) { return INVOICE_STYLES.some((s) => s.key === (tpl && tpl.style)) ? tpl.style : 'classic'; }
 function invoicePrintHTML(o, tplIn, shopIn) {
   const tpl = tplIn || state.invoiceTemplate || {};
   const shop = shopIn || state.shop || {};
   const slogan = (tpl.headerText && String(tpl.headerText).trim()) || 'کشاورزی موفق، آینده‌ای سبزتر';
   const footSlogan = (tpl.footerText && String(tpl.footerText).trim() && String(tpl.footerText).trim() !== 'با تشکر از خرید شما') ? String(tpl.footerText).trim() : 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
   const logo = shop.logoData ? shop.logoData : 'assets/logo-saren.jpg';
-  let h = '<div class="inv2" style="--ip:' + esc(tpl.primary || '#153F32') + ';--is:' + esc(tpl.secondary || '#27845D') + '">';
+  const styleKey = invoiceStyleKey(tpl);
+  const pal = styleKey === 'dark' ? ['#1F2937', '#B45309'] : styleKey === 'ocean' ? ['#1D4ED8', '#0284C7'] : null;
+  let h = '<div class="inv2 inv2--' + styleKey + '" style="--ip:' + esc(pal ? pal[0] : (tpl.primary || '#153F32')) + ';--is:' + esc(pal ? pal[1] : (tpl.secondary || '#27845D')) + '">';
   h += '<div class="inv2-banner"></div>';
   h += '<div class="inv2-pad">';
   h += '<div class="inv2-headrow"><div class="inv2-brand">' + (tpl.showLogo === false ? '' : '<img class="inv2-logo" src="' + logo + '" alt="">') + '<div><strong class="inv2-name">' + esc(shop.name || 'فروشگاه') + '</strong><small>شرکت پخش نهاده‌های کشاورزی</small></div></div><span class="inv2-slogan">' + esc(slogan) + '</span></div>';

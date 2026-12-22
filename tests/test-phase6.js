@@ -66,7 +66,8 @@ async function nav(page, hash) {
   ok('app boots online', await waitBoot(page));
   const swState = await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
-    const cacheName = 'saren-pwa-v13';
+    const cacheNames = (await caches.keys()).filter((k) => k.startsWith('saren-pwa-')).sort();
+    const cacheName = cacheNames[cacheNames.length - 1] || 'saren-pwa-v13';
     const cache = await caches.open(cacheName).catch(() => null);
     const keys = cache ? (await cache.keys()).map((r) => new URL(r.url).pathname) : [];
     return {
@@ -80,7 +81,7 @@ async function nav(page, hash) {
   });
   console.log('sw:', JSON.stringify(swState));
   ok('service worker active', swState.hasSW === true);
-  ok('v13 cache created with shell assets', swState.cacheNamePresent && swState.precachedJS >= 9 && swState.hasCSS && swState.hasHero);
+  ok('pwa cache created with shell assets', swState.cacheNamePresent && swState.precachedJS >= 9 && swState.hasCSS && swState.hasHero);
   ok('webfonts precached', swState.hasFont === true);
 
   // ۲) فونت آنلاین از همین دامنه
