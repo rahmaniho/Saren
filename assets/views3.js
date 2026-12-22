@@ -208,9 +208,14 @@ function viewAppearance() {
   let h = backLink('#/settings', 'تنظیمات / عمومی');
   h += pageHead('ظاهر و واحد پول', 'تم، واحد پول و شیوه نمایش اعداد');
   h += '<form id="appearanceForm" class="card form-card">';
-  h += '<fieldset class="fieldset"><legend>تم برنامه</legend><div class="radio-row">';
-  h += '<label class="radio-card"><input type="radio" name="ap-theme" value="light"' + (state.appearance.theme !== 'dark' ? ' checked' : '') + '><span><strong>روشن</strong><small>ظاهر پیش‌فرض عکس‌های مرجع</small></span></label>';
-  h += '<label class="radio-card"><input type="radio" name="ap-theme" value="dark"' + (state.appearance.theme === 'dark' ? ' checked' : '') + '><span><strong>تیره</strong><small>مناسب محیط کم‌نور انبار</small></span></label>';
+  h += '<fieldset class="fieldset"><legend>تم برنامه</legend><div class="ap-theme-grid" id="apThemeGrid">';
+  APP_THEMES.forEach((t) => {
+    const active = (state.appearance.theme || 'light') === t.key;
+    h += '<button type="button" class="ap-theme-card' + (active ? ' active' : '') + '" data-theme-key="' + t.key + '" aria-pressed="' + (active ? 'true' : 'false') + '">'
+      + '<span class="ap-mock" style="--m1:' + t.bar[0] + ';--m2:' + t.bar[1] + '"><span class="ap-mock-main"></span><span class="ap-mock-side"></span></span>'
+      + '<strong>' + t.name + '</strong><small>' + t.sub + '</small>'
+      + '<span class="ap-theme-check">' + icon('check') + '</span></button>';
+  });
   h += '</div></fieldset>';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>واحد پول</span><select id="ap-currency" class="inp"><option' + (state.appearance.currency === 'تومان' ? ' selected' : '') + '>تومان</option><option' + (state.appearance.currency === 'ریال' ? ' selected' : '') + '>ریال</option></select></label>';
@@ -222,6 +227,21 @@ function viewAppearance() {
 }
 function bindAppearance() {
   const form = $('#appearanceForm'); if (!form) return;
+  let selectedTheme = (state.appearance && state.appearance.theme) || 'light';
+  const grid = $('#apThemeGrid');
+  if (grid) {
+    grid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-theme-key]');
+      if (!card) return;
+      selectedTheme = card.dataset.themeKey;
+      $$('#apThemeGrid .ap-theme-card').forEach((c) => {
+        const on = c === card;
+        c.classList.toggle('active', on);
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      applyTheme(selectedTheme);
+    });
+  }
   const upd = () => {
     const cur = $('#ap-currency').value;
     const el = $('#ap-preview');
@@ -230,7 +250,7 @@ function bindAppearance() {
   form.addEventListener('input', upd); upd();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    state.appearance.theme = (document.querySelector('input[name="ap-theme"]:checked') || {}).value || 'light';
+    state.appearance.theme = selectedTheme || 'light';
     state.appearance.currency = $('#ap-currency').value;
     state.appearance.persianDigits = $('#ap-digits').checked;
     saveState();
