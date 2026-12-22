@@ -631,3 +631,41 @@ function restorePreRestoreState() {
   location.reload();
   return true;
 }
+
+/* ================= هش رمز عبور و PIN (PBKDF2 نمک‌دار با WebCrypto) =================
+   قالب ذخیره: pbkdf2$<تعداد تکرار>$<نمک base64>$<هش base64>
+   مقدارهای قدیمیِ متن ساده هنگام تأیید موفق، شفاف به هش ارتقا می‌یابند. */
+const SECRET_HASH_PREFIX = 'pbkdf2$';
+const SECRET_HASH_ITER = 150000;
+const DEFAULT_LOCK_PIN_HASH = 'pbkdf2$150000$GG+HWsbMn+Po/ngfrCvyqw==$EiH1/sT4fE1rW+SmYUXukehKmSrY8Pj5pvC0B1p8bUk=';
+const DEFAULT_USER_PASS_HASH = 'pbkdf2$150000$G+UJNmLBijDY7tEjokEvww==$K017yfSaG4IFDm+iz69h2JkkrbeA1mHSFW6vJ7Arjw8=';
+function isHashedSecret(v) { return typeof v === 'string' && v.indexOf(SECRET_HASH_PREFIX) === 0; }
+function _secretSubtle() { try { return !!(window.crypto && window.crypto.subtle); } catch (e) { return false; } }
+async function hashSecret(pw) {
+  const s2 = String(pw == null ? '' : pw);
+  if (!_secretSubtle()) return s2; /* محیط بدون WebCrypto: پس‌رفت به رفتار قبلی */
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const mat = await crypto.subtle.importKey('raw', new TextEncoder().encode(s2), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: SECRET_HASH_ITER, hash: 'SHA-256' }, mat, 256);
+  return SECRET_HASH_PREFIX + SECRET_HASH_ITER + '$' + _b64encode(salt) + '$' + _b64encode(new Uint8Array(bits));
+}
+async function verifySecret(input, stored) {
+  const v = String(input == null ? '' : input);
+  const s2 = String(stored == null ? '' : stored);
+  if (!isHashedSecret(s2)) return v === s2; /* مقدار قدیمی متن ساده */
+  if (!_secretSubtle()) return false;
+  const parts = s2.split('$');
+  if (parts.length !== 4) return false;
+  const iter = parseInt(parts[1], 10) || SECRET_HASH_ITER;
+  try {
+    const salt = _b64decode(parts[2]);
+    const mat = await crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, mat, 256);
+    const got = _b64encode(new Uint8Array(bits));
+    const exp = parts[3];
+    if (got.length !== exp.length) return false;
+    let diff = 0;
+    for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ exp.charCodeAt(i);
+    return diff === 0;
+  } catch (e) { return false; }
+}
