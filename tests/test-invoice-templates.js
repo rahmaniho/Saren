@@ -14,7 +14,7 @@ const chromium = require('@sparticuz/chromium');
 const ROOT = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const A4_PRINTABLE_PX = Math.round((297 - 16) / 25.4 * 96); // ۱۰۶۲px با مارجین ۸mm
-const STYLES = ['classic', 'modern', 'dark', 'ocean'];
+const STYLES = ['classic', 'modern', 'dark', 'ocean', 'ref'];
 
 let pass = 0, fail = 0;
 const pageErrors = [];
@@ -85,7 +85,7 @@ async function nav(page, hash) {
     hiddenStyle: (document.querySelector('#tpl-style') || {}).value || '',
   }));
   console.log('desktop template page:', JSON.stringify(desk));
-  ok('desktop: 4 style cards shown', desk.cards === 4, JSON.stringify(desk));
+  ok(STYLES.length + ' style cards shown', desk.cards === STYLES.length, JSON.stringify(desk));
   ok('desktop: preview frame present', desk.frame === true);
   ok('desktop: no horizontal overflow (long shop name)', desk.sw <= desk.iw + 1, JSON.stringify(desk));
 
@@ -104,6 +104,24 @@ async function nav(page, hash) {
     }, key);
     ok('pick style "' + key + '" updates live preview', !!r && r.cls.indexOf('inv2--' + key) >= 0 && r.hidden === key && r.active === key, JSON.stringify(r));
   }
+
+  // --- طرح نمونه مرجع: ساختار شبیه نمونهٔ ارسالی ---
+  const refInfo = await page.evaluate(() => {
+    document.querySelector('[data-tplstyle="ref"]').click();
+    const inv = document.querySelector('#tplPreview .inv2--ref');
+    const ths = Array.from(document.querySelectorAll('#tplPreview .inv2r-table th')).map((t) => t.textContent.trim());
+    return {
+      isRef: !!inv,
+      frame: !!document.querySelector('#tplPreview .inv2r-frame'),
+      badge: (document.querySelector('#tplPreview .inv2r-badge') || {}).textContent || '',
+      ths: ths,
+      wordsBox: !!document.querySelector('#tplPreview .inv2r-words'),
+      grand: (document.querySelector('#tplPreview .inv2r-grand span') || {}).textContent || '',
+    };
+  });
+  ok('ref style: framed layout with amount-in-words dashed box', refInfo.isRef && refInfo.frame && refInfo.wordsBox, JSON.stringify(refInfo));
+  ok('ref style: item table matches sample columns (no brand column)', refInfo.ths.indexOf('شرح کالا / خدمت') >= 0 && refInfo.ths.join(' ').indexOf('برند') === -1, JSON.stringify(refInfo.ths));
+  ok('ref style: grand total bar present', refInfo.grand.indexOf('قابل پرداخت') >= 0, refInfo.grand);
 
   // --- ذخیره و ماندگاری پس از ریلود ---
   await page.evaluate(() => { document.querySelector('[data-tplstyle="ocean"]').click(); });
@@ -136,7 +154,7 @@ async function nav(page, hash) {
   console.log('mobile390 template page:', JSON.stringify(mob));
   ok('mobile: layout viewport stays 390 (no blowout)', mob.iw === 390, JSON.stringify(mob));
   ok('mobile: no horizontal overflow', mob.sw <= mob.iw + 1, JSON.stringify(mob));
-  ok('mobile: style picker + preview frame render', mob.frame && mob.cards === 4, JSON.stringify(mob));
+  ok('mobile: style picker + preview frame render', mob.frame && mob.cards === STYLES.length, JSON.stringify(mob));
   await client.send('Emulation.clearDeviceMetricsOverride');
   await page.setViewport({ width: 794, height: 1123 });
 
@@ -181,6 +199,19 @@ async function nav(page, hash) {
   ok('A5 print: boxes stay side-by-side (no mobile stacking in print)', a5.boxesDir === 'row', JSON.stringify(a5));
   ok('A5 print: 15-item invoice fits one page (auto zoom-fit)', a5.h > 0 && a5.h <= A5_PRINTABLE_PX, JSON.stringify(a5));
   ok('amount in words has no duplicated "تومان تومان"', a5.words.indexOf('تومان تومان') === -1, a5.words);
+  // طرح نمونه روی A5 هم تک‌صفحه فیت می‌شود
+  await page.evaluate(() => { state.invoiceTemplate.style = 'ref'; saveState(); });
+  await nav(page, '#/dashboard');
+  await nav(page, '#/sales/' + ids.sale15Id + '/print');
+  const a5r = await page.evaluate(() => {
+    printInvoice();
+    window.dispatchEvent(new Event('beforeprint'));
+    const el = document.querySelector('.inv2');
+    const out = { cls: el ? el.className : '', h: el ? Math.round(el.getBoundingClientRect().height) : -1 };
+    window.dispatchEvent(new Event('afterprint'));
+    return out;
+  });
+  ok('A5 print: ref style also fits one page', a5r.cls.indexOf('inv2--ref') >= 0 && a5r.h > 0 && a5r.h <= A5_PRINTABLE_PX, 'A5 ref: ' + JSON.stringify(a5r));
   await page.emulateMediaType('screen');
 
   console.log('\nPAGE ERRORS:', pageErrors.length ? pageErrors.join(' | ') : 'none');
