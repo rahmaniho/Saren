@@ -626,139 +626,8 @@ function bindSaleForm() {
   updateSaleTotals();
 }
 
-/* ---------- جزئیات و چاپ فاکتور ---------- */
-/* ---------- چاپ حرفه‌ای فاکتور (فروش/خرید/برگشت) ---------- */
-function inv2Row(label, value) { return value ? '<div class="inv2-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>' : ''; }
-/* طرح‌های قابل انتخاب فاکتور (کلید style در state.invoiceTemplate) */
-const INVOICE_STYLES = [
-  { key: 'classic', name: 'کلاسیک', desc: 'نوار عکس مزرعه و قاب‌های سبز؛ طرح پیش‌فرض سامانه' },
-  { key: 'modern', name: 'مدرن مینیمال', desc: 'نوار باریک رنگی، قاب‌های سفید و جدول روشن و خلوت' },
-  { key: 'dark', name: 'تیره لوکس', desc: 'سربرگ تیره با لهجه طلایی و قاب‌های کرم گرم' },
-  { key: 'ocean', name: 'سازمانی آبی', desc: 'پالت آبی شرکتی با گوشه‌های تیز و رسمی' },
-  { key: 'ref', name: 'نمونه مرجع', desc: 'چیدمان رسمی و مینیمال شبیه نمونهٔ ارسالی؛ قاب صفحه، جعبه‌های کرم و جدول تمیز' },
-];
-function invoiceStyleKey(tpl) { return INVOICE_STYLES.some((s) => s.key === (tpl && tpl.style)) ? tpl.style : 'classic'; }
-function invoicePrintHTML(o, tplIn, shopIn) {
-  const tpl = tplIn || state.invoiceTemplate || {};
-  const shop = shopIn || state.shop || {};
-  const slogan = (tpl.headerText && String(tpl.headerText).trim()) || 'کشاورزی موفق، آینده‌ای سبزتر';
-  const footSlogan = (tpl.footerText && String(tpl.footerText).trim() && String(tpl.footerText).trim() !== 'با تشکر از خرید شما') ? String(tpl.footerText).trim() : 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
-  const logo = shop.logoData ? shop.logoData : 'assets/logo-saren.jpg';
-  const styleKey = invoiceStyleKey(tpl);
-  if (styleKey === 'ref') return invoiceRefHTML(o, tpl, shop);
-  const pal = styleKey === 'dark' ? ['#1F2937', '#B45309'] : styleKey === 'ocean' ? ['#1D4ED8', '#0284C7'] : null;
-  let h = '<div class="inv2 inv2--' + styleKey + '" style="--ip:' + esc(pal ? pal[0] : (tpl.primary || '#153F32')) + ';--is:' + esc(pal ? pal[1] : (tpl.secondary || '#27845D')) + '">';
-  h += '<div class="inv2-banner"></div>';
-  h += '<div class="inv2-pad">';
-  h += '<div class="inv2-headrow"><div class="inv2-brand">' + (tpl.showLogo === false ? '' : '<img class="inv2-logo" src="' + logo + '" alt="">') + '<div><strong class="inv2-name">' + esc(shop.name || 'فروشگاه') + '</strong><small>شرکت پخش نهاده‌های کشاورزی</small></div></div><span class="inv2-slogan">' + esc(slogan) + '</span></div>';
-  h += '<div class="inv2-titlewrap"><span class="inv2-title-pill">' + esc(o.kindTitle) + '</span></div>';
-  if (o.refBox) h += o.refBox;
-  h += '<div class="inv2-boxes"><div class="inv2-box"><h4>' + icon('store') + ' ' + esc(o.sellerTitle) + '</h4>' + o.seller.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
-  h += '<div class="inv2-sidecol"><div class="inv2-box inv2-meta">' + o.meta.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
-  h += '<div class="inv2-box"><h4>' + icon('user') + ' ' + esc(o.buyerTitle) + '</h4>' + o.buyer.rows.map((r) => inv2Row(r[0], r[1])).join('') + '</div></div></div>';
-  h += '<div class="inv2-tablewrap"><table class="inv2-table"><thead><tr><th class="c">ردیف</th><th>شرح کالا</th><th>برند / شرکت تولیدکننده</th><th class="c">تعداد</th><th class="c">واحد</th><th class="num">قیمت واحد (تومان)</th><th class="num">مبلغ کل (تومان)</th></tr></thead><tbody>';
-  o.rows.forEach((r, idx) => {
-    h += '<tr><td class="c">' + faNum(idx + 1) + '</td><td><strong>' + esc(r.name) + '</strong>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</td><td>' + esc(r.brand || '—') + '</td><td class="c">' + faNum(r.qty) + '</td><td class="c">' + esc(r.unit || '') + '</td><td class="num">' + faNum(r.price) + '</td><td class="num">' + faNum(r.qty * r.price) + '</td></tr>';
-  });
-  h += '</tbody></table></div>';
-  const c = o.calc;
-  h += '<div class="inv2-bottom"><div class="inv2-side2">';
-  if (tpl.amountInWords !== false) h += '<div class="inv2-box"><h4>مبلغ به حروف</h4><p class="inv2-words">' + esc(amountWords(c.total)) + '</p></div>';
-  if (o.paymentRows && o.paymentRows.length) h += '<div class="inv2-box"><h4>' + icon('card') + ' اطلاعات پرداخت</h4>' + o.paymentRows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
-  if (o.paidBox) h += o.paidBox;
-  if (tpl.showBarcode) h += '<div class="inv2-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
-  h += '</div>';
-  h += '<div class="inv2-totals">';
-  h += '<div><span>جمع کالا و خدمات</span><b>' + faNum(c.sub) + '</b></div>';
-  if (c.discount > 0) h += '<div><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + '</b></div>';
-  h += '<div><span>مبلغ مشمول مالیات</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + '</b></div>';
-  h += '<div><span>مالیات بر ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪)') + '</span><b>' + faNum(c.vat) + '</b></div>';
-  if (c.shipping > 0) h += '<div><span>هزینه حمل</span><b>' + faNum(c.shipping) + '</b></div>';
-  h += '<div class="inv2-grand"><span>مبلغ نهایی قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
-  h += '</div></div>';
-  if (tpl.showSignature !== false || tpl.showStamp) {
-    h += '<div class="inv2-signs">';
-    h += '<div class="inv2-sign"><span>مهر و امضای ' + esc(o.signSeller) + '</span>' + (tpl.showStamp ? '<div class="inv2-stamp"><span>' + esc(shop.name || '') + '</span></div>' : '') + '</div>';
-    h += '<div class="inv2-sign"><span>مهر و امضای ' + esc(o.signBuyer) + '</span></div>';
-    h += '</div>';
-  }
-  if (o.terms && o.terms.length) {
-    h += '<div class="inv2-box inv2-termsbox"><h4>' + icon('doc') + ' ' + esc(o.termsTitle || 'توضیحات و شرایط') + '</h4><ol>' + o.terms.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>';
-  }
-  h += '</div>';
-  h += '<div class="inv2-foot"><div class="inv2-foot-txt"><span>' + esc(footSlogan) + '</span></div><div class="inv2-foot-con">';
-  if (shop.email) h += '<span dir="ltr">' + icon('mail') + ' ' + esc(shop.email) + '</span>';
-  if (shop.phone) h += '<span dir="ltr">' + icon('phone') + ' ' + esc(shop.phone) + '</span>';
-  h += '</div></div>';
-  h += '</div>';
-  return h;
-}
-function invoiceRefHTML(o, tpl, shop) {
-  const logo = shop.logoData ? shop.logoData : 'assets/logo-saren.jpg';
-  const c = o.calc;
-  const moneyFa = (v) => faNum(v) + ' تومان';
-  const partyRows = (rows) => (rows || []).map((r) => r[1] ? '<div class="inv2r-prow"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>' : '').join('');
-  const partyTitle = (t) => esc(String(t || '').replace(/^مشخصات /, ''));
-  let h = '<div class="inv2 inv2--ref" style="--ip:' + esc(tpl.primary || '#153F32') + ';--is:' + esc(tpl.secondary || '#27845D') + '"><div class="inv2r-frame">';
-  h += '<div class="inv2r-head"><div class="inv2r-brand">';
-  if (tpl.showLogo !== false) h += '<img class="inv2r-logo" src="' + esc(logo) + '" alt="">';
-  h += '<div class="inv2r-brandtx"><strong>' + esc(shop.name || 'فروشگاه') + '</strong>';
-  if (shop.address) h += '<span>' + esc(shop.address) + '</span>';
-  if (shop.phone) h += '<span>' + esc(shop.phone) + '</span>';
-  h += '</div></div>';
-  h += '<div class="inv2r-doc"><span class="inv2r-badge">' + esc(o.kindTitle) + '</span><div class="inv2r-meta">';
-  (o.meta || []).forEach((r, i) => { h += '<div' + (i === 0 ? ' class="inv2r-num"' : '') + '><span>' + esc(i === 0 ? 'شماره' : r[0]) + ':</span> <b>' + esc(r[1]) + '</b></div>'; });
-  if (o.status) h += '<div><span>وضعیت:</span> <b>' + esc(o.status) + '</b></div>';
-  h += '</div></div></div>';
-  if (o.refBox) h += o.refBox;
-  const buyerTitle = String(o.buyerTitle || '').replace(/^مشخصات /, '') + (o.buyerType ? ' (' + o.buyerType + ')' : '');
-  h += '<div class="inv2r-parties"><div class="inv2r-party"><h4>' + partyTitle(o.sellerTitle) + '</h4>' + partyRows(o.seller.rows) + '</div><div class="inv2r-party"><h4>' + esc(buyerTitle) + '</h4>' + partyRows(o.buyer.rows) + '</div></div>';
-  h += '<div class="inv2r-tablewrap"><table class="inv2r-table"><thead><tr><th class="c" style="width:46px">ردیف</th><th>شرح کالا / خدمت</th><th class="c" style="width:66px">تعداد</th><th class="c" style="width:74px">واحد</th><th style="width:132px">قیمت واحد (تومان)</th><th style="width:132px">مبلغ کل (تومان)</th></tr></thead><tbody>';
-  o.rows.forEach((r, idx) => {
-    const sub = [r.brand, r.sub].filter(Boolean).join(' · ');
-    h += '<tr><td class="c">' + faNum(idx + 1) + '</td><td>' + esc(r.name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</td><td class="c">' + faNum(r.qty) + '</td><td class="c">' + esc(r.unit || '') + '</td><td>' + faNum(r.price) + '</td><td>' + faNum(r.qty * r.price) + '</td></tr>';
-  });
-  h += '</tbody></table></div>';
-  h += '<div class="inv2r-bottom">';
-  h += '<div class="inv2r-side">';
-  if (tpl.amountInWords !== false) h += '<div class="inv2r-words"><span>مبلغ قابل پرداخت به حروف:</span> <b>' + esc(amountWords(c.total)) + '</b></div>';
-  if (tpl.showBarcode) h += '<div class="inv2-barcode inv2r-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
-  h += '</div>';
-  h += '<div class="inv2r-totals">';
-  const trow = (label, val, bold) => '<div class="inv2r-trow' + (bold ? ' b' : '') + '"><span>' + esc(label) + '</span><b>' + val + '</b></div>';
-  h += trow('جمع کل اقلام', moneyFa(c.sub));
-  if (c.discount > 0) h += trow('تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : ''), '− ' + moneyFa(c.discount));
-  h += trow('مبلغ مشمول مالیات', moneyFa(Math.max(c.sub - c.discount, 0)));
-  h += trow('مالیات بر ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪)'), moneyFa(c.vat));
-  if (c.shipping > 0) h += trow('هزینه حمل', moneyFa(c.shipping));
-  h += trow('مبلغ خالص', moneyFa(c.total), true);
-  h += '<div class="inv2r-grand"><span>مبلغ قابل پرداخت</span><b>' + moneyFa(c.total) + '</b></div>';
-  h += '</div></div>';
-  const payRows = [].concat(o.paidRows || [], o.paymentRows || []);
-  if (payRows.length) h += '<div class="inv2r-cream"><div class="inv2r-cream-t">شرایط پرداخت:</div><div class="inv2r-payrows">' + partyRows(payRows) + '</div></div>';
-  if (o.terms && o.terms.length) h += '<div class="inv2r-cream"><div class="inv2r-cream-t">' + esc(o.termsTitle || 'شروط و ملاحظات') + ':</div><p class="inv2r-terms">' + esc(o.terms.join(' ')) + '</p></div>';
-  if (o.note) h += '<div class="inv2r-cream"><div class="inv2r-cream-t">توضیحات:</div><span class="inv2r-notebox">' + esc(o.note) + '</span></div>';
-  if (tpl.showSignature !== false || tpl.showStamp) {
-    h += '<div class="inv2r-signs">';
-    h += '<div class="inv2r-sign seller">';
-    if (tpl.showLogo !== false) h += '<img class="inv2r-sign-logo" src="' + esc(logo) + '" alt="">';
-    h += '<span class="inv2r-sign-line"></span><span class="inv2r-sign-lbl ctr">' + esc('مهر و امضای ' + o.signSeller) + '</span>';
-    if (tpl.showStamp) h += '<div class="inv2-stamp inv2r-stamp"><span>' + esc(shop.name || '') + '</span></div>';
-    h += '</div>';
-    h += '<div class="inv2r-sign"><span class="inv2r-sign-lbl lft">' + esc('مهر و امضای ' + o.signBuyer) + '</span><span class="inv2r-sign-line"></span></div>';
-    h += '</div>';
-  }
-  const footParts = [];
-  if (o.validityText) footParts.push(o.validityText);
-  const ft = tpl.footerText ? String(tpl.footerText).trim() : '';
-  if (ft && ft !== 'با تشکر از خرید شما') footParts.push(ft);
-  if (shop.name) footParts.push(shop.name);
-  footParts.push(o.kindTitle + ' شماره ' + ((o.meta && o.meta[0] && o.meta[0][1]) || ''));
-  h += '<div class="inv2r-foot">' + esc(footParts.filter(Boolean).join(' — ')) + '</div>';
-  h += '</div></div>';
-  return h;
-}
-function inv2Terms(tpl, defaults) {
+/* ---------- سیستم چاپ فاکتور (طرح مرجع؛ A4/A5 و صفحه‌بندی خودکار) ---------- */
+function invTerms(tpl, defaults) {
   const t = (tpl && tpl.terms ? String(tpl.terms) : '').trim();
   if (t) return t.split('\n').map((x) => x.trim().replace(/^\d+[.)]\s*/, '')).filter(Boolean);
   return defaults;
@@ -767,9 +636,11 @@ function shopRows(shop) {
   shop = shop || state.shop || {};
   return [['نام شرکت', shop.name], ['شناسه ملی', shop.nationalId], ['شماره اقتصادی', shop.econCode], ['نشانی', shop.address], ['تلفن', shop.phone]];
 }
-function invoiceDocHTML(sale, tpl, shop) {
+function invpRow(label, value) { return value ? '<div class="invp-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>' : ''; }
+function invoiceDocData(sale, tpl, shop) {
   tpl = tpl || state.invoiceTemplate;
   shop = shop || state.shop;
+  if (!sale) return null;
   const c = saleCalc(sale);
   const cust = sale.customerId ? findCustomer(sale.customerId) : sale._customer;
   const isReturn = sale.kind === 'return';
@@ -782,37 +653,39 @@ function invoiceDocHTML(sale, tpl, shop) {
     const sub = [allocTxt, p && p.registrationNo ? 'شماره ثبت: ' + p.registrationNo : ''].filter(Boolean).join(' | ');
     return { name: i.name || (p && p.name) || 'کالا', sub: sub, brand: sup ? sup.name : ((p && p.category) || ''), qty: i.qty, unit: i.unit || (p && p.unit) || '', price: i.unitPrice || 0 };
   });
-  let refBox = '';
+  let refHTML = '';
   if (isReturn) {
     const extraNote = sale.note && !(orig && sale.note === 'برگشت از فروش فاکتور ' + orig.number) ? ' — ' + esc(sale.note) : '';
-    refBox = '<div class="inv2-refbox">' + icon('undo') + '<span>این سند، <strong>برگشت از فاکتور فروش شماره ' + esc(orig ? orig.number : (sale.refSaleId || '—')) + '</strong>' + (orig ? ' مورخ ' + fmtDate(orig.date) : '') + ' است' + (sale.reason ? ' — علت برگشت: <strong>' + esc(sale.reason) + '</strong>' : '') + extraNote + '</span></div>';
+    refHTML = '<div class="invp-refbox">' + icon('undo') + '<span>این سند، <strong>برگشت از فاکتور فروش شماره ' + esc(orig ? orig.number : (sale.refSaleId || '—')) + '</strong>' + (orig ? ' مورخ ' + fmtDate(orig.date) : '') + ' است' + (sale.reason ? ' — علت برگشت: <strong>' + esc(sale.reason) + '</strong>' : '') + extraNote + '</span></div>';
   }
   const bank = (state.banks && state.banks[0]) || null;
-  return invoicePrintHTML({
+  const sheba = bank ? (bank.sheba || bank.shaba || bank.iban || '') : '';
+  const paymentRows = bank ? [['نام بانک', bank.bankName || bank.name], ['شماره حساب', bank.accountNo], sheba ? ['شماره شبا', sheba] : null, ['نام صاحب حساب', shop.name || '']].filter(Boolean) : [];
+  return {
     kindTitle: isReturn ? 'برگشت از فروش' : (sale.status === 'پیش‌فاکتور' ? 'پیش‌فاکتور' : (tpl.type || 'فاکتور فروش')),
     sellerTitle: 'مشخصات فروشنده', buyerTitle: 'مشخصات خریدار',
-    seller: { rows: shopRows(shop) },
-    buyer: { rows: cust ? [['نام', cust.name], ['شناسه ملی', cust.nationalId], ['تلفن', cust.mobile], ['نشانی', [cust.city, cust.address].filter(Boolean).join('، ')]] : [] },
+    sellerRows: shopRows(shop),
+    buyerRows: cust ? [['نام', cust.name], ['شناسه ملی', cust.nationalId], ['تلفن', cust.mobile], ['نشانی', [cust.city, cust.address].filter(Boolean).join('، ')]] : [],
+    buyerName: cust ? cust.name : '',
     meta: [['شماره فاکتور', sale.number], ['تاریخ صدور', fmtDate(sale.date)], sale.dueDate && !isReturn ? ['تاریخ اعتبار / سررسید', fmtDate(sale.dueDate)] : null].filter(Boolean),
     rows: rows,
     calc: { sub: c.sub, discount: c.discount, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, total: c.total },
-    paymentRows: bank ? [['نام بانک', bank.bankName || bank.name], ['شماره حساب', bank.accountNo], ['نام صاحب حساب', shop.name || '']] : [],
-    paidBox: paid > 0 ? '<div class="inv2-box"><h4>' + icon('banknote') + ' وضعیت پرداخت</h4>' + inv2Row('پرداخت‌شده', money(paid)) + (c.total - paid > 0 && !isReturn ? inv2Row('مانده', money(c.total - paid)) : '') + '</div>' : '',
+    paymentRows: paymentRows,
     paidRows: paid > 0 ? [['پرداخت‌شده', money(paid)]].concat(c.total - paid > 0 && !isReturn ? [['مانده قابل پرداخت', money(c.total - paid)]] : []) : [],
     status: sale.status || '',
-    buyerType: cust && cust.type ? cust.type : '',
     note: isReturn ? '' : (sale.note || ''),
-    validityText: sale.dueDate && !isReturn ? 'این ' + (sale.status === 'پیش‌فاکتور' ? 'پیش‌فاکتور' : 'فاکتور') + ' تا تاریخ ' + fmtDate(sale.dueDate) + ' اعتبار دارد و پس از آن اطلاعات قیمت و موجودی ممکن است تغییر کند.' : '',
+    validityText: sale.dueDate && !isReturn ? 'این ' + (sale.status === 'پیش‌فاکتور' ? 'پیش‌فاکتور' : 'فاکتور') + ' تا تاریخ ' + fmtDate(sale.dueDate) + ' اعتبار دارد؛ پس از آن قیمت و موجودی ممکن است تغییر کند.' : '',
     barcodeNo: sale.number,
     termsTitle: 'توضیحات و شرایط فروش',
-    terms: inv2Terms(tpl, ['قیمت‌های مندرج در فاکتور صرفاً برای این فاکتور و تاریخ صدور آن معتبر است.', 'تحویل کالا پس از تأیید پرداخت و هماهنگی با خریدار انجام می‌شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
+    terms: invTerms(tpl, ['قیمت‌های مندرج در فاکتور صرفاً برای این فاکتور و تاریخ صدور آن معتبر است.', 'تحویل کالا پس از تأیید پرداخت و هماهنگی با خریدار انجام می‌شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
     signSeller: 'فروشنده', signBuyer: 'خریدار',
-    refBox: refBox,
-  }, tpl, shop);
+    refHTML: refHTML,
+  };
 }
-function purchaseDocHTML(pur, tpl, shop) {
+function purchaseDocData(pur, tpl, shop) {
   tpl = tpl || state.invoiceTemplate;
   shop = shop || state.shop;
+  if (!pur) return null;
   const c = purchaseCalc(pur);
   const sup = findSupplier(pur.supplierId);
   const rows = (pur.items || []).map((i) => {
@@ -820,42 +693,252 @@ function purchaseDocHTML(pur, tpl, shop) {
     const sub = [i.batchNo ? 'بچ ' + i.batchNo : '', i.expiryDate ? 'انقضاء ' + fmtDate(i.expiryDate) : ''].filter(Boolean).join(' | ');
     return { name: i.name || (p && p.name) || '', sub: sub, brand: sup ? sup.name : ((p && p.category) || ''), qty: i.qty, unit: i.unit || (p && p.unit) || '', price: i.unitPrice || 0 };
   });
-  return invoicePrintHTML({
+  return {
     kindTitle: 'رسید خرید',
     sellerTitle: 'مشخصات فروشنده (تأمین‌کننده)', buyerTitle: 'مشخصات خریدار',
-    seller: { rows: sup ? [['نام شرکت', sup.name], ['تلفن', sup.mobile], ['مسئول تماس', sup.contact], ['نشانی', sup.address]] : [] },
-    buyer: { rows: shopRows(shop) },
+    sellerRows: sup ? [['نام شرکت', sup.name], ['تلفن', sup.mobile], ['مسئول تماس', sup.contact], ['نشانی', sup.address]] : [],
+    buyerRows: shopRows(shop),
+    buyerName: sup ? sup.name : '',
     meta: [['شماره خرید', pur.number], ['شماره فاکتور تأمین‌کننده', pur.supplierInvoice], ['تاریخ خرید', fmtDate(pur.date)]].filter((r) => r[1]),
     rows: rows,
     calc: { sub: c.goods, discount: 0, clubDiscount: 0, vat: c.vat, vatRate: pur.vatRate == null ? 10 : pur.vatRate, vatApplies: true, shipping: c.shipping, total: c.total },
-    paymentRows: [], paidBox: '', paidRows: [],
+    paymentRows: [], paidRows: [],
     status: pur.status || '',
     note: pur.note || '',
     validityText: '',
     barcodeNo: pur.number,
     termsTitle: 'توضیحات و شرایط خرید',
-    terms: inv2Terms(tpl, ['کالاها پس از کنترل کیفی و تطابق با حواله، تحویل انبار می‌شوند.', 'مغایرت در تعداد یا کیفیت کالا حداکثر ظرف ۴۸ ساعت از زمان تحویل اعلام شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
+    terms: invTerms(tpl, ['کالاها پس از کنترل کیفی و تطابق با حواله، تحویل انبار می‌شوند.', 'مغایرت در تعداد یا کیفیت کالا حداکثر ظرف ۴۸ ساعت از زمان تحویل اعلام شود.', 'هرگونه مرجوعی کالا منوط به شرایط شرکت می‌باشد.']),
     signSeller: 'فروشنده (تأمین‌کننده)', signBuyer: 'خریدار',
-    refBox: '',
-  }, tpl, shop);
+    refHTML: '',
+  };
+}
+function invpDims(paperIn, orientIn) {
+  const paper = paperIn === 'A5' ? 'A5' : 'A4';
+  const land = orientIn === 'افقی';
+  const wh = paper === 'A5' ? [148, 210] : [210, 297];
+  const pw = land ? wh[1] : wh[0];
+  const ph = land ? wh[0] : wh[1];
+  const mar = paper === 'A5' ? 4 : 8;
+  return { paper: paper, land: land, key: paper.toLowerCase() + (land ? 'l' : ''), mar: mar, wMm: pw - mar * 2 - 1, hMm: ph - mar * 2 - 2, sizeCss: paper + (land ? ' landscape' : ' portrait') };
+}
+function invpBannerHTML(o, tpl, shop, logo) {
+  const slogan = (tpl.headerText && String(tpl.headerText).trim()) || 'کشاورزی موفق، آینده‌ای سبزتر';
+  let h = '<div class="invp-banner"><div class="invp-banner-txt">';
+  if (tpl.showLogo !== false) h += '<img class="invp-logo" src="' + esc(logo) + '" alt="">';
+  h += '<div class="invp-brandtx"><small>شرکت پخش نهاده‌های کشاورزی</small><strong>' + esc(shop.name || 'فروشگاه') + '</strong><span>عرضه کننده انواع کود، سم و بذر</span><em class="invp-ribbon">' + esc(slogan) + '</em></div>';
+  h += '</div><svg class="invp-wave" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0,12 C28,1 72,1 100,12 L100,12 L0,12 Z"></path></svg></div>';
+  return h;
+}
+function invpTitleHTML(o) { return '<div class="invp-titlewrap"><span class="invp-title-pill">' + esc(o.kindTitle) + '</span></div>'; }
+function invpPartnersHTML(o) {
+  let h = '<div class="invp-partners">';
+  h += '<div class="invp-box invp-box--party"><h4>' + icon('store') + ' ' + esc(o.sellerTitle) + '</h4>' + o.sellerRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
+  h += '<div class="invp-sidecol">';
+  h += '<div class="invp-box invp-box--meta">' + o.meta.map((r) => invpRow(r[0], r[1])).join('') + (o.status ? invpRow('وضعیت', o.status) : '') + '</div>';
+  h += '<div class="invp-box invp-box--party"><h4>' + icon('user') + ' ' + esc(o.buyerTitle) + '</h4>' + o.buyerRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
+  h += '</div></div>';
+  return h;
+}
+function invpTableHTML(o, idxs) {
+  let h = '<table class="invp-table"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"></colgroup>';
+  h += '<thead><tr><th class="c">ردیف</th><th>شرح کالا</th><th>برند / شرکت تولیدکننده</th><th class="c">تعداد</th><th class="c">واحد</th><th class="num">قیمت واحد (تومان)</th><th class="num">مبلغ کل (تومان)</th></tr></thead><tbody>';
+  if (!idxs.length) h += '<tr><td colspan="7" class="c invp-empty">قلم‌ی ثبت نشده است</td></tr>';
+  idxs.forEach((ri) => {
+    const r = o.rows[ri];
+    h += '<tr><td class="c">' + faNum(ri + 1) + '</td><td><strong>' + esc(r.name) + '</strong>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</td><td>' + esc(r.brand || '—') + '</td><td class="c">' + faNum(r.qty) + '</td><td class="c">' + esc(r.unit || '') + '</td><td class="num">' + faNum(r.price) + '</td><td class="num">' + faNum(r.qty * r.price) + '</td></tr>';
+  });
+  h += '</tbody></table>';
+  return h;
+}
+function invpBottomHTML(o, tpl, shop) {
+  const c = o.calc;
+  let side = '';
+  if (tpl.amountInWords !== false) side += '<div class="invp-box invp-box--words"><h4>مبلغ به حروف</h4><p class="invp-words">' + esc(amountWords(c.total)) + '</p></div>';
+  if (o.paymentRows && o.paymentRows.length) side += '<div class="invp-box invp-box--pay"><h4>' + icon('card') + ' اطلاعات پرداخت</h4>' + o.paymentRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
+  if (o.paidRows && o.paidRows.length) side += '<div class="invp-box"><h4>' + icon('banknote') + ' وضعیت پرداخت</h4>' + o.paidRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
+  const termsList = (o.validityText ? [o.validityText] : []).concat(o.terms || []);
+  if (termsList.length) side += '<div class="invp-box"><h4>' + icon('doc') + ' ' + esc(o.termsTitle || 'توضیحات و شرایط فروش') + '</h4><ol class="invp-terms">' + termsList.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>';
+  if (o.note) side += '<div class="invp-box"><h4>' + icon('doc') + ' توضیحات</h4><p class="invp-note">' + esc(o.note) + '</p></div>';
+  let main = '<div class="invp-totals">';
+  main += '<div><span>جمع کالا و خدمات</span><b>' + faNum(c.sub) + '</b></div>';
+  if (c.discount > 0) main += '<div><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + '</b></div>';
+  main += '<div><span>مبلغ مشمول مالیات</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + '</b></div>';
+  main += '<div><span>مالیات بر ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪)') + '</span><b>' + faNum(c.vat) + '</b></div>';
+  if (c.shipping > 0) main += '<div><span>هزینه حمل</span><b>' + faNum(c.shipping) + '</b></div>';
+  main += '<div class="invp-grand"><span>مبلغ نهایی قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
+  main += '</div>';
+  if (tpl.showSignature !== false || tpl.showStamp) {
+    main += '<div class="invp-signs">';
+    main += '<div class="invp-sign"><span>مهر و امضای ' + esc(o.signSeller) + '</span>' + (tpl.showStamp ? '<div class="invp-stamp"><span>' + esc(shop.name || '') + '</span></div>' : '') + '</div>';
+    main += '<div class="invp-sign"><span>مهر و امضای ' + esc(o.signBuyer) + '</span></div>';
+    main += '</div>';
+  }
+  if (tpl.showBarcode) main += '<div class="invp-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
+  return '<div class="invp-bottom"><div class="invp-bside">' + side + '</div><div class="invp-bmain">' + main + '</div></div>';
+}
+function invpFootHTML(o, tpl, shop) {
+  const ft = tpl.footerText ? String(tpl.footerText).trim() : '';
+  const slogan = ft && ft !== 'با تشکر از خرید شما' ? ft : 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
+  let h = '<div class="invp-foot"><div class="invp-foot-slogan">' + esc(slogan) + '</div><div class="invp-foot-con">';
+  if (shop.phone) h += '<span>' + icon('phone') + ' ' + esc(shop.phone) + '</span>';
+  if (shop.address) h += '<span class="invp-foot-addr">' + icon('pin') + ' ' + esc(shop.address) + '</span>';
+  if (shop.email) h += '<span dir="ltr">' + icon('mail') + ' ' + esc(shop.email) + '</span>';
+  h += '</div></div>';
+  return h;
+}
+function invpContHeadHTML(o, tpl, shop, logo, pageIdx, pageCount) {
+  const num = (o.meta && o.meta[0] && o.meta[0][1]) || '';
+  let h = '<div class="invp-conthead">';
+  if (tpl.showLogo !== false) h += '<img class="invp-contlogo" src="' + esc(logo) + '" alt="">';
+  h += '<div class="invp-conttx"><strong>' + esc(shop.name || '') + '</strong><small>ادامه ' + esc(o.kindTitle) + ' — شماره ' + esc(num) + (o.buyerName ? ' — خریدار: ' + esc(o.buyerName) : '') + '</small></div>';
+  h += '<span class="invp-pagebadge">صفحه ' + faNum(pageIdx + 1) + ' از ' + faNum(pageCount) + '</span>';
+  h += '</div>';
+  return h;
+}
+function invpSheetOpen(tpl, dims) {
+  return '<section class="invp-sheet invp--' + dims.key + '" style="--ip:' + esc(tpl.primary || '#153F32') + ';--is:' + esc(tpl.secondary || '#27845D') + '">';
+}
+function buildInvoiceSheets(mount, o, tpl, shop, override) {
+  if (!mount || !o) return 0;
+  tpl = tpl || state.invoiceTemplate || {};
+  shop = shop || state.shop || {};
+  const dims = invpDims(override && override.paper, override && override.orient);
+  const logo = shop.logoData ? shop.logoData : 'assets/logo-saren.jpg';
+  const MM = 96 / 25.4;
+  const usableH = dims.hMm * MM;
+  const allIdx = o.rows.map((r, i) => i);
+  const probe = document.createElement('div');
+  probe.className = 'invp-sheet invp--' + dims.key + ' invp-probe';
+  probe.style.cssText = 'width:' + dims.wMm + 'mm;--ip:' + esc(tpl.primary || '#153F32') + ';--is:' + esc(tpl.secondary || '#27845D');
+  document.body.appendChild(probe);
+  const mb = (el) => {
+    if (!el) return 0;
+    const cs = getComputedStyle(el);
+    return el.offsetHeight + parseFloat(cs.marginTop || 0) + parseFloat(cs.marginBottom || 0);
+  };
+  const setProbe = (html) => { probe.innerHTML = html; };
+  const q = (sel) => probe.querySelector(sel);
+  /* اندازه‌گیری بلوک‌های ثابت صفحه اول */
+  setProbe(invpBannerHTML(o, tpl, shop, logo) + '<div class="invp-pad">' + invpTitleHTML(o) + (o.refHTML || '') + invpPartnersHTML(o) + '</div>' + invpFootHTML(o, tpl, shop));
+  const padCs = getComputedStyle(q('.invp-pad'));
+  const padExtra = parseFloat(padCs.paddingTop || 0) + parseFloat(padCs.paddingBottom || 0);
+  const firstFixed = mb(q('.invp-banner')) + (mb(q('.invp-titlewrap')) + mb(q('.invp-refbox')) + mb(q('.invp-partners'))) + padExtra;
+  const footH = mb(q('.invp-foot'));
+  /* اندازه‌گیری جدول و ارتفاع هر ردیف */
+  setProbe('<div class="invp-pad">' + invpTableHTML(o, allIdx) + '</div>');
+  const theadH = mb(q('.invp-table thead'));
+  const rowHs = [...probe.querySelectorAll('.invp-table tbody tr')].map((tr) => tr.offsetHeight);
+  /* اندازه‌گیری سربرگ ادامه و یادداشت ادامه */
+  setProbe('<div class="invp-pad">' + invpContHeadHTML(o, tpl, shop, logo, 1, 2) + '<div class="invp-contnote">ادامه اقلام در صفحه بعد …</div></div>');
+  const contBoth = mb(q('.invp-conthead')) + mb(q('.invp-contnote'));
+  const contHeadH = mb(q('.invp-conthead'));
+  const noteH = Math.max(0, contBoth - contHeadH);
+  /* اندازه‌گیری بلوک پایانی (جمع‌بندی و امضاها) */
+  setProbe('<div class="invp-pad">' + invpBottomHTML(o, tpl, shop) + '</div>');
+  const bottomH = mb(q('.invp-bottom'));
+  probe.remove();
+  const SAFETY = 6;
+  const capFirst = Math.max(60, usableH - firstFixed - theadH - footH - SAFETY);
+  const capCont = Math.max(60, usableH - contHeadH - theadH - footH - noteH - SAFETY);
+  const rH = (ri) => rowHs[ri] || 30;
+  /* صفحه‌بندی متوازن: صفحه‌ها به‌ترتیب پر می‌شوند؛ اگر همه ردیف‌ها در صفحه جاری جا شدند
+     ولی بلوک پایانی جا نشد، ردیف‌های انتهایی به صفحه بعد برگردانده می‌شوند. */
+  let pages = [];
+  let idx = 0;
+  while (idx < allIdx.length) {
+    const pi = pages.length;
+    const capFull = pi === 0 ? capFirst : capCont;
+    let remH = 0;
+    for (let k = idx; k < allIdx.length; k++) remH += rH(allIdx[k]);
+    if (remH + bottomH <= capFull) { pages.push(allIdx.slice(idx)); idx = allIdx.length; break; }
+    let take = [];
+    let th = 0;
+    while (idx < allIdx.length) {
+      const ri = allIdx[idx];
+      if (take.length && th + rH(ri) > capFull) break;
+      take.push(ri);
+      th += rH(ri);
+      idx++;
+    }
+    while (take.length && idx >= allIdx.length && th + bottomH > capFull && (take.length > 1 || pi > 0)) {
+      const m = take.pop();
+      th -= rH(m);
+      idx--;
+    }
+    pages.push(take);
+  }
+  if (!pages.length) pages = [[]];
+  const total = pages.length;
+  let html = '';
+  pages.forEach((idxs, pi) => {
+    const isLast = pi === total - 1;
+    html += invpSheetOpen(tpl, dims);
+    if (pi === 0) html += invpBannerHTML(o, tpl, shop, logo) + '<div class="invp-pad">' + invpTitleHTML(o) + (o.refHTML || '') + invpPartnersHTML(o);
+    else html += '<div class="invp-pad">' + invpContHeadHTML(o, tpl, shop, logo, pi, total);
+    html += invpTableHTML(o, idxs);
+    if (isLast) html += invpBottomHTML(o, tpl, shop);
+    else html += '<div class="invp-contnote">ادامه اقلام در صفحه بعد …</div>';
+    html += '</div>' + invpFootHTML(o, tpl, shop) + '</section>';
+  });
+  mount.innerHTML = html;
+  return total;
+}
+function invpPrintControlsHTML(tpl) {
+  const paper = tpl && tpl.paper === 'A5' ? 'A5' : 'A4';
+  const orient = tpl && tpl.orientation === 'افقی' ? 'افقی' : 'عمودی';
+  let h = '<div class="card invp-controls no-print"><div class="invp-ctl-group"><span class="invp-ctl-lbl">اندازه کاغذ:</span>';
+  h += ['A4', 'A5'].map((p) => '<button type="button" class="chip invp-paper-chip' + (paper === p ? ' active' : '') + '" data-invp-paper="' + p + '">' + p + '</button>').join('');
+  h += '</div><div class="invp-ctl-group"><span class="invp-ctl-lbl">جهت:</span>';
+  h += ['عمودی', 'افقی'].map((p) => '<button type="button" class="chip invp-orient-chip' + (orient === p ? ' active' : '') + '" data-invp-orient="' + p + '">' + p + '</button>').join('');
+  h += '</div><span id="invpPageInfo" class="invp-pageinfo"></span>';
+  h += '<button type="button" class="btn btn-primary" data-action="print-invoice">' + icon('printer') + ' چاپ / دانلود PDF</button></div>';
+  return h;
+}
+function bindInvoicePrint(kind, id) {
+  const mount = $('#invpMount'); if (!mount) return;
+  const tpl = state.invoiceTemplate || {};
+  const data = kind === 'sale' ? invoiceDocData(findSale(id), tpl, state.shop) : purchaseDocData(state.purchases.find((x) => x.id === id), tpl, state.shop);
+  if (!data) return;
+  let paper = tpl.paper === 'A5' ? 'A5' : 'A4';
+  let orient = tpl.orientation === 'افقی' ? 'افقی' : 'عمودی';
+  const render = () => {
+    ui.invPaper = paper; ui.invOrient = orient;
+    let n = 0;
+    try { n = buildInvoiceSheets(mount, data, tpl, state.shop, { paper: paper, orient: orient }); } catch (e) { console.error(e); }
+    const info = $('#invpPageInfo');
+    if (info) info.textContent = n > 1 ? (faNum(n) + ' صفحه — چندصفحه‌ای') : 'تک‌صفحه‌ای';
+    $$('.invp-paper-chip').forEach((c) => c.classList.toggle('active', c.dataset.invpPaper === paper));
+    $$('.invp-orient-chip').forEach((c) => c.classList.toggle('active', c.dataset.invpOrient === orient));
+  };
+  const ctr = $('.invp-controls');
+  if (ctr) ctr.addEventListener('click', (e) => {
+    const p = e.target.closest('[data-invp-paper]');
+    const orr = e.target.closest('[data-invp-orient]');
+    if (p) { paper = p.dataset.invpPaper; render(); return; }
+    if (orr) { orient = orr.dataset.invpOrient; render(); }
+  });
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
+  else render();
 }
 function viewPurchasePrint(id) {
   const p = state.purchases.find((x) => x.id === id);
   if (!p) return emptyState('doc', 'خرید یافت نشد', 'این خرید وجود ندارد.');
   const tpl = state.invoiceTemplate;
   let h = backLink('#/purchases/' + id, 'بازگشت به خرید');
-  h += pageHead('پیش‌نمایش چاپ رسید خرید ' + p.number, 'قالب چاپ از تنظیمات قالب فاکتور می‌آید: ' + tpl.paper + ' — ' + tpl.orientation, '<button class="btn btn-primary no-print" data-action="print-invoice">' + icon('printer') + ' چاپ / PDF</button>');
-  h += '<div id="printArea">' + purchaseDocHTML(p, tpl, state.shop) + '</div>';
+  h += pageHead('پیش‌نمایش چاپ رسید خرید ' + p.number, 'اندازه کاغذ و جهت را انتخاب کنید؛ تعداد صفحات پیش از چاپ نمایش داده می‌شود.');
+  h += invpPrintControlsHTML(tpl);
+  h += '<div id="printArea" class="invp-scroll"><div id="invpMount" class="invp-mount"><p class="muted center">در حال آماده‌سازی پیش‌نمایش…</p></div></div>';
   return h;
 }
-
 function viewSalePrint(id) {
   const s = findSale(id);
   if (!s) return emptyState('doc', 'فاکتور یافت نشد', 'این فاکتور وجود ندارد.');
   const tpl = state.invoiceTemplate;
   let h = backLink('#/sales/' + id, 'بازگشت به فاکتور');
-  h += pageHead('پیش‌نمایش چاپ فاکتور ' + s.number, 'قالب چاپ از تنظیمات قالب فاکتور می‌آید: ' + tpl.paper + ' — ' + tpl.orientation, '<button class="btn btn-primary no-print" data-action="print-invoice">' + icon('printer') + ' چاپ / PDF</button>');
-  h += '<div id="printArea">' + invoiceDocHTML(s, tpl, state.shop) + '</div>';
+  h += pageHead('پیش‌نمایش چاپ فاکتور ' + s.number, 'اندازه کاغذ و جهت را انتخاب کنید؛ تعداد صفحات پیش از چاپ نمایش داده می‌شود.');
+  h += invpPrintControlsHTML(tpl);
+  h += '<div id="printArea" class="invp-scroll"><div id="invpMount" class="invp-mount"><p class="muted center">در حال آماده‌سازی پیش‌نمایش…</p></div></div>';
   return h;
 }
 function viewSaleDetail(id) {

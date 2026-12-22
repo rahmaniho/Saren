@@ -244,7 +244,7 @@ function seedState() {
     appearance: { theme: 'light', currency: 'تومان', persianDigits: true },
     dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },
     warehouse: { windowDays: 30, safetyDays: 3, coverDays: 14, defaultLeadDays: 7 },
-    invoiceTemplate: { type: 'فاکتور فروش', style: 'classic', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#153F32', secondary: '#27845D' },
+    invoiceTemplate: { type: 'فاکتور فروش', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#153F32', secondary: '#27845D' },
     products: [], customers: [], suppliers: [], sales: [], purchases: [], receipts: [], expenses: [], journal: [],
     banks: [], partners: [],
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
