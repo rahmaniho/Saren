@@ -250,14 +250,34 @@ function render() {
 }
 
 /* ============ پوسته ============ */
-function applyTheme() {
-  document.documentElement.dataset.theme = (state.appearance && state.appearance.theme) || 'light';
+const APP_THEMES = [
+  { key: 'glass-green', name: 'Glass Green', sub: 'شیشه‌ای سبز', mode: 'dark', meta: '#0A1A12', bar: ['#34D399', '#0A6B48'] },
+  { key: 'bento-grid', name: 'Bento Grid', sub: 'شبکه‌ای مدرن', mode: 'dark', meta: '#0C1210', bar: ['#22C55E', '#14532D'] },
+  { key: 'minimal', name: 'Minimal', sub: 'مینیمال روشن', mode: 'light', meta: '#EDEDEF', bar: ['#D4D4D8', '#9AA3AD'] },
+  { key: 'classic', name: 'Classic', sub: 'کلاسیک شرکتی', mode: 'light', meta: '#1E3A5F', bar: ['#2B5AA6', '#1E3A5F'] },
+  { key: 'neumorphism', name: 'Neumorphism', sub: 'نرم و برجسته', mode: 'light', meta: '#E7E9EC', bar: ['#8E9BB0', '#54677D'] },
+  { key: 'dark-premium', name: 'Dark Premium', sub: 'تیره لوکس', mode: 'dark', meta: '#0A0A0C', bar: ['#C9A24B', '#6B5518'] },
+  { key: 'swiss-modern', name: 'Swiss Modern', sub: 'هندسی', mode: 'light', meta: '#FFFFFF', bar: ['#BDBDBD', '#3D3D3D'] },
+  { key: 'botanical', name: 'Botanical', sub: 'طبیعت کشاورزی', mode: 'light', meta: '#52796F', bar: ['#9DBE9B', '#52796F'] },
+  { key: 'light', name: 'روشن', sub: 'Light • پیش‌فرض برنامه', mode: 'light', meta: '#153F32', bar: ['#27845D', '#153F32'] },
+  { key: 'dark', name: 'تیره', sub: 'Dark • مناسب محیط کم‌نور', mode: 'dark', meta: '#101C18', bar: ['#63B889', '#0E241A'] },
+];
+function themeDef(key) {
+  const k = key || 'light';
+  for (let i = 0; i < APP_THEMES.length; i++) if (APP_THEMES[i].key === k) return APP_THEMES[i];
+  return APP_THEMES[8];
+}
+function applyTheme(previewKey) {
+  const def = themeDef(previewKey || (state.appearance && state.appearance.theme) || 'light');
+  const root = document.documentElement;
+  root.dataset.theme = def.key;
+  root.dataset.mode = def.mode;
   try {
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#101C18' : '#153F32');
+    if (meta) meta.setAttribute('content', def.meta);
   } catch (e) { void e; }
   const btn = $('#themeBtn');
-  if (btn) btn.innerHTML = icon((state.appearance && state.appearance.theme === 'dark') ? 'sun' : 'moon');
+  if (btn) btn.innerHTML = icon(def.mode === 'dark' ? 'sun' : 'moon');
 }
 function renderShell(activeNav) {
   // نام فروشگاه و کاربر
@@ -298,7 +318,7 @@ document.addEventListener('click', async (e) => {
   switch (act) {
     case 'theme': {
       if (!state.appearance || typeof state.appearance !== 'object') state.appearance = { theme: 'light', currency: 'تومان', persianDigits: true };
-      state.appearance.theme = state.appearance.theme === 'dark' ? 'light' : 'dark';
+      state.appearance.theme = themeDef(state.appearance.theme).mode === 'dark' ? 'light' : 'dark';
       saveState(); applyTheme();
       break;
     }
