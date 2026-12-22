@@ -1,3 +1,9 @@
+/* فونت وزیرمتن — خودمیزبان (woff2) تا آفلاین هم دقیقاً همین تایپوگرافی باشد */
+@font-face { font-family: Vazirmatn; src: url('fonts/Vazirmatn-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Vazirmatn; src: url('fonts/Vazirmatn-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Vazirmatn; src: url('fonts/Vazirmatn-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Vazirmatn; src: url('fonts/Vazirmatn-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Vazirmatn; src: url('fonts/Vazirmatn-ExtraBold.woff2') format('woff2'); font-weight: 800; font-display: swap; }
 /* Saren — استایل برنامه (زبان طراحی برگرفته از اسکرین‌شات‌های مرجع: کارت‌های گرد، سبز 16a34a/22c55e) */
 :root {
   --bg: #F5F7F4; --surface: #FFFFFF; --surface2: #E9F2EC; --surface-2: #E9F2EC;

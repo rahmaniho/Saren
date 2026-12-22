@@ -1,0 +1,13 @@
+{
+  "name": "saren-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "تست‌های مرورگر واقعی سارن (PWA آفلاین و رگرسیون)",
+  "scripts": {
+    "test:phase6": "node test-phase6.js"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "^131.0.1",
+    "puppeteer-core": "^23.0.0"
+  }
+}
