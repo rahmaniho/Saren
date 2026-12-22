@@ -50,10 +50,10 @@ document.addEventListener('click', (e) => {
 });
 
 /* ============ چاپ ============ */
-function printWithPageStyle(sizeCss) {
+function printWithPageStyle(sizeCss, marginMm) {
   let st = $('#printStyle');
   if (!st) { st = document.createElement('style'); st.id = 'printStyle'; document.head.appendChild(st); }
-  st.textContent = '@page { size: ' + sizeCss + '; margin: 10mm; }';
+  st.textContent = '@page { size: ' + sizeCss + '; margin: ' + (marginMm || 10) + 'mm; }';
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();
@@ -65,7 +65,7 @@ function printInvoice() {
   let size = 'A4 ' + (tpl.orientation === 'افقی' ? 'landscape' : 'portrait');
   if (tpl.paper === 'A5') size = 'A5 ' + (tpl.orientation === 'افقی' ? 'landscape' : 'portrait');
   if (tpl.paper === 'رسید') size = '80mm 200mm';
-  printWithPageStyle(size);
+  printWithPageStyle(size, 8);
 }
 function printPage() { printWithPageStyle('A4 portrait'); }
 

@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "تست‌های مرورگر واقعی سارن (PWA آفلاین و رگرسیون)",
   "scripts": {
-    "test:phase6": "node test-phase6.js"
+    "test:phase6": "node test-phase6.js",
+    "test:mobile-print": "node test-mobile-print.js"
   },
   "dependencies": {
     "@sparticuz/chromium": "^131.0.1",
