@@ -610,13 +610,13 @@ document.addEventListener('click', async (e) => {
       render();
       break;
     }
-    case 'reset-demo': {
-      const ok = await confirmDialog('بازنشانی داده‌ها', 'همه داده‌های فعلی (فاکتور، کالا، مشتری و اسناد) حذف و داده نمونه جایگزین می‌شود.', 'بازنشانی');
+    case 'factory-reset': {
+      const ok = await confirmDialog('حذف همه داده‌ها و شروع از صفر', 'همه اطلاعات فعلی (کالا، مشتری، فاکتور، خرید، اسناد و…) حذف می‌شود و برنامه کاملاً خالی شروع می‌شود. پیش از حذف، یک نقطهٔ بازگردانی در صفحهٔ «پشتیبان‌گیری» ذخیره می‌شود تا در صورت نیاز برگردید.', 'حذف همه و شروع تازه');
       if (!ok) break;
       resetState();
       ui.locked = false;
       try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
-      toast('داده‌های نمونه بازنشانی شد');
+      toast('همه داده‌ها حذف شد؛ برنامه خالی و آمادهٔ ورود اطلاعات واقعی است');
       location.hash = '#/dashboard';
       render();
       break;

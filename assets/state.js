@@ -1,4 +1,4 @@
-/* Saren — وضعیت، داده نمونه، محاسبات حسابداری و ثبت اسناد */
+/* Saren — وضعیت، حالت اولیه خالی، محاسبات حسابداری و ثبت اسناد */
 'use strict';
 
 /* نمودار حساب‌ها — دقیقاً با درخت حساب‌های اسکرین‌شات‌های مرجع (گروه‌های ۱ تا ۵) */
@@ -112,16 +112,13 @@ function ensureStateDefaults() {
   state.invoiceTemplate = Object.assign({}, D.invoiceTemplate, (state.invoiceTemplate && typeof state.invoiceTemplate === 'object') ? state.invoiceTemplate : {});
   state.counters = Object.assign({}, D.counters, (state.counters && typeof state.counters === 'object') ? state.counters : {});
   (state.products || []).forEach((p2) => { if (p2 && !Array.isArray(p2.batches)) p2.batches = []; });
-  if (!state.banks) state.banks = [{ id: 'bank1', name: 'حساب جاری بانک ملی', bankName: 'بانک ملی', accountNo: '010123456789', code: '1102' }];
-  if (!state.partners) state.partners = [
-    { id: 'pt1', name: 'شریک اول — مدیریت', type: 'حقیقی', sharePercent: 60, contribution: 0 },
-    { id: 'pt2', name: 'شریک دوم — سرمایه‌گذار', type: 'حقیقی', sharePercent: 40, contribution: 0 },
-  ];
+  if (!state.banks) state.banks = [];
+  if (!state.partners) state.partners = [];
   if (!state.cashClosings) state.cashClosings = [];
   if (!state.purchaseReturns) state.purchaseReturns = [];
   if (!state.customAccounts) state.customAccounts = {};
   if (!state.customCategories) state.customCategories = [];
-  if (!state.counters) state.counters = { sale: 1008, ret: 2002, purchase: 304, product: 11 };
+  if (!state.counters) state.counters = { sale: 1001, ret: 2001, purchase: 301, product: 1 };
   if (!state.counters.purchaseReturn) state.counters.purchaseReturn = 1;
   // حساب معین هر بانک در درخت حساب‌ها
   state.banks.forEach((b) => {
@@ -141,17 +138,52 @@ function ensureStateDefaults() {
   if (!state.clubLevels) state.clubLevels = defaultClubLevels();
   if (!state.clubRules) state.clubRules = defaultClubRules();
   if (!state.counters.cheque) state.counters.cheque = 1001;
-  if (!state.schemaVersion) state.schemaVersion = 2;
+  if (!state.schemaVersion) state.schemaVersion = 3;
   if (!state.lockPin) state.lockPin = '1234';
   if (!state.assets) state.assets = seedAssetsDefault();
   if (!state.fiscal) state.fiscal = {};
   if (state.user && !state.user.password) state.user.password = '123456';
+  // مهاجرت یک‌بارهٔ نسخهٔ دادهٔ ۳: حذف کامل داده‌های نمونه از نصب‌هایی که هنوز دست‌نخورده‌اند.
+  // فقط وقتی دقیقاً همان مجموعهٔ بذریِ قدیم باشد؛ هر دادهٔ واقعیِ کاربر دست‌نخورده می‌ماند.
+  if ((+state.schemaVersion || 2) < 3) {
+    if (isPristineSeedState(state)) {
+      try { localStorage.setItem('saren-fa-v2-prerestore', JSON.stringify(state)); } catch (e) { void e; }
+      clearDemoData(state);
+    }
+    state.schemaVersion = 3;
+    try { saveState(); } catch (e) { void e; }
+  }
 }
 function migrateV1(old) {
   const map = { '1112': '1103', '1106': '1104', '2104': '2102', '3011': '3101', '4102': '4201', '6101': '5904', '6102': '5204', '6103': '5201', '6104': '5205' };
   old.journal.forEach((j) => j.lines.forEach((l) => { if (map[l.code]) l.code = map[l.code]; delete l.name; }));
   (old.expenses || []).forEach((e) => { if (map[e.accountCode]) e.accountCode = map[e.accountCode]; });
   return old;
+}
+/* داده‌های نمونهٔ نسخه‌های قدیم — فقط برای مهاجرت یک‌بارهٔ نسخهٔ دادهٔ ۳ */
+function isPristineSeedState(s2) {
+  if (!s2 || typeof s2 !== 'object') return false;
+  const idsEq = (arr, expected) => Array.isArray(arr) && arr.length === expected.length && arr.map((x) => x && x.id).sort().join(',') === expected.slice().sort().join(',');
+  if (!idsEq(s2.products, ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10'])) return false;
+  if (!idsEq(s2.customers, ['c1', 'c2', 'c3', 'c4', 'c5'])) return false;
+  if (!idsEq(s2.suppliers, ['s1', 's2', 's3', 's4'])) return false;
+  if (!idsEq(s2.sales, ['S1001', 'S1002', 'S1003', 'S1004', 'S1005', 'S1006', 'S1007', 'R2001'])) return false;
+  if (!idsEq(s2.purchases, ['PU301', 'PU302', 'PU303'])) return false;
+  if (!idsEq(s2.expenses, ['E1', 'E2', 'E3'])) return false;
+  if (!idsEq(s2.cheques, ['CH1', 'CH2', 'CH3', 'CH4'])) return false;
+  if (!idsEq(s2.visits, ['V1', 'V2', 'V3'])) return false;
+  if (!idsEq(s2.stockEvents, ['SE1', 'SE2', 'SE3', 'SE4', 'SE5'])) return false;
+  if (!idsEq(s2.assets, ['A1', 'A2', 'A3'])) return false;
+  if (!idsEq(s2.banks, ['bank1'])) return false;
+  if (!idsEq(s2.partners, ['pt1', 'pt2'])) return false;
+  if (!Array.isArray(s2.receipts) || s2.receipts.length !== 11) return false;
+  if (s2.receipts.filter((r) => r.type === 'customer').length !== 8 || s2.receipts.filter((r) => r.type === 'supplier').length !== 3) return false;
+  if (!Array.isArray(s2.journal) || s2.journal.length !== 38) return false;
+  return true;
+}
+function clearDemoData(s2) {
+  ['products', 'customers', 'suppliers', 'sales', 'purchases', 'receipts', 'expenses', 'journal', 'cheques', 'visits', 'stockEvents', 'assets', 'banks', 'partners'].forEach((k) => { s2[k] = []; });
+  s2.counters = Object.assign({}, s2.counters, { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 });
 }
 function loadState() {
   try {
@@ -171,177 +203,20 @@ function loadState() {
   state = seedState();
   saveState();
 }
-function resetState() { state = seedState(); saveState(); }
+function resetState() {
+  // پیش از حذف کامل، وضعیت فعلی در نقطهٔ بازگردانی ذخیره می‌شود تا از صفحهٔ پشتیبان‌گیری قابل برگشت باشد
+  try { localStorage.setItem('saren-fa-v2-prerestore', JSON.stringify(state)); } catch (e) { void e; }
+  state = seedState();
+  saveState();
+}
 
 
-/* ================= داده نمونه منسجم ================= */
+/* ================= حالت اولیه خالی (بدون هیچ داده نمونه/فرضی) =================
+   نصب تازه کاملاً خالی شروع می‌شود؛ فقط ساختارهای پایه (تنظیمات، کاربر مدیر و
+   کدینگ حساب‌ها در ACCOUNTS) وجود دارد و همه مجموعه‌های عملیاتی خالی‌اند. */
 function seedState() {
-  const J = [];
-  const post = (date, desc, lines, ref) => {
-    J.push({ id: uid('JE'), date, desc, ref: ref || '', lines });
-  };
-  post(addDaysISO(-120), 'سند افتتاحیه', [
-    { code: '1101', debit: 400000000, credit: 0 }, { code: '1102', debit: 400000000, credit: 0 }, { code: '1105', debit: 1200000000, credit: 0 },
-    { code: '3101', debit: 0, credit: 2000000000 },
-  ], 'افتتاحیه');
-
-  const B = (batchNo, qty, cost, prodDays, expDays) => ({ id: uid('B'), batchNo, qty, cost, productionDate: addDaysISO(prodDays), expiryDate: addDaysISO(expDays) });
-  const products = [
-    { id: 'k1', code: 'KD-001', name: 'کود مایع کامل', category: 'کود', unit: 'لیتر', purchasePrice: 185000, salePrice: 250000, minStock: 20, reorderMode: 'خودکار', leadDays: 5, supplierId: 's4', registrationNo: '', desc: 'کود کامل مایع NPK برای محلول‌پاشی و آبیاری.', batches: [B('MF-1405-012', 96, 180000, -60, 200), B('MF-1405-031', 54, 185000, -15, 335)] },
-    { id: 'k2', code: 'SM-001', name: 'سم قارچ‌کش', category: 'سم', unit: 'لیتر', purchasePrice: 230000, salePrice: 320000, minStock: 12, reorderMode: 'خودکار', leadDays: 7, supplierId: 's2', registrationNo: '32145', desc: 'قارچ‌کش سیستمیک برای غلات و سبزیجات.', batches: [B('FG-1405-077', 38, 225000, -45, 150), B('FG-1405-102', 22, 230000, -10, 280)] },
-    { id: 'k3', code: 'KD-002', name: 'کود اوره ۴۶٪', category: 'کود', unit: 'کیسه', purchasePrice: 1080000, salePrice: 1380000, minStock: 40, reorderMode: 'خودکار', leadDays: 10, supplierId: 's1', registrationNo: '', desc: 'کود ازته اوره، کیسه ۵۰ کیلوگرمی.', batches: [B('UR-1405-08', 140, 1050000, -70, 540), B('UR-1405-19', 60, 1080000, -12, 600)] },
-    { id: 'k4', code: 'KD-003', name: 'کود فسفاته DAP', category: 'کود', unit: 'کیسه', purchasePrice: 2400000, salePrice: 2950000, minStock: 25, reorderMode: 'دستی', manualReorder: 60, manualQty: 100, leadDays: 14, supplierId: 's1', registrationNo: '', desc: 'کود فسفاته کامل، کیسه ۵۰ کیلوگرمی. نقطه سفارش دستی.', batches: [B('DP-1405-03', 48, 2350000, -30, 500)] },
-    { id: 'k5', code: 'BZ-001', name: 'بذر گندم رقم سردار', category: 'بذر', unit: 'کیسه', purchasePrice: 980000, salePrice: 1290000, minStock: 50, reorderMode: 'خودکار', leadDays: 12, supplierId: 's3', registrationNo: '', desc: 'بذر گندم آبی، کیسه ۴۰ کیلوگرمی، گواهی‌شده.', batches: [B('WG-1405-21', 180, 950000, -50, 240), B('WG-1405-29', 70, 980000, -20, 260)] },
-    { id: 'k6', code: 'BZ-002', name: 'بذر گوجه‌فرنگی هیبرید', category: 'بذر', unit: 'بسته', purchasePrice: 420000, salePrice: 610000, minStock: 100, reorderMode: 'خودکار', leadDays: 14, supplierId: 's3', registrationNo: '', desc: 'بذر گوجه هیبرید وارداتی، بسته ۵۰۰۰ عددی.', batches: [B('TM-1404-118', 160, 410000, -300, 18), B('TM-1405-06', 90, 420000, -25, 150)] },
-    { id: 'k7', code: 'SM-002', name: 'سم علف‌کش انتخابی', category: 'سم', unit: 'لیتر', purchasePrice: 310000, salePrice: 460000, minStock: 15, reorderMode: 'خودکار', leadDays: 7, supplierId: 's2', registrationNo: '29876', desc: 'علف‌کش انتخابی گندم و جو.', batches: [B('HB-1404-204', 26, 300000, -260, 11), B('HB-1405-11', 40, 310000, -18, 190)] },
-    { id: 'k8', code: 'SM-003', name: 'سم حشره‌کش سیستمیک', category: 'سم', unit: 'لیتر', purchasePrice: 540000, salePrice: 760000, minStock: 10, reorderMode: 'خودکار', leadDays: 9, supplierId: 's2', registrationNo: '27410', desc: 'حشره‌کش سیستمیک برای آفات مکنده.', batches: [B('IN-1405-09', 6, 530000, -35, 120)] },
-    { id: 'k9', code: 'KD-004', name: 'کود پتاسه', category: 'کود', unit: 'کیسه', purchasePrice: 1650000, salePrice: 2100000, minStock: 30, reorderMode: 'خودکار', leadDays: 10, supplierId: 's1', registrationNo: '', desc: 'کود پتاسه، کیسه ۵۰ کیلوگرمی.', batches: [B('PT-1405-14', 85, 1620000, -40, 700)] },
-    { id: 'k10', code: 'BZ-003', name: 'بذر ذرت علوفه‌ای', category: 'بذر', unit: 'کیسه', purchasePrice: 720000, salePrice: 940000, minStock: 40, reorderMode: 'خودکار', leadDays: 12, supplierId: 's3', registrationNo: '', desc: 'بذر ذرت علوفه‌ای، کیسه ۱۰ کیلوگرمی.', batches: [B('CN-1405-17', 120, 700000, -22, 200)] },
-  ];
-  const P = (id) => products.find((p) => p.id === id);
-  const al = (prodId, bi, qty) => { const b = P(prodId).batches[bi]; return { batchId: b.id, batchNo: b.batchNo, qty, unitCost: b.cost, expiryDate: b.expiryDate }; };
-  const IT = (prodId, qty, price, allocs) => ({ productId: prodId, name: P(prodId).name, unit: P(prodId).unit, qty, unitPrice: price, allocations: allocs });
-
-  const customers = [
-    { id: 'c1', name: 'احمد رضایی', type: 'کشاورز', mobile: '09123456701', nationalId: '', city: 'ورامین', address: 'روستای علی‌آباد، مزرعه گندم ۱۲ هکتاری', creditLimit: 80000000, termDays: 30 },
-    { id: 'c2', name: 'فروشگاه سم‌فروشی سبز پیشرو', type: 'فروشگاه', mobile: '09123456702', nationalId: '14007890123', city: 'کرج', address: 'خیابان شهید بهشتی، پلاک ۴۲', creditLimit: 250000000, termDays: 45 },
-    { id: 'c3', name: 'تعاونی روستایی دشت سبز', type: 'تعاونی', mobile: '09123456703', nationalId: '10320876543', city: 'قزوین', address: 'شهرک صنعتی، انبار شماره ۳', creditLimit: 400000000, termDays: 60 },
-    { id: 'c4', name: 'محمد کریمی', type: 'کشاورز', mobile: '09123456704', nationalId: '', city: 'شیراز', address: 'روستای قصرالدشت', creditLimit: 60000000, termDays: 30 },
-    { id: 'c5', name: 'مریم حسینی', type: 'کشاورز', mobile: '09123456705', nationalId: '', city: 'اصفهان', address: 'روستای ولندان، گلخانه سبزیجات', creditLimit: 50000000, termDays: 30 },
-  ];
-  const suppliers = [
-    { id: 's1', name: 'شرکت کود شیمیایی پارس', mobile: '02188776655', contact: 'آقای صادقی', address: 'تهران، خیابان مطهری', termDays: 30 },
-    { id: 's2', name: 'پخش سموم گیاه‌شیمی', mobile: '03136667788', contact: 'خانم نادری', address: 'اصفهان، شهرک صنعتی مورچه‌خورت', termDays: 30 },
-    { id: 's3', name: 'واردکننده بذر آریا', mobile: '05138889900', contact: 'آقای محمدی', address: 'مشهد، بلوار فردوسی', termDays: 45 },
-    { id: 's4', name: 'تأمین کود مایع ساحل', mobile: '01334445566', contact: 'آقای دریایی', address: 'رشت، شهر صنعتی رشت', termDays: 20 },
-  ];
-
-  const mkSale = (o) => Object.assign({ kind: 'sale', status: 'تأییدشده', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, note: '' }, o);
-  const sales = [
-    mkSale({ id: 'S1001', number: '1001', date: addDaysISO(-28), customerId: 'c3', dueDate: addDaysISO(32), items: [IT('k3', 40, 1380000, [al('k3', 0, 40)]), IT('k9', 10, 2100000, [al('k9', 0, 10)])], discountAmount: 1524000 }),
-    mkSale({ id: 'S1002', number: '1002', date: addDaysISO(-21), customerId: 'c2', dueDate: addDaysISO(24), items: [IT('k1', 30, 250000, [al('k1', 0, 30)]), IT('k2', 12, 320000, [al('k2', 0, 12)])] }),
-    mkSale({ id: 'S1003', number: '1003', date: addDaysISO(-14), customerId: 'c1', dueDate: addDaysISO(16), items: [IT('k5', 25, 1290000, [al('k5', 0, 25)]), IT('k3', 15, 1380000, [al('k3', 0, 15)])] }),
-    mkSale({ id: 'S1004', number: '1004', date: addDaysISO(-13), customerId: 'c4', dueDate: addDaysISO(17), items: [IT('k2', 8, 320000, [al('k2', 0, 8)]), IT('k7', 6, 460000, [al('k7', 0, 6)])] }),
-    mkSale({ id: 'S1005', number: '1005', date: addDaysISO(-5), customerId: 'c2', dueDate: addDaysISO(40), items: [IT('k1', 20, 250000, [al('k1', 1, 20)]), IT('k6', 40, 610000, [al('k6', 0, 40)])] }),
-    mkSale({ id: 'S1006', number: '1006', date: addDaysISO(-2), customerId: 'c1', dueDate: addDaysISO(-12), items: [IT('k4', 12, 2950000, [al('k4', 0, 12)]), IT('k10', 10, 940000, [al('k10', 0, 10)])] }),
-    mkSale({ id: 'S1007', number: '1007', date: addDaysISO(-7), customerId: 'c5', dueDate: addDaysISO(23), items: [IT('k8', 14, 760000, [al('k8', 0, 14)]), IT('k10', 12, 940000, [al('k10', 0, 12)]), IT('k1', 10, 250000, [al('k1', 1, 10)])] }),
-    mkSale({ id: 'R2001', number: '2001', kind: 'return', refSaleId: 'S1004', date: addDaysISO(-6), customerId: 'c4', dueDate: addDaysISO(-6), items: [IT('k7', 2, 460000, [al('k7', 0, 2)])], note: 'برگشت سم علف‌کش به علت تغییر برنامه سم‌پاشی' }),
-  ];
-
-  const purchases = [
-    { id: 'PU301', number: '301', supplierInvoice: 'INV-1405-2214', date: addDaysISO(-25), supplierId: 's1', shipping: 4000000, vatRate: 10, items: [{ productId: 'k3', name: 'کود اوره ۴۶٪', unit: 'کیسه', qty: 100, unitPrice: 1050000, batchNo: 'UR-1405-08', expiryDate: addDaysISO(540) }, { productId: 'k4', name: 'کود فسفاته DAP', unit: 'کیسه', qty: 60, unitPrice: 2350000, batchNo: 'DP-1405-03', expiryDate: addDaysISO(500) }] },
-    { id: 'PU302', number: '302', supplierInvoice: 'INV-1405-1180', date: addDaysISO(-12), supplierId: 's3', shipping: 2000000, vatRate: 10, items: [{ productId: 'k5', name: 'بذر گندم رقم سردار', unit: 'کیسه', qty: 150, unitPrice: 950000, batchNo: 'WG-1405-21', expiryDate: addDaysISO(240) }, { productId: 'k10', name: 'بذر ذرت علوفه‌ای', unit: 'کیسه', qty: 80, unitPrice: 700000, batchNo: 'CN-1405-17', expiryDate: addDaysISO(200) }] },
-    { id: 'PU303', number: '303', supplierInvoice: 'INV-1405-0933', date: addDaysISO(-3), supplierId: 's2', shipping: 1500000, vatRate: 10, items: [{ productId: 'k2', name: 'سم قارچ‌کش', unit: 'لیتر', qty: 50, unitPrice: 225000, batchNo: 'FG-1405-077', expiryDate: addDaysISO(150) }, { productId: 'k7', name: 'سم علف‌کش انتخابی', unit: 'لیتر', qty: 40, unitPrice: 300000, batchNo: 'HB-1405-11', expiryDate: addDaysISO(190) }] },
-  ];
-  const receipts = [];
-  const rec = (type, partyId, refId, amount, method, dateOff, extra) => receipts.push(Object.assign({ id: uid('RC'), type, partyId, refId: refId || '', saleId: refId || '', purchaseId: refId || '', amount, method, date: addDaysISO(dateOff), note: '', chequeDue: '', cleared: method !== 'چک' }, extra || {}));
-  // دریافت از مشتریان
-  rec('customer', 'c3', 'S1001', 82143600, 'حواله بانکی', -27);
-  rec('customer', 'c2', 'S1002', 6000000, 'نقد', -20);
-  rec('customer', 'c1', 'S1003', 20000000, 'حواله بانکی', -10);
-  rec('customer', 'c4', 'S1004', 5852000, 'نقد', -13);
-  rec('customer', 'c2', 'S1005', 12340000, 'حواله بانکی', -4);
-  rec('customer', 'c1', 'S1006', 9280000, 'نقد', -1);
-  rec('customer', 'c5', 'S1007', 10000000, 'چک', -6, { chequeDue: addDaysISO(18) });
-  rec('customer', 'c4', 'R2001', 1012000, 'نقد', -6, { note: 'استرداد وجه برگشت از فروش' });
-  // پرداخت به تأمین‌کنندگان
-  rec('supplier', 's1', 'PU301', 150000000, 'حواله بانکی', -24);
-  rec('supplier', 's3', 'PU302', 100000000, 'حواله بانکی', -11);
-  rec('supplier', 's2', 'PU303', 60000000, 'نقد', -2);
-
-  const expenses = [
-    { id: 'E1', date: addDaysISO(-18), title: 'کرایه حمل کود اوره به تعاونی دشت سبز', accountCode: '5204', amount: 8500000, method: 'نقد', adjustment: false },
-    { id: 'E2', date: addDaysISO(-8), title: 'هزینه تبلیغات نمایشگاه کشاورزی', accountCode: '5205', amount: 4200000, method: 'حواله بانکی', adjustment: false },
-    { id: 'E3', date: addDaysISO(-4), title: 'اختلاف موجودی انبارگردانی', accountCode: '5903', amount: 7500000, method: 'نقد', adjustment: true },
-  ];
-
-  /* ساخت سندهای حسابداری نمونه از روی فروش/خرید/دریافت/هزینه */
-  const saleCalcLocal = (s) => {
-    const sub = s.items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
-    const vat = s.vatApplies ? Math.round(Math.max(sub - (s.discountAmount || 0), 0) * (s.vatRate || 0) / 100) : 0;
-    return { sub, vat, total: sub - (s.discountAmount || 0) + vat + (s.shipping || 0), revenue: sub - (s.discountAmount || 0) };
-  };
-  purchases.forEach((p) => {
-    const goods = p.items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
-    const vat = Math.round(goods * p.vatRate / 100);
-    const lines = [{ code: '1105', debit: goods, credit: 0 }, { code: '1107', debit: vat, credit: 0 }];
-    if (p.shipping) lines.push({ code: '5204', debit: p.shipping, credit: 0 });
-    lines.push({ code: '2101', debit: 0, credit: goods + vat + (p.shipping || 0) });
-    post(addDaysISO(-30 + (p.number - 300) * 10 - 5), 'خرید از ' + (suppliers.find((x) => x.id === p.supplierId) || {}).name + ' — فاکتور خرید ' + p.number, lines, 'خرید ' + p.number);
-  });
-  // تاریخ واقعی سند خریدها را اصلاح می‌کنیم
-  J.forEach((j) => {
-    const m = /خرید (\d+)/.exec(j.desc);
-    if (m) { const p = purchases.find((x) => x.number === m[1]); if (p) j.date = p.date; }
-  });
-  sales.forEach((s) => {
-    const c = saleCalcLocal(s);
-    const cogs = s.items.reduce((a, i) => a + (i.allocations || []).reduce((x, alx) => x + alx.qty * alx.unitCost, 0), 0);
-    const cust = (customers.find((x) => x.id === s.customerId) || {}).name || '';
-    if (s.kind === 'return') {
-      post(s.date, 'برگشت از فروش ' + s.number + ' — ' + cust, [
-        { code: '4102', debit: c.revenue, credit: 0 }, { code: '2103', debit: c.vat, credit: 0 }, { code: '1103', debit: 0, credit: c.total },
-      ], 'برگشت ' + s.number);
-      post(s.date, 'بازگشت بهای تمام‌شده برگشت ' + s.number, [{ code: '1105', debit: cogs, credit: 0 }, { code: '5101', debit: 0, credit: cogs }], 'برگشت ' + s.number);
-    } else {
-      const lines = [{ code: '1103', debit: c.total, credit: 0 }, { code: '4101', debit: 0, credit: c.revenue + (s.discountAmount || 0) }, { code: '2103', debit: 0, credit: c.vat }];
-      if (s.discountAmount) lines.push({ code: '4103', debit: s.discountAmount, credit: 0 });
-      if (s.shipping) lines.push({ code: '4201', debit: 0, credit: s.shipping });
-      post(s.date, 'فاکتور فروش ' + s.number + ' — ' + cust, lines, 'فروش ' + s.number);
-      post(s.date, 'بهای تمام‌شده فاکتور ' + s.number, [{ code: '5101', debit: cogs, credit: 0 }, { code: '1105', debit: 0, credit: cogs }], 'فروش ' + s.number);
-    }
-  });
-  receipts.forEach((r) => {
-    if (r.type === 'customer') {
-      const isReturn = r.saleId.startsWith('R');
-      post(r.date, isReturn ? (r.note || 'استرداد وجه برگشت') : 'دریافت از مشتری — ' + (r.note || 'فاکتور ' + (r.refId || '')), isReturn ? [
-        { code: '1103', debit: r.amount, credit: 0 }, { code: methodAccount(r.method), debit: 0, credit: r.amount },
-      ] : [
-        { code: methodAccount(r.method), debit: r.amount, credit: 0 }, { code: '1103', debit: 0, credit: r.amount },
-      ], r.refId);
-    } else {
-      post(r.date, 'پرداخت به تأمین‌کننده — فاکتور خرید ' + r.refId, [
-        { code: '2101', debit: r.amount, credit: 0 }, { code: methodAccountPayable(r.method), debit: 0, credit: r.amount },
-      ], 'خرید ' + r.refId);
-    }
-  });
-  expenses.forEach((e) => {
-    if (e.adjustment) {
-      post(e.date, e.title, [{ code: e.accountCode, debit: e.amount, credit: 0 }, { code: '1105', debit: 0, credit: e.amount }], e.title);
-    } else {
-      post(e.date, e.title, [{ code: e.accountCode, debit: e.amount, credit: 0 }, { code: methodAccount(e.method), debit: 0, credit: e.amount }], e.title);
-    }
-  });
-
-  // چک‌های نمونه (دریافتی دستی = پیش‌دریافت 2104؛ پرداختی دستی = پیش‌پرداخت 1106)
-  const seedCheques = [
-    { id: 'CH1', number: '884120', kind: 'دریافتی', partyType: 'customer', partyId: 'c1', partyName: 'احمد رضایی', bank: 'بانک ملی', amount: 25000000, date: addDaysISO(-9), dueDate: addDaysISO(12), status: 'در جریان', refId: '', note: 'چک دستی بدون فاکتور', posted: true },
-    { id: 'CH2', number: '884121', kind: 'دریافتی', partyType: 'manual', partyId: '', partyName: 'مشتری نقدی حضوری', bank: 'بانک تجارت', amount: 12000000, date: addDaysISO(-4), dueDate: addDaysISO(5), status: 'در انتظار', refId: '', note: '', posted: true },
-    { id: 'CH3', number: '552300', kind: 'پرداختی', partyType: 'supplier', partyId: 's1', partyName: 'شرکت کود شیمیایی پارس', bank: 'بانک صادرات', amount: 40000000, date: addDaysISO(-6), dueDate: addDaysISO(9), status: 'در انتظار', refId: '', note: 'بابت بخشی از بدهی خرید ۳۰۱', posted: true },
-    { id: 'CH4', number: '552301', kind: 'پرداختی', partyType: 'manual', partyId: '', partyName: 'حمل‌ونقل جاده‌ای البرز', bank: 'بانک ملت', amount: 8500000, date: addDaysISO(-2), dueDate: addDaysISO(20), status: 'در انتظار', refId: '', note: 'کرایه حمل', posted: true },
-  ];
-  seedCheques.forEach((ch) => {
-    if (ch.kind === 'دریافتی') post(ch.date, 'ثبت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: ch.amount, credit: 0 }, { code: '2104', debit: 0, credit: ch.amount }], 'چک ' + ch.number);
-    else post(ch.date, 'ثبت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: ch.partyType === 'supplier' ? '2101' : '1106', debit: ch.amount, credit: 0 }, { code: '2102', debit: 0, credit: ch.amount }], 'چک ' + ch.number);
-  });
-  // رویدادهای انبار نمونه (آخرین تغییرات)
-  const seedStockEvents = [
-    { id: 'SE1', productId: 'k2', name: 'سم قارچ‌کش', date: addDaysISO(-3), time: '10:24', by: 'مدیر سارن', kind: 'فروش', delta: -8, before: 46, after: 38 },
-    { id: 'SE2', productId: 'k5', name: 'بذر گندم رقم سردار', date: addDaysISO(-3), time: '09:10', by: 'مدیر سارن', kind: 'خرید', delta: 150, before: 30, after: 180 },
-    { id: 'SE3', productId: 'k7', name: 'سم علف‌کش انتخابی', date: addDaysISO(-5), time: '16:40', by: 'مدیر سارن', kind: 'برگشت از فروش', delta: 2, before: 64, after: 66 },
-    { id: 'SE4', productId: 'k4', name: 'کود فسفاته DAP', date: addDaysISO(-7), time: '08:05', by: 'انباردار', kind: 'تعدیل دستی', delta: -4, before: 52, after: 48 },
-    { id: 'SE5', productId: 'k3', name: 'کود اوره ۴۶٪', date: addDaysISO(-10), time: '12:30', by: 'مدیر سارن', kind: 'خرید', delta: 100, before: 100, after: 200 },
-  ];
-  // بازدیدهای باغ نمونه
-  const seedVisits = [
-    { id: 'V1', customerId: 'c1', farmName: 'مزرعه گندم علی‌آباد', location: 'ورامین', date: addDaysISO(-6), crop: 'گندم', stage: 'ساقه‌رفتن', expert: 'کارشناس ارشد', findings: 'زنگ زرد در حاشیه شمالی مزرعه دیده شد.', recommendation: 'قارچ‌کش سیستمیک + کود سرک اوره', nextVisitDate: addDaysISO(-2), status: 'باز' },
-    { id: 'V2', customerId: 'c5', farmName: 'گلخانه سبزیجات ولندان', location: 'اصفهان', date: addDaysISO(-14), crop: 'خیار گلخانه‌ای', stage: 'باردهی', expert: 'کارشناس ارشد', findings: 'سفیدبالک در جمعیت کم کنترل شده.', recommendation: 'ادامه سم‌پاشی هفتگی حشره‌کش سیستمیک', nextVisitDate: addDaysISO(6), status: 'باز' },
-    { id: 'V3', customerId: 'c3', farmName: 'انبار تعاونی دشت سبز', location: 'قزوین', date: addDaysISO(-20), crop: 'کود انبار', stage: 'ذخیره‌سازی', expert: 'مدیر فروش', findings: 'کود اوره در شرایط خشک و تهویه‌دار نگهداری می‌شود.', recommendation: 'موجودی برای کشت بهاره کافی است', nextVisitDate: addDaysISO(-9), status: 'پیگیری‌شده' },
-  ];
-
-  J.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((j, i) => { j.number = 'JV-' + String(i + 1).padStart(5, '0'); });
   return {
-    shop: { name: 'سارن', phone: '021-12345678', email: 'info@saren-agri.ir', address: '', econCode: '', nationalId: '', logoData: null },
+    shop: { name: 'سارن', phone: '', email: '', address: '', econCode: '', nationalId: '', logoData: null },
     user: { name: 'مدیر سارن', mobile: '', email: '', avatar: 'flower', password: '123456' },
     users: [
       { id: 'u1', name: 'مدیر سارن', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
@@ -350,17 +225,13 @@ function seedState() {
     dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },
     warehouse: { windowDays: 30, safetyDays: 3, coverDays: 14, defaultLeadDays: 7 },
     invoiceTemplate: { type: 'فاکتور فروش', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#16a34a', secondary: '#22c55e' },
-    products, customers, suppliers, sales, purchases, receipts, expenses, journal: J,
-    banks: [{ id: 'bank1', name: 'حساب جاری بانک ملی', bankName: 'بانک ملی', accountNo: '010123456789', code: '1102' }],
-    partners: [
-      { id: 'pt1', name: 'شریک اول — مدیریت', type: 'حقیقی', sharePercent: 60, contribution: 0 },
-      { id: 'pt2', name: 'شریک دوم — سرمایه‌گذار', type: 'حقیقی', sharePercent: 40, contribution: 0 },
-    ],
+    products: [], customers: [], suppliers: [], sales: [], purchases: [], receipts: [], expenses: [], journal: [],
+    banks: [], partners: [],
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
-    cheques: seedCheques, visits: seedVisits, stockEvents: seedStockEvents, stockCounts: [],
+    cheques: [], visits: [], stockEvents: [], stockCounts: [], assets: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(),
-    schemaVersion: 2, lockPin: '1234', assets: seedAssetsDefault(), fiscal: {},
-    counters: { sale: 1008, ret: 2002, purchase: 304, product: 11, purchaseReturn: 1, journal: J.length + 1, cheque: 1005 },
+    schemaVersion: 3, lockPin: '1234', fiscal: {},
+    counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 },
   };
 }
 
@@ -1089,11 +960,8 @@ function adjustBatch(productId, batchNo, delta, reason) {
   return { applied, before, after, product: p, batch: b };
 }
 function seedAssetsDefault() {
-  return [
-    { id: 'A1', name: 'تجهیزات و قفسه‌بندی فروشگاه', code: '1201', cost: 48000000, lifeMonths: 60, monthsDone: 24, accumulated: 19200000, startDate: addDaysISO(-720) },
-    { id: 'A2', name: 'وانت نیسان تک‌سوز (حمل کود و سم)', code: '1202', cost: 620000000, lifeMonths: 84, monthsDone: 9, accumulated: 66428571, startDate: addDaysISO(-270) },
-    { id: 'A3', name: 'یخچال و قفسه سموم انبار', code: '1201', cost: 95000000, lifeMonths: 96, monthsDone: 0, accumulated: 0, startDate: addDaysISO(-60) },
-  ];
+  // دارایی نمونه وجود ندارد؛ برنامه خالی شروع می‌شود
+  return [];
 }
 function runDepreciation(date) {
   // استهلاک خط مستقیم یک دوره برای همه دارایی‌ها: بدهکار ۵۹۰۱ / بستانکار ۱۲۰۳ استهلاک انباشته
