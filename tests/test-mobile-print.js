@@ -1,7 +1,8 @@
-/* تست موبایل‌فرندلی + چاپ تک‌صفحه‌ای فاکتور (فاز ۷) — اجرای مستقل: node tests/test-mobile-print.js
+/* تست موبایل‌فرندلی + چاپ فاکتور با سیستم جدید (.invp) — اجرای مستقل: node tests/test-mobile-print.js
    نیازمند: puppeteer-core و @sparticuz/chromium (در پوشه tests نصب شوند: npm i)
-   چک‌ها: بدون سرریز افقی در روت‌های کلیدی موبایل ۳۹۰px؛ اسکرول افقی جدول فاکتور موبایل؛
-   جا شدن فاکتورهای ۳/۸/۱۵ قلمی در یک صفحه A4 (حاشیه ۸mm)؛ حاشیه چاپ ۸mm؛ صفر خطای صفحه. */
+   چک‌ها: بدون سرریز افقی در روت‌های کلیدی موبایل ۳۹۰px؛ برگه فاکتور روی موبایل زوم و داخل کانتینر اسکرول می‌شود
+   (بدون سرریز خود صفحه)؛ فاکتور ۳ قلمی A4 تک‌برگه و ۱۵ قلمی با صفحه‌بندی درست (همه ردیف‌ها + جمع کل فقط آخر)؛
+   حاشیه چاپ A4 هشت میلی‌متر و A5 چهار میلی‌متر؛ صفر خطای صفحه. */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +11,6 @@ const chromium = require('@sparticuz/chromium');
 
 const ROOT = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const A4_PRINTABLE_PX = Math.round((297 - 16) / 25.4 * 96); // ۱۰۶۲px با مارجین ۸mm
 
 let pass = 0, fail = 0;
 const pageErrors = [];
@@ -29,7 +29,7 @@ async function waitBoot(page, timeoutMs) {
 }
 async function nav(page, hash) {
   await page.evaluate((h) => { location.hash = h; }, hash);
-  await new Promise((r) => setTimeout(r, 750));
+  await new Promise((r) => setTimeout(r, 900));
 }
 
 (async () => {
@@ -66,46 +66,77 @@ async function nav(page, hash) {
     const cust = { id: uid('c'), name: 'علی رضایی', type: 'کشاورز', mobile: '09120000001', creditLimit: 900000000, termDays: 30, clubBonus: 0, clubRedeemed: 0 };
     state.customers.push(cust);
     const mk = (n) => createSale({ customerId: cust.id, date: todayISO(), items: prods.slice(0, n).map((p) => ({ productId: p.id, qty: 2, unitPrice: 500000 })), discountAmount: 0, shipping: 50000, vatRate: 10 }, true);
-    const s = { s3: mk(3).id, s8: mk(8).id, s15: mk(15).id };
+    const s = { s3: mk(3).id, s15: mk(15).id };
     saveState();
     return s;
   });
 
   // --- موبایل ۳۹۰px: کراول بدون سرریز ---
-  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  await new Promise((r) => setTimeout(r, 400));
+  const client = await page.createCDPSession();
+  await client.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await nav(page, '#/dashboard');
   for (const h of ['#/dashboard', '#/sales', '#/sales/new', '#/customers', '#/products', '#/purchases/new', '#/reports', '#/club']) {
     await nav(page, h);
     const info = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, has: !!document.querySelector('.page') }));
     ok('mobile ' + h + ' renders, no h-overflow', info.has && info.sw <= info.iw + 1, JSON.stringify(info));
   }
-  // جدول فاکتور در موبایل: اسکرول افقی داخل کانتینر، نه فشردگی و نه سرریز صفحه
+  // برگه فاکتور در موبایل: به‌صورت زوم‌شده داخل .invp-scroll اسکرول افقی می‌خورد، خود صفحه سرریز نمی‌کند
   await nav(page, '#/sales/' + ids.s3 + '/print');
-  const tbl = await page.evaluate(() => {
-    const w = document.querySelector('.inv2-tablewrap');
-    return w ? { scrollW: w.scrollWidth, clientW: w.clientWidth, pageSw: document.documentElement.scrollWidth, iw: window.innerWidth } : null;
+  const mob = await page.evaluate(() => {
+    const sc = document.querySelector('.invp-scroll');
+    const sheet = document.querySelector('#invpMount .invp-sheet');
+    return {
+      sheets: document.querySelectorAll('#invpMount .invp-sheet').length,
+      scrollW: sc ? sc.scrollWidth : -1, clientW: sc ? sc.clientWidth : -1,
+      pageSw: document.documentElement.scrollWidth, iw: window.innerWidth,
+      sheetW: sheet ? Math.round(sheet.getBoundingClientRect().width) : -1,
+    };
   });
-  console.log('mobile invoice table:', JSON.stringify(tbl));
-  ok('invoice table scrolls horizontally on mobile', !!tbl && tbl.scrollW > tbl.clientW, JSON.stringify(tbl));
-  ok('invoice page itself has no h-overflow on mobile', !!tbl && tbl.pageSw <= tbl.iw + 1);
+  console.log('mobile invoice print:', JSON.stringify(mob));
+  ok('mobile: invoice sheet renders', mob.sheets >= 1, JSON.stringify(mob));
+  ok('mobile: invoice page itself has no h-overflow', mob.pageSw <= mob.iw + 1, JSON.stringify(mob));
+  ok('mobile: sheet scrolls horizontally inside its container', mob.scrollW > mob.clientW && mob.clientW > 0, JSON.stringify(mob));
+  await client.send('Emulation.clearDeviceMetricsOverride');
+  await page.setViewport({ width: 1280, height: 950 });
 
-  // --- چاپ: جا شدن در یک صفحه A4 ---
-  await page.setViewport({ width: 794, height: 1123 });
-  for (const [label, id] of [['3 items', ids.s3], ['8 items', ids.s8], ['15 items', ids.s15]]) {
-    await page.evaluate((h) => { location.hash = h; }, '#/sales/' + id + '/print');
-    await new Promise((r) => setTimeout(r, 900));
-    await page.emulateMediaType('print');
-    const hgt = await page.evaluate(() => { const el = document.querySelector('.inv2'); return el ? Math.round(el.getBoundingClientRect().height) : -1; });
-    await page.emulateMediaType(null);
-    ok('invoice fits one A4 page (' + label + '= ' + hgt + 'px <= ' + A4_PRINTABLE_PX + ')', hgt > 0 && hgt <= A4_PRINTABLE_PX);
-  }
-  // مارجین چاپ فاکتور ۸mm تنظیم می‌شود
-  const marginOk = await page.evaluate(() => {
-    try { printInvoice(); } catch (e) { return 'err:' + e.message; }
-    const st = document.querySelector('#printStyle');
-    return st ? st.textContent : '';
+  // --- دسکتاپ: صفحه‌بندی A4 ---
+  await nav(page, '#/dashboard');
+  await nav(page, '#/sales/' + ids.s3 + '/print');
+  const p3 = await page.evaluate(() => ({
+    sheets: document.querySelectorAll('#invpMount .invp-sheet').length,
+    rows: document.querySelectorAll('#invpMount .invp-table tbody tr').length,
+  }));
+  ok('A4: 3-item invoice is a single sheet', p3.sheets === 1 && p3.rows === 3, JSON.stringify(p3));
+
+  await nav(page, '#/dashboard');
+  await nav(page, '#/sales/' + ids.s15 + '/print');
+  const p15 = await page.evaluate(() => {
+    const sheets = Array.from(document.querySelectorAll('#invpMount .invp-sheet'));
+    return {
+      sheets: sheets.length,
+      rows: document.querySelectorAll('#invpMount .invp-table tbody tr').length,
+      grandSheets: sheets.map((s) => !!s.querySelector('.invp-grand')),
+      overflow: sheets.map((s) => s.scrollWidth - s.clientWidth),
+    };
   });
-  ok('printInvoice sets @page margin 8mm', /margin:\s*8mm/.test(marginOk || ''), marginOk);
+  console.log('A4 sale15:', JSON.stringify(p15));
+  ok('A4: 15-item invoice renders all rows across sheets', p15.rows === 15 && p15.sheets >= 1, JSON.stringify(p15));
+  ok('A4: 15-item grand total only on last sheet', p15.grandSheets.filter(Boolean).length === 1 && p15.grandSheets[p15.grandSheets.length - 1] === true, JSON.stringify(p15.grandSheets));
+  ok('A4: 15-item sheets have no horizontal overflow', p15.overflow.every((o) => o <= 1), JSON.stringify(p15.overflow));
+
+  // مارجین چاپ: A4‏ ۸mm و A5‏ ۴mm
+  const margins = await page.evaluate(() => {
+    const out = {};
+    ui.invPaper = 'A4'; ui.invOrient = 'عمودی'; printInvoice();
+    out.a4 = (document.querySelector('#printStyle') || {}).textContent || '';
+    ui.invPaper = 'A5'; ui.invOrient = 'عمودی'; printInvoice();
+    out.a5 = (document.querySelector('#printStyle') || {}).textContent || '';
+    ui.invPaper = 'A4';
+    return out;
+  });
+  console.log('print margins:', JSON.stringify(margins));
+  ok('printInvoice A4: @page margin 8mm', /margin:\s*8mm/.test(margins.a4), margins.a4);
+  ok('printInvoice A5: @page margin 4mm', /margin:\s*4mm/.test(margins.a5), margins.a5);
 
   console.log('\nPAGE ERRORS:', pageErrors.length ? pageErrors.join(' | ') : 'none');
   ok('zero page errors', pageErrors.length === 0);
