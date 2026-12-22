@@ -661,7 +661,7 @@ function invoicePrintHTML(o, tplIn, shopIn) {
   h += '</tbody></table></div>';
   const c = o.calc;
   h += '<div class="inv2-bottom"><div class="inv2-side2">';
-  if (tpl.amountInWords !== false) h += '<div class="inv2-box"><h4>مبلغ به حروف</h4><p class="inv2-words">' + esc(amountWords(c.total)) + ' تومان</p></div>';
+  if (tpl.amountInWords !== false) h += '<div class="inv2-box"><h4>مبلغ به حروف</h4><p class="inv2-words">' + esc(amountWords(c.total)) + '</p></div>';
   if (o.paymentRows && o.paymentRows.length) h += '<div class="inv2-box"><h4>' + icon('card') + ' اطلاعات پرداخت</h4>' + o.paymentRows.map((r) => inv2Row(r[0], r[1])).join('') + '</div>';
   if (o.paidBox) h += o.paidBox;
   if (tpl.showBarcode) h += '<div class="inv2-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';

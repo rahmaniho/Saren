@@ -50,10 +50,47 @@ document.addEventListener('click', (e) => {
 });
 
 /* ============ چاپ ============ */
+let printPaperPx = null;
+function paperPrintablePx(sizeCss, marginMm) {
+  let wMm = 210, hMm = 297;
+  if (/^A5\b/.test(sizeCss)) { wMm = 148; hMm = 210; }
+  else {
+    const m = String(sizeCss).match(/([\d.]+)\s*mm\s+([\d.]+)\s*mm/);
+    if (m) { wMm = parseFloat(m[1]); hMm = parseFloat(m[2]); }
+  }
+  if (/landscape/.test(sizeCss) && wMm < hMm) { const t = wMm; wMm = hMm; hMm = t; }
+  const mar = (marginMm || 10) * 2;
+  return { w: (wMm - mar) * 96 / 25.4, h: (hMm - mar) * 96 / 25.4 };
+}
+/* جا شدن فاکتور در یک صفحه: قبل از چاپ، ارتفاع/عرض واقعی .inv2 در مدیا پرینت
+   اندازه گرفته می‌شود و با zoom (متغیر --pz) دقیقاً در ناحیه قابل چاپ فیت می‌شود. */
+window.addEventListener('beforeprint', () => {
+  const el = document.querySelector('.inv2');
+  if (!el) return;
+  if (!printPaperPx) {
+    const st = $('#printStyle');
+    if (st) {
+      const sz = st.textContent.match(/size:\s*([^;]+);/);
+      const mg = st.textContent.match(/margin:\s*([\d.]+)mm/);
+      if (sz) printPaperPx = paperPrintablePx(sz[1].trim(), mg ? parseFloat(mg[1]) : 10);
+    }
+  }
+  if (!printPaperPx) return;
+  const cw = el.offsetWidth, ch = el.offsetHeight;
+  if (!cw || !ch) return;
+  const s = Math.min(1, printPaperPx.w / cw, printPaperPx.h / ch);
+  if (s < 0.999) document.documentElement.style.setProperty('--pz', Math.max(0.35, s).toFixed(3));
+});
+window.addEventListener('afterprint', () => {
+  document.documentElement.style.removeProperty('--pz');
+  printPaperPx = null;
+});
 function printWithPageStyle(sizeCss, marginMm) {
   let st = $('#printStyle');
   if (!st) { st = document.createElement('style'); st.id = 'printStyle'; document.head.appendChild(st); }
   st.textContent = '@page { size: ' + sizeCss + '; margin: ' + (marginMm || 10) + 'mm; }';
+  printPaperPx = paperPrintablePx(sizeCss, marginMm || 10);
+  document.documentElement.style.removeProperty('--pz');
   document.body.classList.add('printing');
   setTimeout(() => {
     window.print();
