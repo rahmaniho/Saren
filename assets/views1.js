@@ -300,16 +300,16 @@ function viewDashboard() {
   h += '<div class="grid-2">';
   if (prefs.customers) {
     h += '<section class="card sum-card"><div class="card-head"><h3>' + icon('users') + ' مشتریان</h3></div>';
-    h += sumRow('کل مشتریان:', faNum(state.customers.length) + ' نفر');
-    h += sumRow('مشتریان جدید (این ماه):', faNum(custNew) + ' نفر');
-    h += sumRow('طلب از مشتریان:', money(totalCustomerDebt()), 'text-danger');
+    h += sumRow('کل مشتریان:', faNum(state.customers.length) + ' نفر', '', 'user', 'green');
+    h += sumRow('مشتریان جدید (این ماه):', faNum(custNew) + ' نفر', '', 'plus', 'blue');
+    h += sumRow('طلب از مشتریان:', money(totalCustomerDebt()), 'text-danger', 'wallet', 'red');
     h += '<a class="btn btn-ghost btn-sm" href="#/customers">مشاهده مشتریان</a></section>';
   }
   if (prefs.purchases) {
     h += '<section class="card sum-card"><div class="card-head"><h3>' + icon('wallet') + ' خرید و مالی</h3></div>';
-    h += sumRow('مجموع خرید (همه):', money(periodStats('all').purchasesTotal));
-    h += sumRow('تعداد سفارش خرید:', faNum(state.purchases.length));
-    h += sumRow('بدهی به تأمین‌کنندگان:', money(totalSupplierDebt()), 'text-danger');
+    h += sumRow('مجموع خرید (همه):', money(periodStats('all').purchasesTotal), '', 'truck', 'amber');
+    h += sumRow('تعداد سفارش خرید:', faNum(state.purchases.length), '', 'doc', 'blue');
+    h += sumRow('بدهی به تأمین‌کنندگان:', money(totalSupplierDebt()), 'text-danger', 'wallet', 'red');
     h += '<a class="btn btn-ghost btn-sm" href="#/purchases">مشاهده خریدها</a></section>';
   }
   h += '</div>';
@@ -377,9 +377,9 @@ function viewDashboard() {
       j.lines.forEach((l) => { if (l.code === '1101' || l.code === '1102') { cashIn += l.debit || 0; cashOut += l.credit || 0; } });
     });
     h += '<section class="card"><div class="card-head"><h3>' + icon('droplet') + ' جریان نقدینگی این ماه</h3><a class="link-arrow" href="#/accounting/reports" data-action="goto-finance" data-value="cashflow">گردش نقد ' + icon('chevL') + '</a></div>';
-    h += sumRow('ورودی نقد:', money(cashIn), 'text-green');
-    h += sumRow('خروجی نقد:', money(cashOut), 'text-danger');
-    h += sumRow('خالص جریان نقد:', money(cashIn - cashOut), cashIn - cashOut >= 0 ? 'text-green' : 'text-danger');
+    h += sumRow('ورودی نقد:', money(cashIn), 'text-green', 'checkCircle', 'green');
+    h += sumRow('خروجی نقد:', money(cashOut), 'text-danger', 'wallet', 'red');
+    h += sumRow('خالص جریان نقد:', money(cashIn - cashOut), cashIn - cashOut >= 0 ? 'text-green' : 'text-danger', 'calc', 'purple');
     h += '</section>';
   }
   {
@@ -426,8 +426,9 @@ function viewDashboard() {
   return h;
 }
 
-function sumRow(label, value, cls) {
-  return '<div class="sum-row"><span>' + esc(label) + '</span><strong class="' + (cls || 'text-green') + '">' + value + '</strong></div>';
+function sumRow(label, value, cls, ic, tone) {
+  const left = ic ? '<span class="sum-label"><span class="sum-ic tone-' + (tone || 'green') + '">' + icon(ic) + '</span>' + esc(label) + '</span>' : '<span>' + esc(label) + '</span>';
+  return '<div class="sum-row">' + left + '<strong class="' + (cls || 'text-green') + '">' + value + '</strong></div>';
 }
 
 /* ================= فروش ================= */
