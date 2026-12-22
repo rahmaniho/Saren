@@ -1287,3 +1287,68 @@ body.side-collapsed .side-promo { display: none; }
 .tr-dust { opacity: 0; animation: trDust .9s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes trDust { 0% { transform: translate(0,0) scale(.6); opacity: .5; } 100% { transform: translate(20px,-6px) scale(1.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #sarenLoader, #sarenLoader * { animation: none !important; transition: none !important; } }
+
+/* ===== چاپ حرفه‌ای فاکتور (inv2 — سبک مرجع کاربر) ===== */
+.inv2 { background: #fff; color: #1e293b; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 28px rgba(21,63,50,.12); border: 1px solid #dbe7df; max-width: 880px; margin: 0 auto; font-size: 13px; line-height: 1.8; }
+.inv2-banner { height: 92px; background: var(--ip,#153F32) url('hero-farm.jpg') center/cover no-repeat; position: relative; }
+.inv2-pad { padding: 14px 20px 18px; }
+.inv2-headrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.inv2-brand { display: flex; align-items: center; gap: 10px; }
+.inv2-logo { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; background: var(--ip,#153F32); }
+.inv2-brand small { display: block; color: #64748b; font-size: 11px; }
+.inv2-name { font-size: 17px; font-weight: 800; color: var(--ip,#153F32); }
+.inv2-slogan { color: var(--is,#27845D); font-weight: 800; font-size: 14px; }
+.inv2-titlewrap { display: flex; align-items: center; gap: 12px; margin: 14px 0 12px; }
+.inv2-titlewrap::before, .inv2-titlewrap::after { content: ''; flex: 1; height: 2px; background: linear-gradient(90deg, transparent, var(--is,#27845D), transparent); border-radius: 2px; }
+.inv2-title-pill { background: var(--ip,#153F32); color: #fff; padding: 6px 34px; border-radius: 999px; font-weight: 800; font-size: 16px; box-shadow: 0 4px 12px rgba(21,63,50,.3); }
+.inv2-refbox { display: flex; align-items: center; gap: 10px; background: #fdf3e3; border: 1.5px solid #E9A23B; border-radius: 12px; padding: 9px 14px; margin-bottom: 12px; color: #7c4a12; font-size: 12.5px; }
+.inv2-refbox .ic { color: #b97a1d; flex: none; }
+.inv2-boxes { display: flex; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+.inv2-sidecol { display: flex; flex-direction: column; gap: 10px; flex: 1.05; }
+.inv2-boxes > .inv2-box { flex: 1.4; }
+.inv2-box { border: 1.5px solid #bcd8c6; border-radius: 12px; padding: 10px 14px; background: #f6fbf8; }
+.inv2-box h4 { margin: 0 0 8px; font-size: 13px; color: var(--ip,#153F32); display: flex; align-items: center; gap: 7px; font-weight: 800; }
+.inv2-box h4 .ic { color: var(--is,#27845D); width: 17px; height: 17px; }
+.inv2-meta { background: #fff; border-color: var(--is,#27845D); }
+.inv2-row { display: flex; justify-content: space-between; gap: 10px; padding: 2.5px 0; border-bottom: 1px dashed #e2efe7; font-size: 12.5px; }
+.inv2-row:last-child { border-bottom: none; }
+.inv2-row span { color: #64748b; }
+.inv2-row b { font-weight: 700; text-align: left; }
+.inv2-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.inv2-table th { background: var(--ip,#153F32); color: #fff; padding: 9px 10px; font-weight: 800; text-align: right; }
+.inv2-table th.c { text-align: center; }
+.inv2-table th.num { text-align: left; }
+.inv2-table td { padding: 8px 10px; border-bottom: 1px solid #e8f0ec; vertical-align: top; }
+.inv2-table tbody tr:nth-child(even) td { background: #f6fbf8; }
+.inv2-table td.c { text-align: center; }
+.inv2-table td.num { text-align: left; font-variant-numeric: tabular-nums; }
+.inv2-table td small { display: block; color: #64748b; font-size: 11px; }
+.inv2-bottom { display: flex; gap: 12px; margin-top: 14px; align-items: flex-start; }
+.inv2-side2 { flex: 1.4; display: flex; flex-direction: column; gap: 10px; }
+.inv2-words { font-weight: 700; color: var(--ip,#153F32); margin: 0; font-size: 12.5px; }
+.inv2-totals { flex: 1.05; border: 1.5px solid #bcd8c6; border-radius: 12px; overflow: hidden; background: #fff; }
+.inv2-totals > div { display: flex; justify-content: space-between; padding: 7px 14px; font-size: 12.5px; border-bottom: 1px solid #eef4f0; }
+.inv2-totals > div:last-child { border-bottom: none; }
+.inv2-totals b { font-variant-numeric: tabular-nums; }
+.inv2-grand { background: var(--ip,#153F32) !important; color: #fff; font-weight: 800; font-size: 14px; }
+.inv2-signs { display: flex; gap: 12px; margin-top: 20px; }
+.inv2-sign { flex: 1; border: 1.5px solid #bcd8c6; border-radius: 12px; height: 110px; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px; position: relative; background: #fff; }
+.inv2-sign > span { color: #475569; font-size: 12px; font-weight: 700; }
+.inv2-stamp { position: absolute; bottom: 12px; right: 16px; width: 84px; height: 84px; border: 2px dashed var(--is,#27845D); border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ip,#153F32); font-size: 10px; font-weight: 800; padding: 8px; opacity: .75; transform: rotate(-12deg); }
+.inv2-termsbox { margin-top: 14px; }
+.inv2-termsbox ol { margin: 0; padding-right: 20px; font-size: 12.5px; color: #334155; }
+.inv2-barcode { text-align: center; }
+.inv2-barcode svg { width: 170px; height: 44px; }
+.inv2-barcode small { display: block; font-size: 11px; color: #334155; letter-spacing: 2px; }
+.inv2-foot { background: linear-gradient(90deg, var(--ip,#153F32), var(--is,#27845D)); color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+.inv2-foot-con { display: flex; gap: 16px; align-items: center; }
+.inv2-foot-con .ic { width: 15px; height: 15px; vertical-align: -3px; margin-left: 4px; }
+@media print {
+  .inv2 { box-shadow: none; border: none; border-radius: 0; max-width: none; }
+  .inv2-banner { height: 70px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (max-width: 640px) {
+  .inv2-boxes, .inv2-bottom, .inv2-signs { flex-direction: column; }
+  .inv2-pad { padding: 12px 12px 14px; }
+}
