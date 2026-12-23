@@ -286,7 +286,7 @@ function saleCalc(s) {
   const vat = s.vatApplies === false ? 0 : Math.round(Math.max(sub - disc, 0) * (s.vatRate ?? 10) / 100);
   const shipping = Math.max(s.shipping || 0, 0);
   const unloading = Math.max(s.unloading || 0, 0);
-  return { sub, discount: disc, vat, shipping, unloading, total: sub - disc + vat + shipping + unloading, revenue: sub - disc };
+  return { sub, discount: disc, discountPercent: s.discountPercent || 0, vat, shipping, unloading, total: sub - disc + vat + shipping + unloading, revenue: sub - disc };
 }
 function purchaseCalc(p) {
   const goods = (p.items || []).reduce((a, i) => a + i.qty * i.unitPrice, 0);
@@ -405,7 +405,7 @@ function postSaleJournal(s) {
   }
 }
 function createSale(data, confirmed) {
-  const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, unloading: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
+  const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, discountPercent: 0, shipping: 0, unloading: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
   if (!(s.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
   s.items.forEach((i) => { if (!(i.qty > 0)) throw new Error('تعداد هر قلم باید بیشتر از صفر باشد'); if ((i.unitPrice || 0) < 0) throw new Error('قیمت واحد نمی‌تواند منفی باشد'); });
   // امتیاز باشگاه: تبدیل امتیاز درخواستی به تخفیف (منبع حقیقت موتور است، نه فرم)
@@ -901,6 +901,7 @@ function createCheque(data) {
   const ch = Object.assign({
     id: uid('CH'), kind: 'دریافتی', partyType: 'manual', partyId: '', partyName: '',
     bank: '', number: '', amount: 0, date: todayISO(), dueDate: '', status: 'در انتظار', refId: '', note: '', posted: false,
+    sayadId: '', issuerFirst: '', issuerLast: '',
   }, data);
   if (!ch.partyName && ch.partyId) {
     const party = ch.partyType === 'customer' ? findCustomer(ch.partyId) : findSupplier(ch.partyId);
