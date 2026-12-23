@@ -564,16 +564,13 @@ document.addEventListener('click', async (e) => {
     case 'cheque-del': {
       const ch = (state.cheques || []).find((c2) => c2.id === id);
       if (!ch) break;
-      const ok = await confirmDialog('حذف چک', 'چک ' + ch.number + ' (' + money(ch.amount) + ') حذف می‌شود. سند ثبت آن هم در صورت وجود خنثی خواهد شد.', 'حذف چک');
+      const extra = ch.status === 'وصول‌شده'
+        ? ' سند وصول و سند ثبت آن خنثی می‌شود' + ((ch.kind === 'پرداختی' && ch.partyType === 'supplier') ? ' و مبلغ به بدهی تأمین‌کننده برمی‌گردد.' : '.')
+        : ((ch.kind === 'پرداختی' && ch.partyType === 'supplier') ? ' سند ثبت آن خنثی و مبلغ به بدهی تأمین‌کننده برمی‌گردد.' : ' سند ثبت آن هم در صورت وجود خنثی خواهد شد.');
+      const ok = await confirmDialog('حذف چک', 'چک ' + ch.number + ' (' + money(ch.amount) + ') حذف می‌شود.' + extra, 'حذف چک');
       if (!ok) break;
-      if (ch.posted) {
-        const lines = ch.kind === 'دریافتی'
-          ? [{ code: ch.postedCredit || '2104', debit: ch.amount }, { code: '1104', credit: ch.amount }]
-          : [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit || '1106', credit: ch.amount }];
-        postJournal(todayISO(), 'حذف چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
-      }
-      state.cheques = state.cheques.filter((c2) => c2.id !== id);
-      saveState(); toast('چک حذف شد'); render();
+      try { deleteCheque(id); toast('چک حذف شد'); location.hash = '#/cheques'; render(); }
+      catch (err) { toast(err.message, 'error'); }
       break;
     }
     case 'cheque-set': {
