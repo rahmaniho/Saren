@@ -1,7 +1,8 @@
 /* تست تم‌های برنامه: ۸ تم جدید (شیشه‌ای سبز، شبکه‌ای، مینیمال، کلاسیک شرکتی، نئومورفیسم،
-   تیره لوکس، سوئیسی مدرن، بوتانیکال) + روشن/تیره قدیمی — اجرای مستقل: node tests/test-themes.js
+   تیره لوکس، سوئیسی مدرن، بوتانیکال) + Apple White Neumorphism (فقط روشن) + روشن/تیره قدیمی
+   — اجرای مستقل: node tests/test-themes.js
    نیازمند: puppeteer-core و @sparticuz/chromium (در پوشه tests نصب شوند: npm i)
-   چک‌ها: حضور ۱۰ کارت تم با نام‌های درست و نبود رادیوهای قدیمی؛ پیش‌نمایش زنده با data-theme/data-mode
+   چک‌ها: حضور ۱۱ کارت تم با نام‌های درست و نبود رادیوهای قدیمی؛ پیش‌نمایش زنده با data-theme/data-mode
    و متای رنگ درست برای هر تم؛ متغیرهای CSS اختصاصی هر تم؛ بازگشت پیش‌نمایش ذخیره‌نشده با ناوبری؛
    ذخیره و ماندگاری پس از ریلود؛ دکمه هدر (تغییر خانواده روشن/تیره)؛ سایدبار تیره خوانا در تم روشن
    (رگرسیون لایه‌بندی پس‌زمینه)؛ بدون سرریز در موبایل ۳۹۰px و بدون خطای صفحه. */
@@ -14,7 +15,7 @@ const chromium = require('@sparticuz/chromium');
 const ROOT = path.resolve(__dirname, '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const NEW_THEMES = ['glass-green', 'bento-grid', 'minimal', 'classic', 'neumorphism', 'dark-premium', 'swiss-modern', 'botanical'];
-const MODES = { 'glass-green': 'dark', 'bento-grid': 'dark', 'minimal': 'light', 'classic': 'light', 'neumorphism': 'light', 'dark-premium': 'dark', 'swiss-modern': 'light', 'botanical': 'light', 'light': 'light', 'dark': 'dark' };
+const MODES = { 'glass-green': 'dark', 'bento-grid': 'dark', 'minimal': 'light', 'classic': 'light', 'neumorphism': 'light', 'dark-premium': 'dark', 'swiss-modern': 'light', 'botanical': 'light', 'apple-white': 'light', 'light': 'light', 'dark': 'dark' };
 
 let pass = 0, fail = 0;
 const pageErrors = [];
@@ -60,11 +61,11 @@ async function nav(page, hash) {
 
   // --- داده ثابت تم‌ها در APP_THEMES ---
   const defs = await page.evaluate(() => APP_THEMES.map((t) => ({ key: t.key, mode: t.mode, meta: t.meta })));
-  ok('APP_THEMES has 10 entries', defs.length === 10, defs.length);
-  ok('APP_THEMES keys unique', new Set(defs.map((d) => d.key)).size === 10);
+  ok('APP_THEMES has 11 entries', defs.length === 11, defs.length);
+  ok('APP_THEMES keys unique', new Set(defs.map((d) => d.key)).size === 11 && defs.some((d) => d.key === 'apple-white' && d.mode === 'light'));
   ok('all 8 screenshot themes defined', NEW_THEMES.every((k) => defs.some((d) => d.key === k)));
   ok('legacy light/dark kept', defs.some((d) => d.key === 'light') && defs.some((d) => d.key === 'dark'));
-  ok('modes match design (4 dark / 6 light)', defs.every((d) => MODES[d.key] === d.mode && /^#[0-9A-Fa-f]{6}$/.test(d.meta)), JSON.stringify(defs));
+  ok('modes match design (4 dark / 7 light)', defs.every((d) => MODES[d.key] === d.mode && /^#[0-9A-Fa-f]{6}$/.test(d.meta)), JSON.stringify(defs));
 
   // --- صفحه ظاهر: کارت‌ها ---
   await nav(page, '#/settings/appearance');
@@ -75,11 +76,11 @@ async function nav(page, hash) {
     active: (document.querySelector('.ap-theme-card.active') || {}).dataset?.themeKey,
     names: [...document.querySelectorAll('.ap-theme-card strong')].map((e) => e.textContent),
   }));
-  ok('picker shows 10 theme cards', Ui.cards === 10, Ui.cards);
-  ok('card order starts with screenshot 8', JSON.stringify(Ui.keys.slice(0, 8)) === JSON.stringify(NEW_THEMES), Ui.keys.join(','));
+  ok('picker shows 11 theme cards', Ui.cards === 11, Ui.cards);
+  ok('card order: screenshot 5 + apple-white + rest', JSON.stringify(Ui.keys.slice(0, 5)) === JSON.stringify(NEW_THEMES.slice(0, 5)) && Ui.keys[5] === 'apple-white' && NEW_THEMES.every((k) => Ui.keys.includes(k)), Ui.keys.join(','));
   ok('old light/dark radios removed', Ui.radios === 0, Ui.radios);
   ok('default active card is light', Ui.active === 'light', Ui.active);
-  ok('English names from screenshot present', ['Glass Green', 'Bento Grid', 'Minimal', 'Classic', 'Neumorphism', 'Dark Premium', 'Swiss Modern', 'Botanical'].every((n) => Ui.names.includes(n)));
+  ok('English names from screenshot present', ['Glass Green', 'Bento Grid', 'Minimal', 'Classic', 'Neumorphism', 'Dark Premium', 'Swiss Modern', 'Botanical', 'Apple White Neumorphism'].every((n) => Ui.names.includes(n)));
 
   // --- پیش‌نمایش زنده هر تم: data-theme/data-mode/متا/متغیرها ---
   const EXPECT_VARS = {
@@ -110,6 +111,27 @@ async function nav(page, hash) {
     }
   }
 
+  // --- تم سفید اپل: پیش‌نمایش زنده با پالت دقیق و سایدبار سفید (فقط روشن) ---
+  await page.click('[data-theme-key="apple-white"]');
+  await new Promise((r) => setTimeout(r, 350));
+  const ast = await page.evaluate(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const brand = document.querySelector('#sidebar .side-brand-tx strong');
+    const link = document.querySelector('#sidebar .side-nav a');
+    return {
+      theme: document.documentElement.dataset.theme,
+      mode: document.documentElement.dataset.mode,
+      meta: (document.querySelector('meta[name="theme-color"]') || {}).content,
+      bg: cs.getPropertyValue('--bg').trim(),
+      surface: cs.getPropertyValue('--surface').trim(),
+      primary: cs.getPropertyValue('--primary').trim(),
+      brandColor: brand ? getComputedStyle(brand).color : '',
+      linkColor: link ? getComputedStyle(link).color : '',
+    };
+  });
+  ok('preview apple-white: light-only with exact palette', ast.theme === 'apple-white' && ast.mode === 'light' && ast.meta === '#EEF2F9' && ast.bg === '#EEF2F9' && ast.primary === '#159B62' && ast.surface === '#F8FAFF', JSON.stringify(ast));
+  ok('apple-white sidebar: white surface, dark readable text', ast.brandColor === 'rgb(23, 36, 58)' && ast.linkColor === 'rgb(66, 83, 107)', JSON.stringify(ast));
+
   // --- پیش‌نمایش ذخیره‌نشده با ناوبری برمی‌گردد ---
   await nav(page, '#/dashboard');
   const reverted = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -121,6 +143,22 @@ async function nav(page, hash) {
     return cs.backgroundImage;
   });
   ok('sidebar has dark gradient layer in light mode', side.includes('linear-gradient'), side.slice(0, 120));
+
+  // --- ذخیره و ماندگاری تم سفید اپل ---
+  await nav(page, '#/settings/appearance');
+  await page.click('[data-theme-key="apple-white"]');
+  await new Promise((r) => setTimeout(r, 400));
+  await page.click('#appearanceForm button[type="submit"]');
+  await new Promise((r) => setTimeout(r, 900));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  ok('app reboots after apple-white save', await waitBoot(page));
+  await new Promise((r) => setTimeout(r, 700));
+  const apPersist = await page.evaluate(() => ({
+    ds: document.documentElement.dataset.theme,
+    mode: document.documentElement.dataset.mode,
+    stored: state.appearance.theme,
+  }));
+  ok('apple-white persists after reload (stays light)', apPersist.ds === 'apple-white' && apPersist.mode === 'light' && apPersist.stored === 'apple-white', JSON.stringify(apPersist));
 
   // --- ذخیره و ماندگاری ---
   await nav(page, '#/settings/appearance');
@@ -162,7 +200,7 @@ async function nav(page, hash) {
     stored: state.appearance.theme,
   }));
   ok('mobile 390 no horizontal overflow', mob.iw === 390 && mob.sw <= 390, JSON.stringify(mob));
-  ok('mobile picker shows 10 cards with stored theme active', mob.cards === 10 && mob.active === mob.stored, JSON.stringify(mob));
+  ok('mobile picker shows 11 cards with stored theme active', mob.cards === 11 && mob.active === mob.stored, JSON.stringify(mob));
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 
   ok('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));

@@ -220,6 +220,7 @@ const APP_THEMES = [
   { key: 'minimal', name: 'Minimal', sub: 'مینیمال روشن', mode: 'light', meta: '#EDEDEF', bar: ['#D4D4D8', '#9AA3AD'] },
   { key: 'classic', name: 'Classic', sub: 'کلاسیک شرکتی', mode: 'light', meta: '#1E3A5F', bar: ['#2B5AA6', '#1E3A5F'] },
   { key: 'neumorphism', name: 'Neumorphism', sub: 'نرم و برجسته', mode: 'light', meta: '#E7E9EC', bar: ['#8E9BB0', '#54677D'] },
+  { key: 'apple-white', name: 'Apple White Neumorphism', sub: 'سفید نئومورفیک اپل', mode: 'light', meta: '#EEF2F9', bar: ['#1DB57A', '#159B62'] },
   { key: 'dark-premium', name: 'Dark Premium', sub: 'تیره لوکس', mode: 'dark', meta: '#0A0A0C', bar: ['#C9A24B', '#6B5518'] },
   { key: 'swiss-modern', name: 'Swiss Modern', sub: 'هندسی', mode: 'light', meta: '#FFFFFF', bar: ['#BDBDBD', '#3D3D3D'] },
   { key: 'botanical', name: 'Botanical', sub: 'طبیعت کشاورزی', mode: 'light', meta: '#52796F', bar: ['#9DBE9B', '#52796F'] },
@@ -229,7 +230,7 @@ const APP_THEMES = [
 function themeDef(key) {
   const k = key || 'light';
   for (let i = 0; i < APP_THEMES.length; i++) if (APP_THEMES[i].key === k) return APP_THEMES[i];
-  return APP_THEMES[8];
+  return APP_THEMES.find((t) => t.key === 'light') || APP_THEMES[0];
 }
 function applyTheme(previewKey) {
   const def = themeDef(previewKey || (state.appearance && state.appearance.theme) || 'light');
