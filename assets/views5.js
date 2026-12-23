@@ -63,6 +63,7 @@ function viewCheques() {
   if (!list.length) h += '<tr><td colspan="8">' + emptyStatePlain('چکی با این فیلتر یافت نشد') + '</td></tr>';
   list.forEach((c2) => {
     const editable = c2._src === 'cheque' && c2.status !== 'وصول‌شده' && c2.status !== 'ابطال';
+    const deletable = c2._src === 'cheque';
     const subs = [];
     if (c2.refLabel) subs.push('<small class="cell-sub">' + esc(c2.refLabel) + '</small>');
     else if (c2.note && c2._src === 'cheque') subs.push('<small class="cell-sub">' + esc(c2.note) + '</small>');
@@ -79,8 +80,8 @@ function viewCheques() {
       '<td>' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + '</td>' +
       '<td>' + chequeStatusBadge(c2.status) + '</td>' +
       '<td class="row-actions">' +
-      (editable ? '<button type="button" class="icon-btn" data-action="cheque-edit" data-id="' + c2.id + '" aria-label="ویرایش">' + icon('pencil') + '</button>' +
-        '<button type="button" class="icon-btn danger-ghost" data-action="cheque-del" data-id="' + c2.id + '" aria-label="حذف">' + icon('trash') + '</button>' : '') +
+      (editable ? '<button type="button" class="icon-btn" data-action="cheque-edit" data-id="' + c2.id + '" aria-label="ویرایش">' + icon('pencil') + '</button>' : '') +
+      (deletable ? '<button type="button" class="icon-btn danger-ghost" data-action="cheque-del" data-id="' + c2.id + '" aria-label="حذف">' + icon('trash') + '</button>' : '') +
       (c2._src === 'cheque' && (c2.status === 'در انتظار' || c2.status === 'برگشت-خورده') ? '<button type="button" class="btn btn-ghost btn-sm" data-action="cheque-set" data-id="' + c2.id + '" data-value="در جریان">در جریان</button>' : '') +
       (c2._src === 'receipt' && !c2.cleared ? '<button type="button" class="btn btn-primary btn-sm" data-action="clear-cheque" data-id="' + c2.id + '">وصول</button>' : '') +
       '</td></tr>';
@@ -123,7 +124,7 @@ function viewChequeForm(id) {
       '<button type="button" class="mchip danger" data-action="cheque-set" data-id="' + ch.id + '" data-value="برگشت-خورده">برگشت خورد</button>' +
       '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="ابطال">ابطال</button></div></div>';
   }
-  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ' + (ch ? 'ذخیره تغییرات' : 'ثبت چک') + '</button></div></form>';
+  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ' + (ch ? 'ذخیره تغییرات' : 'ثبت چک') + '</button>' + (ch ? '<button type="button" class="btn btn-danger" data-action="cheque-del" data-id="' + ch.id + '">' + icon('trash') + ' حذف چک</button>' : '') + '</div></form>';
   return h;
 }
 function bindChequeForm() {

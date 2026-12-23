@@ -988,6 +988,33 @@ function setChequeStatus(id, status) {
   saveState();
   return ch;
 }
+/* حذف چک (از جمله وصول‌شده) با خنثی‌سازی کامل اثرات مالی:
+   سند وصول برگردانده می‌شود، سند ثبت اولیه (اگر هنوز زنده است) خنثی می‌شود، رسید تأمین‌کننده حذف و مانده برمی‌گردد. */
+function deleteCheque(id) {
+  const ch = (state.cheques || []).find((c2) => c2.id === id);
+  if (!ch) throw new Error('چک یافت نشد');
+  const amt = ch.amount || 0;
+  if (amt > 0) {
+    if (ch.status === 'وصول‌شده') {
+      if (ch.kind === 'دریافتی') {
+        postJournal(todayISO(), 'حذف چک دریافتی وصول‌شده ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: amt }, { code: '1101', credit: amt }], 'چک ' + ch.number, 'چک‌ها');
+      } else {
+        postJournal(todayISO(), 'حذف چک پرداختی وصول‌شده ' + ch.number + ' — ' + ch.partyName, [{ code: '2102', credit: amt }, { code: '1102', debit: amt }], 'چک ' + ch.number, 'چک‌ها');
+      }
+    }
+    const issuanceLive = ch.posted && ch.status !== 'برگشت-خورده' && ch.status !== 'ابطال';
+    if (issuanceLive) {
+      const lines = ch.kind === 'دریافتی'
+        ? [{ code: ch.postedCredit || '2104', debit: amt }, { code: '1104', credit: amt }]
+        : [{ code: '2102', debit: amt }, { code: ch.postedCredit || '1106', credit: amt }];
+      postJournal(todayISO(), 'حذف چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
+    }
+  }
+  removeChequeSupplierReceipt(ch);
+  state.cheques = state.cheques.filter((c2) => c2.id !== id);
+  saveState();
+  return ch;
+}
 function chequeTotals() {
   const all = state.cheques || [];
   const inAll = all.filter((c2) => c2.kind === 'دریافتی' && (c2.status === 'در انتظار' || c2.status === 'در جریان'));
