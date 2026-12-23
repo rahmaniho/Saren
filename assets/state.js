@@ -897,6 +897,32 @@ function recordStockEvent(productId, kind, delta, ref) {
   });
 }
 /* ---- چک‌ها: ثبت مستقل؛ اثر مالی هنگام وصول/برگشت ---- */
+/* رسید پرداخت تأمین‌کننده برای چک پرداختیِ وصل به تأمین‌کننده:
+   سند GL خودِ چک (2101/2102) را createCheque/setChequeStatus می‌زند؛ این رسید فقط سطح اسناد است
+   (بدون سند دوبل) تا ماندهٔ تأمین‌کننده (خریدها − رسیدها) هم‌زمان با صدور چک به‌روز شود.
+   برگشت/ابطال چک رسید را حذف می‌کند و مانده برمی‌گردد. */
+function chequeSupplierReceipt(ch) {
+  if (!ch || ch.kind !== 'پرداختی' || ch.partyType !== 'supplier' || !ch.partyId) return null;
+  if (ch.status === 'برگشت-خورده' || ch.status === 'ابطال') return null;
+  let rec = ch.receiptId ? state.receipts.find((r) => r.id === ch.receiptId) : null;
+  if (rec) {
+    rec.amount = ch.amount; rec.date = ch.date || rec.date; rec.chequeDue = ch.dueDate || ''; rec.partyId = ch.partyId;
+    return rec;
+  }
+  rec = {
+    id: uid('RC'), type: 'supplier', partyId: ch.partyId, amount: ch.amount, date: ch.date || todayISO(),
+    method: 'چک', note: 'پرداخت با چک شماره ' + ch.number, saleId: '', purchaseId: ch.refId || '',
+    chequeDue: ch.dueDate || '', cleared: false, fromChequeId: ch.id,
+  };
+  state.receipts.push(rec);
+  ch.receiptId = rec.id;
+  return rec;
+}
+function removeChequeSupplierReceipt(ch) {
+  if (!ch || !ch.receiptId) return;
+  state.receipts = state.receipts.filter((r) => r.id !== ch.receiptId);
+  ch.receiptId = '';
+}
 function createCheque(data) {
   const ch = Object.assign({
     id: uid('CH'), kind: 'دریافتی', partyType: 'manual', partyId: '', partyName: '',
@@ -914,10 +940,11 @@ function createCheque(data) {
     postJournal(ch.date, 'ثبت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: ch.amount }, { code: creditCode, credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
     ch.posted = true; ch.postedCredit = creditCode;
   } else {
-    const debitCode = ch.refId ? '2101' : '1106';
+    const debitCode = ch.refId ? '2101' : (ch.partyType === 'supplier' ? '2101' : '1106');
     postJournal(ch.date, 'ثبت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: debitCode, debit: ch.amount }, { code: '2102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
     ch.posted = true; ch.postedCredit = debitCode;
   }
+  chequeSupplierReceipt(ch);
   saveState();
   return ch;
 }
@@ -931,6 +958,7 @@ function setChequeStatus(id, status) {
       postJournal(todayISO(), 'پرداخت چک ' + ch.number + ' از بانک — ' + ch.partyName, [{ code: '2102', debit: ch.amount }, { code: '1102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
     }
     ch.status = 'وصول‌شده'; ch.settledDate = todayISO();
+    chequeSupplierReceipt(ch);
   } else if (status === 'برگشت-خورده') {
     if (ch.kind === 'دریافتی') {
       const backCode = ch.postedCredit && ch.postedCredit !== '1103' ? '2104' : '1103';
@@ -938,6 +966,7 @@ function setChequeStatus(id, status) {
     } else {
       postJournal(todayISO(), 'برگشت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: '2102', debit: ch.amount }, { code: ch.postedCredit === '2101' ? '2101' : '1106', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
     }
+    removeChequeSupplierReceipt(ch);
     ch.status = 'برگشت-خورده'; ch.settledDate = todayISO();
   } else if (status === 'ابطال') {
     if (ch.posted) {
@@ -947,6 +976,7 @@ function setChequeStatus(id, status) {
       postJournal(todayISO(), 'ابطال چک ' + ch.number + ' — ' + ch.partyName, lines, 'چک ' + ch.number, 'چک‌ها');
       ch.posted = false;
     }
+    removeChequeSupplierReceipt(ch);
     ch.status = 'ابطال'; ch.settledDate = todayISO();
   } else {
     ch.status = status;
