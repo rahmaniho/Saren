@@ -250,6 +250,10 @@ body.drawer-open #drawerOverlay { display: block; }
 .btn-primary { background: var(--primary); color: #fff; }
 .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--text); }
 .btn-danger { background: #fff1f2; color: var(--danger); border-color: #fecdd3; }
+.danger-zone { background: #fff5f5; border: 1px dashed #f3b8c0; border-radius: 14px; padding: 14px; }
+[data-mode="dark"] .danger-zone { background: #450a0a33; border-color: #881337; }
+.danger-zone p { margin: 0 0 12px; font-size: 13px; line-height: 1.9; color: var(--text-2); }
+.danger-zone .wide-btn { margin-bottom: 0; }
 [data-mode="dark"] .btn-danger { background: #450a0a66; }
 .btn-soft-green { background: var(--surface2); color: var(--primary-dark); }
 [data-mode="dark"] .btn-soft-green { background: #14532d77; color: #86efac; }
