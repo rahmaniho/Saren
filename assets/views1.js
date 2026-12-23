@@ -1568,7 +1568,7 @@ function viewSupplierDetail(id) {
   if (s.nationalId) h += '<p class="muted small">' + icon('card') + ' کد ملی / شناسه ملی: <b dir="ltr">' + esc(s.nationalId) + '</b></p>';
   if (s.address) h += '<p class="muted small">' + icon('pin') + ' ' + esc(s.address) + '</p>';
   h += '</section>';
-  h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/supplier/' + s.id + '">' + icon('wallet') + ' ثبت پرداخت</a><button class="btn btn-ghost" data-action="new-purchase-for" data-id="' + s.id + '">' + icon('truck') + ' خرید جدید</button></div>';
+  h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/supplier/' + s.id + '">' + icon('wallet') + ' ثبت پرداخت</a><button class="btn btn-ghost" data-action="issue-cheque-for" data-id="' + s.id + '">' + icon('doc') + ' صدور چک پرداختی</button><button class="btn btn-ghost" data-action="new-purchase-for" data-id="' + s.id + '">' + icon('truck') + ' خرید جدید</button></div>';
   {
     const totalBuy = buys.reduce((a, p) => a + purchaseCalc(p).total, 0);
     const avgBuy = buys.length ? Math.round(totalBuy / buys.length) : 0;
@@ -1595,6 +1595,19 @@ function viewSupplierDetail(id) {
     h += '</ul>';
   }
   h += '</section>';
+  {
+    const supCheques = (state.cheques || []).filter((c2) => c2.partyId === s.id).sort((a, b) => ((b.dueDate || b.date) || '').localeCompare((a.dueDate || a.date) || ''));
+    h += '<section class="card"><div class="card-head"><h3>' + icon('doc') + ' چک‌های این تأمین‌کننده</h3></div>';
+    if (!supCheques.length) h += '<p class="muted pad">هنوز چکی برای این تأمین‌کننده صادر نشده است.</p>';
+    else {
+      h += '<ul class="mini-list">';
+      supCheques.forEach((c2) => {
+        h += '<li><a href="#/cheques/' + c2.id + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک ' + esc(c2.number || '—') + (c2.bank ? ' · ' + esc(c2.bank) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (c2.sayadId ? ' · صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span>' : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
+      });
+      h += '</ul>';
+    }
+    h += '</section>';
+  }
   return h;
 }
 

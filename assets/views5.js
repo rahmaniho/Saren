@@ -2,7 +2,7 @@
 'use strict';
 
 Object.assign(ui, {
-  chequeKind: 'همه انواع', chequeStatus: 'همه',
+  chequeKind: 'همه انواع', chequeStatus: 'همه', preselectCheque: null,
   whPreset: 'thisMonth', whStagnation: 90,
   dashMoreOpen: false,
   visitFilter: 'همه بازدیدها',
@@ -16,7 +16,7 @@ Object.assign(ui, {
 /* ================= مدیریت چک‌ها ================= */
 function allChequesUnified() {
   const list = (state.cheques || []).map((c2) => Object.assign({}, c2, { _src: 'cheque' }));
-  state.receipts.filter((r) => r.method === 'چک').forEach((r) => {
+  state.receipts.filter((r) => r.method === 'چک' && !r.fromChequeId).forEach((r) => {
     const cust = r.type === 'customer' ? findCustomer(r.partyId) : findSupplier(r.partyId);
     const sale = r.saleId ? findSale(r.saleId) : null;
     const purch = r.purchaseId ? state.purchases.find((x) => x.id === r.purchaseId) : null;
@@ -87,14 +87,17 @@ function viewCheques() {
 }
 function viewChequeForm(id) {
   const ch = id ? (state.cheques || []).find((c2) => c2.id === id) : null;
+  const pre = (!ch && ui.preselectCheque) ? ui.preselectCheque : null;
+  if (pre) ui.preselectCheque = null;
   let h = backLink('#/cheques', 'بازگشت به چک‌ها');
   h += pageHead(ch ? 'ویرایش چک' : 'ثبت چک جدید', 'ثبت چک به تنهایی مانده را تغییر نمی‌دهد؛ اثر مالی هنگام وصول ثبت می‌شود.');
   h += '<form id="chequeForm" class="card form-card" data-id="' + (ch ? ch.id : '') + '"><div class="form-grid">';
-  h += '<label class="fld"><span>نوع چک</span><select id="ch-kind" class="inp"><option' + (!ch || ch.kind === 'دریافتی' ? ' selected' : '') + '>دریافتی</option><option' + (ch && ch.kind === 'پرداختی' ? ' selected' : '') + '>پرداختی</option></select></label>';
+  h += '<label class="fld"><span>نوع چک</span><select id="ch-kind" class="inp"><option' + ((!ch && !(pre && pre.kind === 'پرداختی')) || (ch && ch.kind === 'دریافتی') ? ' selected' : '') + '>دریافتی</option><option' + ((ch && ch.kind === 'پرداختی') || (pre && pre.kind === 'پرداختی') ? ' selected' : '') + '>پرداختی</option></select></label>';
   h += '<label class="fld"><span>طرف حساب (دستی)</span><input id="ch-party" class="inp" value="' + esc(ch ? (ch.partyName || '') : '') + '" placeholder="نام شخص / شرکت"></label>';
   h += '<label class="fld"><span>مشتری / تأمین‌کننده مرتبط</span><select id="ch-party-sel" class="inp"><option value="">— بدون ارتباط —</option>' +
-    '<optgroup label="مشتریان">' + state.customers.map((c2) => '<option value="customer:' + c2.id + '"' + (ch && ch.partyType === 'customer' && ch.partyId === c2.id ? ' selected' : '') + '>' + esc(c2.name) + '</option>').join('') + '</optgroup>' +
-    '<optgroup label="تأمین‌کنندگان">' + state.suppliers.map((s2) => '<option value="supplier:' + s2.id + '"' + (ch && ch.partyType === 'supplier' && ch.partyId === s2.id ? ' selected' : '') + '>' + esc(s2.name) + '</option>').join('') + '</optgroup></select></label>';
+    '<optgroup label="مشتریان">' + state.customers.map((c2) => '<option value="customer:' + c2.id + '"' + ((ch && ch.partyType === 'customer' && ch.partyId === c2.id) || (pre && pre.partyType === 'customer' && pre.partyId === c2.id) ? ' selected' : '') + '>' + esc(c2.name) + '</option>').join('') + '</optgroup>' +
+    '<optgroup label="تأمین‌کنندگان">' + state.suppliers.map((s2) => '<option value="supplier:' + s2.id + '"' + ((ch && ch.partyType === 'supplier' && ch.partyId === s2.id) || (pre && pre.partyType === 'supplier' && pre.partyId === s2.id) ? ' selected' : '') + '>' + esc(s2.name) + '</option>').join('') + '</optgroup></select></label>';
+  h += '<p id="ch-supbal" class="muted small" style="flex-basis:100%"></p>';
   h += '<label class="fld"><span>بانک</span><input id="ch-bank" class="inp" value="' + esc(ch ? (ch.bank || '') : '') + '" placeholder="مثلاً بانک ملی"></label>';
   h += '<label class="fld"><span>شماره چک *</span><input id="ch-number" class="inp" dir="ltr" required value="' + esc(ch ? (ch.number || '') : '') + '" placeholder="۰۱۲۳۴۵"></label>';
   h += '<label class="fld"><span>شناسه صیاد</span><input id="ch-sayad" class="inp" dir="ltr" inputmode="numeric" maxlength="16" value="' + esc(ch ? (ch.sayadId || '') : '') + '" placeholder="شناسه ۱۶ رقمی روی چک"></label>';
@@ -116,6 +119,27 @@ function viewChequeForm(id) {
 }
 function bindChequeForm() {
   const f = $('#chequeForm'); if (!f) return;
+  const updSupBal = () => {
+    const el = $('#ch-supbal'); if (!el) return;
+    const sel = $('#ch-party-sel').value;
+    if ($('#ch-kind').value === 'پرداختی' && sel && sel.indexOf('supplier:') === 0) {
+      const sid = sel.split(':')[1];
+      let bal = supplierBalance(sid);
+      const fid = f.dataset.id;
+      if (fid) { const cur = (state.cheques || []).find((c2) => c2.id === fid); if (cur && cur.partyId === sid && cur.receiptId) bal += cur.amount; }
+      const amt = parseNum($('#ch-amount').value);
+      el.innerHTML = 'مانده بدهی به این تأمین‌کننده: <b>' + money(bal) + '</b>' + (amt > 0 ? ' ← پس از صدور این چک: <b class="' + (bal - amt < 0 ? 'text-danger' : 'text-green') + '">' + money(bal - amt) + '</b>' : '');
+    } else el.textContent = '';
+  };
+  $('#ch-kind').addEventListener('change', () => {
+    const sel = $('#ch-party-sel');
+    const v = sel.value;
+    if ($('#ch-kind').value === 'پرداختی' && v.indexOf('customer:') === 0) sel.value = '';
+    if ($('#ch-kind').value === 'دریافتی' && v.indexOf('supplier:') === 0) sel.value = '';
+    updSupBal();
+  });
+  $('#ch-party-sel').addEventListener('change', updSupBal);
+  $('#ch-amount').addEventListener('input', updSupBal);
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const id = f.dataset.id;
@@ -136,6 +160,7 @@ function bindChequeForm() {
       ch.sayadId = sayad; ch.issuerFirst = issuerFirst; ch.issuerLast = issuerLast;
       if (parts[1]) { ch.partyType = parts[0]; ch.partyId = parts[1]; const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); ch.partyName = p ? p.name : ch.partyName; }
       else { ch.partyType = 'manual'; ch.partyId = ''; ch.partyName = $('#ch-party').value.trim(); }
+      if (ch.kind === 'پرداختی' && ch.partyType === 'supplier' && ch.partyId) chequeSupplierReceipt(ch); else removeChequeSupplierReceipt(ch);
       saveState(); toast('چک به‌روز شد');
     } else {
       createCheque({
@@ -149,6 +174,7 @@ function bindChequeForm() {
     }
     location.hash = '#/cheques'; render();
   });
+  updSupBal();
 }
 
 /* ================= هوش انبار ================= */

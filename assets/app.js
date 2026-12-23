@@ -431,6 +431,7 @@ document.addEventListener('click', async (e) => {
     case 'prefill-product-sale': ui.preselectProduct = id; break;
     case 'new-sale-for': ui.preselectCustomer = id; location.hash = '#/sales/new'; break;
     case 'new-purchase-for': ui.preselectSupplier = id; location.hash = '#/purchases/new'; break;
+    case 'issue-cheque-for': ui.preselectCheque = { kind: 'پرداختی', partyType: 'supplier', partyId: id }; location.hash = '#/cheques/new'; break;
     case 'order-product': {
       ui.preselectProduct = id;
       const p = findProduct(id); if (p) ui.preselectSupplier = p.supplierId || '';
@@ -439,7 +440,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'clear-cheque': {
       const r = state.receipts.find((x) => x.id === id);
-      if (!r || r.cleared) break;
+      if (!r || r.cleared || r.fromChequeId) break;
       const cust = findCustomer(r.partyId);
       postJournal(todayISO(), 'وصول چک مشتری' + (cust ? ' — ' + cust.name : ''), [
         { code: '1101', debit: r.amount }, { code: '1104', credit: r.amount },

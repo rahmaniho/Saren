@@ -566,7 +566,7 @@ function viewCash() {
   const bal = accountBalances();
   const bOf = (c2) => (bal[c2] ? bal[c2].balance : 0);
   const pending = state.receipts.filter((r) => r.type === 'customer' && r.method === 'چک' && !r.cleared);
-  const pendingPay = state.receipts.filter((r) => r.type === 'supplier' && r.method === 'چک' && !r.cleared);
+  const pendingPay = state.receipts.filter((r) => r.type === 'supplier' && r.method === 'چک' && !r.cleared && !r.fromChequeId);
   let h = pageHead('صندوق، بانک و هزینه‌ها', 'گردش نقد، چک‌های در جریان و هزینه‌های شرکت', '<a class="btn btn-primary" href="#/expenses/new">' + icon('plus') + ' ثبت هزینه</a>');
   h += '<section class="grid-kpi">';
   h += statCard('wallet', 'موجودی صندوق (1101)', money(bOf('1101')), 'green');
