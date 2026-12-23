@@ -861,6 +861,52 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+/* میانبرهای صفحه‌کلید: ناوبری سریع (Alt+عدد)، ثبت فرم (Ctrl+S)، جمع‌کردن منو (Ctrl+B)، بستن (Esc) و راهنما (?) */
+const SIDE_NAV_SHORTCUTS = { Digit1: '#/dashboard', Digit2: '#/sales', Digit3: '#/products', Digit4: '#/customers', Digit5: '#/warehouse', Digit6: '#/cheques', Digit7: '#/reports', Digit8: '#/settings' };
+function submitCurrentForm() {
+  const form = document.querySelector('#modalRoot form') || document.querySelector('#app form.form-card') || document.querySelector('#app form');
+  if (!form) { toast('فرمی برای ثبت در این صفحه نیست', 'error'); return false; }
+  const btn = form.querySelector('[type="submit"]');
+  if (form.requestSubmit) form.requestSubmit(btn || undefined);
+  return true;
+}
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  const inField = !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable));
+  const modalOpen = !!document.querySelector('#modalRoot .modal-card');
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey) {
+    const k = (e.key || '').toLowerCase();
+    if (k === 's') { e.preventDefault(); submitCurrentForm(); return; }
+    if (k === 'b' && window.innerWidth >= 1024) {
+      e.preventDefault();
+      const collapsed = document.body.classList.toggle('side-collapsed');
+      try { localStorage.setItem('saren-collapsed', collapsed ? '1' : '0'); } catch (err) { void err; }
+    }
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (modalOpen) { closeModal(false); return; }
+    if (document.body.classList.contains('drawer-open')) { document.body.classList.remove('drawer-open'); return; }
+    const gs = $('#globalSearchResults');
+    if (gs && !gs.hidden) { gs.hidden = true; return; }
+    closeAccFlyout();
+    if (document.activeElement && (document.activeElement.id === 'menuSearch' || document.activeElement.id === 'globalSearch')) document.activeElement.blur();
+    return;
+  }
+  if (modalOpen || inField || e.ctrlKey || e.metaKey) return;
+  if (e.altKey) {
+    const dest = SIDE_NAV_SHORTCUTS[e.code];
+    if (dest) { e.preventDefault(); if (location.hash !== dest) location.hash = dest; }
+    return;
+  }
+  if (e.key === '?' || e.key === '؟') {
+    e.preventDefault();
+    ui.helpOpen = 'shortcuts';
+    if ((location.hash || '').indexOf('#/help') === 0) render(); else location.hash = '#/help';
+  }
+});
+
 /* بستن دراور موبایل با کلیک روی لینک‌های ناوبری */
 document.addEventListener('click', (e) => {
   if (e.target.closest('#sidebar a')) document.body.classList.remove('drawer-open');
