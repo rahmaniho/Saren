@@ -1596,14 +1596,19 @@ function viewSupplierDetail(id) {
   }
   h += '</section>';
   {
-    const supCheques = (state.cheques || []).filter((c2) => c2.partyId === s.id).sort((a, b) => ((b.dueDate || b.date) || '').localeCompare((a.dueDate || a.date) || ''));
+    const supCheques = (typeof allChequesUnified === 'function' ? allChequesUnified() : (state.cheques || []).map((c2) => Object.assign({}, c2, { _src: 'cheque' }))).filter((c2) => c2.partyType === 'supplier' && (c2.partyId === s.id || (c2.refId && ((state.purchases.find((x) => x.id === c2.refId) || {}).supplierId) === s.id)));
     h += '<section class="card"><div class="card-head"><h3>' + icon('doc') + ' چک‌های این تأمین‌کننده</h3></div>';
     if (!supCheques.length) h += '<p class="muted pad">هنوز چکی برای این تأمین‌کننده صادر نشده است.</p>';
     else {
       h += '<ul class="mini-list">';
       supCheques.forEach((c2) => {
-        const purchB = c2.refId ? state.purchases.find((x) => x.id === c2.refId) : null;
-        h += '<li><a href="#/cheques/' + c2.id + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک ' + esc(c2.number || '—') + (c2.bank ? ' · ' + esc(c2.bank) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (purchB ? ' · بابت فاکتور خرید: ' + esc(purchB.number) : '') + (c2.sayadId ? ' · صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span>' : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
+        if (c2._src === 'receipt') {
+          const purchR = c2.refId ? state.purchases.find((x) => x.id === c2.refId) : null;
+          h += '<li><a href="' + (purchR ? '#/purchases/' + purchR.id : '#/cheques') + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک' + (c2.number && c2.number !== '—' ? ' ' + esc(c2.number) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (purchR ? ' · بابت فاکتور خرید: ' + esc(purchR.number) : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
+        } else {
+          const purchB = c2.refId ? state.purchases.find((x) => x.id === c2.refId) : null;
+          h += '<li><a href="#/cheques/' + c2.id + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک ' + esc(c2.number || '—') + (c2.bank ? ' · ' + esc(c2.bank) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (purchB ? ' · بابت فاکتور خرید: ' + esc(purchB.number) : '') + (c2.sayadId ? ' · صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span>' : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
+        }
       });
       h += '</ul>';
     }

@@ -62,7 +62,7 @@ function viewCheques() {
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>نوع</th><th>شماره چک</th><th>بانک</th><th>طرف حساب</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th><th></th></tr></thead><tbody>';
   if (!list.length) h += '<tr><td colspan="8">' + emptyStatePlain('چکی با این فیلتر یافت نشد') + '</td></tr>';
   list.forEach((c2) => {
-    const editable = c2._src === 'cheque' && c2.status !== 'وصول‌شده' && c2.status !== 'ابطال';
+    const editable = c2._src === 'cheque' && c2.status !== 'ابطال';
     const deletable = c2._src === 'cheque';
     const subs = [];
     if (c2.refLabel) subs.push('<small class="cell-sub">' + esc(c2.refLabel) + '</small>');
@@ -117,6 +117,7 @@ function viewChequeForm(id) {
   if (!ch) h += '<label class="fld"><span>وضعیت اولیه</span><select id="ch-status" class="inp"><option>در انتظار</option><option>در جریان</option></select></label>';
   h += '<label class="fld grow"><span>توضیحات</span><input id="ch-note" class="inp" value="' + esc(ch ? (ch.note || '') : '') + '" placeholder="مثلاً بابت فاکتور … (دستی، بدون فاکتور)"></label>';
   h += '</div>';
+  if (ch && ch.status === 'وصول‌شده') h += '<p class="muted small">این چک وصول‌شده است و قابل ویرایش؛ تغییر مبلغ یا طرف حساب، سند وصول و سند ثبت آن را به‌صورت خودکار با مقادیر جدید اصلاح می‌کند.</p>';
   if (ch && ch.status !== 'وصول‌شده') {
     h += '<div class="fld"><span>تغییر وضعیت</span><div class="method-chips">' +
       (ch.status !== 'در جریان' ? '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="در جریان">در جریان</button>' : '') +
@@ -188,16 +189,21 @@ function bindChequeForm() {
       if (purchaseId && !parts[1]) { const pur0 = state.purchases.find((x) => x.id === purchaseId); if (pur0 && pur0.supplierId) { parts[0] = 'supplier'; parts[1] = pur0.supplierId; } }
     }
     if (id) {
-      const ch = state.cheques.find((c2) => c2.id === id);
-      if (!ch) return;
-      ch.kind = $('#ch-kind').value; ch.bank = $('#ch-bank').value.trim(); ch.number = toEnDigits($('#ch-number').value.trim());
-      ch.amount = amt; ch.date = $('#ch-date').value || todayISO(); ch.dueDate = $('#ch-due').value || '';
-      ch.note = $('#ch-note').value.trim();
-      ch.sayadId = sayad; ch.issuerFirst = issuerFirst; ch.issuerLast = issuerLast; ch.refId = purchaseId;
-      if (parts[1]) { ch.partyType = parts[0]; ch.partyId = parts[1]; const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); ch.partyName = p ? p.name : ch.partyName; }
-      else { ch.partyType = 'manual'; ch.partyId = ''; ch.partyName = $('#ch-party').value.trim(); }
-      if (ch.kind === 'پرداختی' && ch.partyType === 'supplier' && ch.partyId) chequeSupplierReceipt(ch); else removeChequeSupplierReceipt(ch);
-      saveState(); toast('چک به‌روز شد');
+      const ch0 = state.cheques.find((c2) => c2.id === id);
+      if (!ch0) return;
+      const upd = {
+        kind: $('#ch-kind').value, bank: $('#ch-bank').value.trim(), number: toEnDigits($('#ch-number').value.trim()),
+        amount: amt, date: $('#ch-date').value || todayISO(), dueDate: $('#ch-due').value || '',
+        note: $('#ch-note').value.trim(), sayadId: sayad, issuerFirst: issuerFirst, issuerLast: issuerLast, refId: purchaseId,
+      };
+      if (parts[1]) { const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); upd.partyType = parts[0]; upd.partyId = parts[1]; upd.partyName = p ? p.name : ch0.partyName; }
+      else { upd.partyType = 'manual'; upd.partyId = ''; upd.partyName = $('#ch-party').value.trim(); }
+      const finDiff = upd.amount !== ch0.amount || upd.kind !== ch0.kind || upd.partyType !== ch0.partyType || upd.partyId !== ch0.partyId || (upd.refId || '') !== (ch0.refId || '');
+      const doSave = () => { updateCheque(ch0, upd); toast('چک به‌روز شد'); location.hash = '#/cheques'; render(); };
+      if (ch0.status === 'وصول‌شده' && finDiff && typeof confirmDialog === 'function') {
+        confirmDialog('ویرایش چک وصول‌شده', 'این چک وصول‌شده است؛ تغییر مبلغ یا طرف حساب، سند وصول و سند ثبت آن را با مقادیر جدید اصلاح می‌کند. ادامه می‌دهید؟', 'اصلاح و ذخیره').then((ok2) => { if (ok2) doSave(); });
+      } else doSave();
+      return;
     } else {
       createCheque({
         kind: $('#ch-kind').value, bank: $('#ch-bank').value.trim(), number: toEnDigits($('#ch-number').value.trim()),

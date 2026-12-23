@@ -988,6 +988,48 @@ function setChequeStatus(id, status) {
   saveState();
   return ch;
 }
+/* ویرایش چک (از جمله وصول‌شده) با اصلاح خودکار اسناد مالی:
+   اگر مبلغ/نوع/طرف حساب/بابت عوض شده باشد و سند ثبت زنده باشد، اسناد قبلی (وصول و ثبت) برعکس و با مقادیر جدید از نو ثبت می‌شوند تا دفتر کل همیشه با مبلغ فعلی چک جور باشد. وضعیت و تاریخ وصول دست‌نخورده می‌مانند. */
+function updateCheque(ch, upd) {
+  if (!ch) throw new Error('چک یافت نشد');
+  const finChanged = upd.amount !== ch.amount || upd.kind !== ch.kind || upd.partyType !== ch.partyType || upd.partyId !== ch.partyId || (upd.refId || '') !== (ch.refId || '');
+  const wasCleared = ch.status === 'وصول‌شده';
+  const issuanceLive = ch.posted && ch.status !== 'برگشت-خورده' && ch.status !== 'ابطال';
+  const doGL = finChanged && (issuanceLive || wasCleared) && (ch.amount > 0);
+  if (doGL) {
+    const oldAmt = ch.amount;
+    if (wasCleared) {
+      if (ch.kind === 'دریافتی') postJournal(todayISO(), 'اصلاح چک وصول‌شده ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: oldAmt }, { code: '1101', credit: oldAmt }], 'چک ' + ch.number, 'چک‌ها');
+      else postJournal(todayISO(), 'اصلاح چک وصول‌شده ' + ch.number + ' — ' + ch.partyName, [{ code: '2102', credit: oldAmt }, { code: '1102', debit: oldAmt }], 'چک ' + ch.number, 'چک‌ها');
+    }
+    if (issuanceLive) {
+      const rlines = ch.kind === 'دریافتی'
+        ? [{ code: ch.postedCredit || '2104', debit: oldAmt }, { code: '1104', credit: oldAmt }]
+        : [{ code: '2102', debit: oldAmt }, { code: ch.postedCredit || '1106', credit: oldAmt }];
+      postJournal(todayISO(), 'اصلاح ثبت چک ' + ch.number + ' — ' + ch.partyName, rlines, 'چک ' + ch.number, 'چک‌ها');
+    }
+  }
+  Object.assign(ch, upd);
+  if (doGL) {
+    if (ch.kind === 'دریافتی') {
+      const creditCode = ch.refId ? '1103' : '2104';
+      postJournal(ch.date, 'ثبت چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1104', debit: ch.amount }, { code: creditCode, credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+      ch.posted = true; ch.postedCredit = creditCode;
+    } else {
+      const debitCode = ch.refId ? '2101' : (ch.partyType === 'supplier' ? '2101' : '1106');
+      postJournal(ch.date, 'ثبت چک پرداختی ' + ch.number + ' — ' + ch.partyName, [{ code: debitCode, debit: ch.amount }, { code: '2102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+      ch.posted = true; ch.postedCredit = debitCode;
+    }
+    if (wasCleared) {
+      if (ch.kind === 'دریافتی') postJournal(todayISO(), 'وصول چک دریافتی ' + ch.number + ' — ' + ch.partyName, [{ code: '1101', debit: ch.amount }, { code: '1104', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+      else postJournal(todayISO(), 'پرداخت چک ' + ch.number + ' از بانک — ' + ch.partyName, [{ code: '2102', debit: ch.amount }, { code: '1102', credit: ch.amount }], 'چک ' + ch.number, 'چک‌ها');
+    }
+  }
+  if (ch.kind === 'پرداختی' && ch.partyType === 'supplier' && ch.partyId && ch.status !== 'برگشت-خورده' && ch.status !== 'ابطال') chequeSupplierReceipt(ch);
+  else removeChequeSupplierReceipt(ch);
+  saveState();
+  return ch;
+}
 /* حذف چک (از جمله وصول‌شده) با خنثی‌سازی کامل اثرات مالی:
    سند وصول برگردانده می‌شود، سند ثبت اولیه (اگر هنوز زنده است) خنثی می‌شود، رسید تأمین‌کننده حذف و مانده برمی‌گردد. */
 function deleteCheque(id) {
