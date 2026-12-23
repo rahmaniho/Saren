@@ -696,7 +696,7 @@ function purchaseDocData(pur, tpl, shop) {
   return {
     kindTitle: 'رسید خرید',
     sellerTitle: 'مشخصات فروشنده (تأمین‌کننده)', buyerTitle: 'مشخصات خریدار',
-    sellerRows: sup ? [['نام شرکت', sup.name], ['تلفن', sup.mobile], ['مسئول تماس', sup.contact], ['نشانی', sup.address]] : [],
+    sellerRows: sup ? [['نام شرکت', sup.name], ['شناسه ملی', sup.nationalId], ['تلفن', sup.mobile], ['مسئول تماس', sup.contact], ['نشانی', sup.address]] : [],
     buyerRows: shopRows(shop),
     buyerName: sup ? sup.name : '',
     meta: [['شماره خرید', pur.number], ['شماره فاکتور تأمین‌کننده', pur.supplierInvoice], ['تاریخ خرید', fmtDate(pur.date)]].filter((r) => r[1]),
@@ -1409,7 +1409,7 @@ function viewCustomerDetail(id) {
 /* ================= تأمین‌کنندگان ================= */
 function supplierCardHTML(s) {
   const bal = supplierBalance(s.id);
-  return '<a class="list-card" href="#/suppliers/' + s.id + '"><span class="list-ic tone-amber">' + icon('truck') + '</span><span class="list-main"><span class="list-title">' + esc(s.name) + '</span><span class="list-sub muted">' + esc(s.mobile || '') + (s.contact ? ' · ' + esc(s.contact) : '') + '</span></span><span class="list-side"><strong class="' + (bal > 0 ? 'text-danger' : 'text-green') + '">' + (bal === 0 ? 'تسویه' : money(Math.abs(bal))) + '</strong><small class="muted tiny">' + (bal > 0 ? 'بدهی ما' : '') + '</small></span>' + icon('chevL') + '</a>';
+  return '<a class="list-card" href="#/suppliers/' + s.id + '"><span class="list-ic tone-amber">' + icon('truck') + '</span><span class="list-main"><span class="list-title">' + esc(s.name) + '</span><span class="list-sub muted">' + esc(s.mobile || '') + (s.contact ? ' · ' + esc(s.contact) : '') + (s.nationalId ? ' · شناسه: ' + esc(s.nationalId) : '') + '</span></span><span class="list-side"><strong class="' + (bal > 0 ? 'text-danger' : 'text-green') + '">' + (bal === 0 ? 'تسویه' : money(Math.abs(bal))) + '</strong><small class="muted tiny">' + (bal > 0 ? 'بدهی ما' : '') + '</small></span>' + icon('chevL') + '</a>';
 }
 function viewSuppliers() {
   let h = pageHead('تأمین‌کنندگان', 'شرکت‌های کود، سموم و بذر', '<a class="btn btn-primary" href="#/suppliers/new">' + icon('plus') + ' تأمین‌کننده جدید</a>');
@@ -1423,6 +1423,7 @@ function viewSupplierForm(id) {
   h += '<form id="supplierForm" class="card form-card" data-id="' + (s ? s.id : '') + '"><div class="form-grid">';
   h += '<label class="fld"><span>نام شرکت / شخص *</span><input id="sup-name" class="inp" required value="' + esc(s ? s.name : '') + '"></label>';
   h += '<label class="fld"><span>موبایل / تلفن</span><input id="sup-mobile" class="inp" dir="ltr" value="' + esc(s ? (s.mobile || '') : '') + '"></label>';
+  h += '<label class="fld"><span>کد ملی / شناسه ملی</span><input id="sup-national" class="inp" dir="ltr" inputmode="numeric" value="' + esc(s ? (s.nationalId || '') : '') + '"></label>';
   h += '<label class="fld"><span>شخص تماس</span><input id="sup-contact" class="inp" value="' + esc(s ? (s.contact || '') : '') + '"></label>';
   h += '<label class="fld"><span>مهلت پرداخت (روز)</span><input id="sup-term" class="inp" type="number" min="0" value="' + (s ? (s.termDays || 30) : 30) + '"></label>';
   h += '</div><label class="fld"><span>آدرس</span><input id="sup-address" class="inp" value="' + esc(s ? (s.address || '') : '') + '"></label>';
@@ -1433,7 +1434,7 @@ function bindSupplierForm() {
   const form = $('#supplierForm'); if (!form) return;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fields = { name: $('#sup-name').value.trim(), mobile: toEnDigits($('#sup-mobile').value.trim()), contact: $('#sup-contact').value.trim(), termDays: parseInt($('#sup-term').value, 10) || 30, address: $('#sup-address').value.trim() };
+    const fields = { name: $('#sup-name').value.trim(), mobile: toEnDigits($('#sup-mobile').value.trim()), nationalId: toEnDigits($('#sup-national').value.trim()), contact: $('#sup-contact').value.trim(), termDays: parseInt($('#sup-term').value, 10) || 30, address: $('#sup-address').value.trim() };
     if (!fields.name) { toast('نام تأمین‌کننده الزامی است', 'error'); return; }
     if (form.dataset.id) { Object.assign(findSupplier(form.dataset.id), fields); saveState(); toast('تأمین‌کننده به‌روز شد'); location.hash = '#/suppliers/' + form.dataset.id; }
     else { const s = Object.assign({ id: uid('s') }, fields); state.suppliers.push(s); saveState(); toast('تأمین‌کننده ثبت شد'); location.hash = '#/suppliers/' + s.id; }
@@ -1447,6 +1448,7 @@ function viewSupplierDetail(id) {
   let h = backLink('#/suppliers', 'بازگشت به تأمین‌کنندگان');
   h += pageHead(s.name, esc(s.mobile || '') + (s.contact ? ' · ' + esc(s.contact) : ''), '<a class="btn btn-ghost" href="#/suppliers/' + s.id + '/edit">' + icon('pencil') + ' ویرایش</a>');
   h += '<section class="card info-card"><div class="balance-line"><span>بدهی ما به تأمین‌کننده</span><strong class="' + (bal > 0 ? 'text-danger' : 'text-green') + '">' + (bal === 0 ? 'تسویه کامل' : money(bal)) + '</strong></div>';
+  if (s.nationalId) h += '<p class="muted small">' + icon('card') + ' کد ملی / شناسه ملی: <b dir="ltr">' + esc(s.nationalId) + '</b></p>';
   if (s.address) h += '<p class="muted small">' + icon('pin') + ' ' + esc(s.address) + '</p>';
   h += '</section>';
   h += '<div class="action-bar"><a class="btn btn-primary" href="#/payment/supplier/' + s.id + '">' + icon('wallet') + ' ثبت پرداخت</a><button class="btn btn-ghost" data-action="new-purchase-for" data-id="' + s.id + '">' + icon('truck') + ' خرید جدید</button></div>';
@@ -1541,6 +1543,7 @@ function viewPurchaseNew() {
   h += '<div class="quick-add-sup" id="quickAddSupBox" hidden>';
   h += '<label class="fld"><span>نام شرکت / شخص *</span><input id="qa-name" class="inp"></label>';
   h += '<label class="fld"><span>موبایل / تلفن</span><input id="qa-mobile" class="inp" dir="ltr" inputmode="tel"></label>';
+  h += '<label class="fld"><span>کد ملی / شناسه ملی</span><input id="qa-national" class="inp" dir="ltr" inputmode="numeric"></label>';
   h += '<label class="fld"><span>شخص تماس</span><input id="qa-contact" class="inp"></label>';
   h += '<label class="fld"><span>مهلت پرداخت (روز)</span><input id="qa-term" class="inp" type="number" min="0" value="30"></label>';
   h += '<label class="fld"><span>آدرس</span><input id="qa-address" class="inp"></label>';
@@ -1576,11 +1579,11 @@ function bindPurchaseForm() {
     $('#qa-save').addEventListener('click', () => {
       const name = $('#qa-name').value.trim();
       if (!name) { toast('نام تأمین‌کننده الزامی است', 'error'); $('#qa-name').focus(); return; }
-      const s = { id: uid('s'), name, mobile: toEnDigits($('#qa-mobile').value.trim()), contact: $('#qa-contact').value.trim(), termDays: parseInt($('#qa-term').value, 10) || 30, address: $('#qa-address').value.trim() };
+      const s = { id: uid('s'), name, mobile: toEnDigits($('#qa-mobile').value.trim()), nationalId: toEnDigits($('#qa-national').value.trim()), contact: $('#qa-contact').value.trim(), termDays: parseInt($('#qa-term').value, 10) || 30, address: $('#qa-address').value.trim() };
       state.suppliers.push(s); saveState();
       const sel = $('#pf2-supplier');
       const opt = document.createElement('option'); opt.value = s.id; opt.textContent = s.name; sel.appendChild(opt); sel.value = s.id;
-      $('#qa-name').value = ''; $('#qa-mobile').value = ''; $('#qa-contact').value = ''; $('#qa-term').value = '30'; $('#qa-address').value = '';
+      $('#qa-name').value = ''; $('#qa-mobile').value = ''; $('#qa-national').value = ''; $('#qa-contact').value = ''; $('#qa-term').value = '30'; $('#qa-address').value = '';
       closeQa();
       toast('تأمین‌کننده «' + s.name + '» ثبت و انتخاب شد');
     });
