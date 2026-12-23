@@ -128,7 +128,7 @@ async function bindLabelsTemplates() {
 
 /* ---------- ویرایشگر ---------- */
 function viewLabelDesigner(id) {
-  return pageHead('ویرایشگر برچسب', 'بوم میلی‌متری واقعی — جابه‌جایی با کشیدن، تغییر اندازه با دستگیره، ذخیرهٔ خودکار',
+  return pageHead('ویرایشگر برچسب', 'محیط طراحی حرفه‌ای: بوم میلی‌متری با خط‌کش و زوم، پنل لایه‌ها و ویژگی‌ها، ذخیرهٔ خودکار',
     '<a class="btn btn-ghost" href="#/labels/templates">' + icon('layers') + ' همه قالب‌ها</a>') +
     '<section id="ls-designer-root"></section>';
 }
