@@ -152,12 +152,13 @@ function resolveView(seg) {
     if (b === 'customers') return { html: viewAccountingCustomers(), nav: 'accounting' };
     if (b === 'suppliers') return { html: viewAccountingSuppliers(), nav: 'accounting' };
     if (b === 'partners') return { html: viewAccountingPartners(), bind: bindPartners, nav: 'accounting' };
-    if (b === 'chart') return { html: viewChart(), nav: 'accounting' };
+    if (b === 'chart') return { html: viewChart(), bind: bindChart, nav: 'accounting' };
     if (b === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
     if (b === 'ledger' && c) return { html: viewLedger(c), bind: bindLedger, nav: 'accounting' };
     if (b === 'ledger') return { html: viewLedger(''), bind: bindLedger, nav: 'accounting' };
     if (b === 'subsidiary') return { html: viewSubsidiary(), bind: bindSubsidiary, nav: 'accounting' };
     if (b === 'voucher') return { html: viewVoucherForm(), bind: bindVoucherForm, nav: 'accounting' };
+    if (b === 'ei' && c) return { html: viewExpenseIncome(c), bind: bindExpenseIncome, nav: 'accounting' };
     if (b === 'ei') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
     if (b === 'banks') return { html: viewBanks(), bind: bindBanks, nav: 'accounting' };
     if (b === 'cash-close') return { html: viewCashClosing(), bind: bindCashClosing, nav: 'accounting' };
@@ -169,6 +170,7 @@ function resolveView(seg) {
   if (a === 'journal') return { html: viewJournalList(), bind: bindJournalList, nav: 'accounting' };
   if (a === 'cash') return { html: viewCash(), nav: 'more' };
   if (a === 'expenses' && b === 'new') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
+  if (a === 'expenses' && b) return { html: viewExpenseIncome(b), bind: bindExpenseIncome, nav: 'accounting' };
   if (a === 'alerts') return { html: viewAlerts(), nav: 'dashboard' };
   if (a === 'reorder') return { html: viewReorder(), nav: 'products' };
   if (a === 'more') return { html: viewMore(), nav: 'more' };
@@ -563,8 +565,47 @@ document.addEventListener('click', async (e) => {
       const ok = await confirmDialog('سند حسابداری چیست؟', 'سند، ردیف‌های بدهکار و بستانکار یک رویداد مالی است. برای انتقال بین صندوق و بانک: بدهکار بانک 1102 و بستانکار صندوق 1101. برای ثبت وام: بدهکار صندوق/بانک و بستانکار وام بانکی 2201. برای برداشت صاحب سرمایه: بدهکار 3103 و بستانکار صندوق. جمع بدهکار و بستانکار همیشه باید برابر باشد.', 'متوجه شدم');
       break;
     }
-    case 'ei-kind': ui.eiKind = el.dataset.value || 'expense'; render(); break;
-    case 'ei-method': ui.eiMethod = el.dataset.value || 'نقد'; render(); break;
+    case 'ei-del': {
+      const ex2 = (state.expenses || []).find((x) => x.id === id);
+      if (!ex2) break;
+      const okDel = await confirmDialog('حذف سند هزینه/درآمد', 'سند «' + ex2.title + '» (' + money(ex2.amount) + ') حذف و سند حسابداری آن خنثی می‌شود.', 'حذف سند');
+      if (!okDel) break;
+      try { deleteExpenseIncome(id); toast('سند حذف شد'); render(); } catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'acc-new': ui.accForm = { mode: 'new' }; render(); break;
+    case 'acc-edit': e.preventDefault(); e.stopPropagation(); ui.accForm = { mode: 'edit', code: id }; render(); break;
+    case 'acc-cancel': ui.accForm = null; render(); break;
+    case 'acc-del': {
+      const okAcc = await confirmDialog('حذف حساب', 'حساب ' + id + ' (' + esc(accName(id)) + ') حذف می‌شود.', 'حذف حساب');
+      if (!okAcc) break;
+      try { deleteAccount(id); toast('حساب حذف شد'); ui.accForm = null; render(); } catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'wh-add': {
+      const nm = await promptDialog('افزودن بخش انبار', 'نام بخش جدید (مثلاً انبار امانی کالا)', '');
+      if (!nm || !nm.trim()) break;
+      if (!state.warehouses) state.warehouses = [];
+      state.warehouses.push({ id: uid('WH'), name: nm.trim() });
+      saveState(); toast('بخش «' + nm.trim() + '» افزوده شد'); render();
+      break;
+    }
+    case 'wh-rename': {
+      const w2 = (state.warehouses || []).find((x) => x.id === id); if (!w2) break;
+      const nm2 = await promptDialog('تغییر نام بخش انبار', 'نام جدید', w2.name);
+      if (!nm2 || !nm2.trim()) break;
+      w2.name = nm2.trim(); saveState(); toast('نام بخش به‌روز شد'); render();
+      break;
+    }
+    case 'wh-del': {
+      const w3 = (state.warehouses || []).find((x) => x.id === id); if (!w3) break;
+      const okWh = await confirmDialog('حذف بخش انبار', 'بخش «' + w3.name + '» حذف می‌شود.', 'حذف بخش');
+      if (!okWh) break;
+      try { deleteWarehouse(id); toast('بخش حذف شد'); render(); } catch (err) { toast(err.message, 'error'); }
+      break;
+    }
+    case 'ei-kind': { if (typeof stashEiDraft === 'function') stashEiDraft(); ui.eiKind = el.dataset.value || 'expense'; ui.eiKindEdited = true; if (ui.eiDraft) { ui.eiDraft.cat = ''; ui.eiDraft.source = ''; } render(); break; }
+    case 'ei-method': { if (typeof stashEiDraft === 'function') stashEiDraft(); ui.eiMethod = el.dataset.value || 'نقد'; ui.eiMethodEdited = true; if (ui.eiDraft) ui.eiDraft.source = ''; render(); break; }
     case 'add-category': e.preventDefault(); addCategoryPrompt(); break;
     case 'bank-new-toggle': {
       const f = $('#bankForm');

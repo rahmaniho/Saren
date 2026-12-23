@@ -523,6 +523,17 @@ function viewWarehouseSettings() {
     h += '</ul>';
   }
   h += '</section>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('box') + ' بخش‌های انبار</h3><button type="button" class="btn btn-primary btn-sm" data-action="wh-add">' + icon('plus') + ' افزودن بخش</button></div>';
+  {
+    const whList = state.warehouses || [];
+    const whQty = {};
+    (state.products || []).forEach((p2) => (p2.batches || []).forEach((b) => { const wid = batchWarehouseId(b); whQty[wid] = (whQty[wid] || 0) + (b.qty || 0); }));
+    if (!whList.length) h += '<p class="muted pad">بخشی تعریف نشده است.</p>';
+    else {
+      h += '<ul class="mini-list">' + whList.map((w) => '<li><span class="mini-ic tone-green">' + icon('box') + '</span><span><strong>' + esc(w.name) + '</strong><small>موجودی: ' + faNum(whQty[w.id] || 0) + ' واحد</small></span><button type="button" class="icon-btn" data-action="wh-rename" data-id="' + w.id + '" aria-label="تغییر نام">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="wh-del" data-id="' + w.id + '" aria-label="حذف بخش">' + icon('trash') + '</button></li>').join('') + '</ul>';
+    }
+    h += '<p class="muted tiny">بچ‌های هر کالا به یکی از این بخش‌ها اختصاص داده می‌شوند (فروشگاه، انبار، انبار امانی کالا و…). موجودی کل کالا برابر مجموع بخش‌هاست و انتقال بین بخش‌ها از صفحهٔ کالا انجام می‌شود.</p></section>';
+  }
   return h;
 }
 function bindWarehouseSettings() {

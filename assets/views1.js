@@ -1121,7 +1121,7 @@ function viewSaleDetail(id) {
   }
   if (receipts.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('wallet') + ' پرداخت‌ها</h3></div><ul class="mini-list">';
-    receipts.forEach((r) => { h += '<li><span class="mini-ic tone-green">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</small></span></li>'; });
+    receipts.forEach((r) => { h += '<li><span class="mini-ic tone-green">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + (r.chequeNumber ? ' · چک ' + esc(r.chequeNumber) : '') + (r.chequeOwner ? ' · صاحب چک: ' + esc(r.chequeOwner) : '') + (r.note ? ' · ' + esc(r.note) : '') + '</small></span></li>'; });
     h += '</ul></section>';
   }
   if (s.kind === 'sale' && s.installments && s.installments.length) {
@@ -1280,6 +1280,7 @@ function viewProductForm(id) {
     h += '<label class="fld"><span>موجودی اولیه</span><input id="pf-qty" class="inp" type="number" min="0" value="0"></label>';
     h += '<label class="fld"><span>تاریخ تولید</span><input id="pf-prod" class="inp" type="date"></label>';
     h += '<label class="fld"><span>تاریخ انقضاء</span><input id="pf-exp" class="inp" type="date"></label>';
+    h += '<label class="fld"><span>بخش انبار بچ اولیه</span><select id="pf-warehouse" class="inp">' + (typeof warehouseOptionsHTML === 'function' ? warehouseOptionsHTML(defaultWarehouseId()) : '') + '</select></label>';
     h += '</div></fieldset>';
   }
   h += '<label class="fld"><span>توضیحات / نحوه مصرف</span><textarea id="pf-desc" class="inp" rows="2">' + esc(p ? (p.desc || '') : '') + '</textarea></label>';
@@ -1315,7 +1316,7 @@ function bindProductForm() {
     } else {
       const p = Object.assign({ id: uid('k'), batches: [] }, fields);
       const q = parseInt($('#pf-qty').value, 10) || 0;
-      if (q > 0) p.batches.push({ id: uid('B'), batchNo: $('#pf-batch').value.trim() || ('B-' + (state.counters.product++)), qty: q, cost: fields.purchasePrice || 0, productionDate: $('#pf-prod').value, expiryDate: $('#pf-exp').value });
+      if (q > 0) p.batches.push({ id: uid('B'), batchNo: $('#pf-batch').value.trim() || ('B-' + (state.counters.product++)), qty: q, cost: fields.purchasePrice || 0, productionDate: $('#pf-prod').value, expiryDate: $('#pf-exp').value, warehouseId: ($('#pf-warehouse') || {}).value || defaultWarehouseId() });
       state.products.push(p);
       toast('کالا ثبت شد');
       saveState(); location.hash = '#/products/' + p.id;
@@ -1340,11 +1341,11 @@ function viewProductDetail(id) {
   h += '<section class="card"><div class="card-head"><h3>' + icon('layers') + ' بچ‌ها و انقضاء</h3></div>';
   if (!(p.batches || []).length) h += '<p class="muted pad">بچی ثبت نشده است. از بخش خرید، بچ جدید وارد کنید.</p>';
   else {
-    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>شماره بچ</th><th>تولید</th><th>انقضاء</th><th>موجودی بچ</th><th>قیمت خرید بچ</th><th>ارزش</th><th></th></tr></thead><tbody>';
+    h += '<div class="table-wrap"><table class="tbl"><thead><tr><th>شماره بچ</th><th>انبار</th><th>تولید</th><th>انقضاء</th><th>موجودی بچ</th><th>قیمت خرید بچ</th><th>ارزش</th><th></th></tr></thead><tbody>';
     (p.batches || []).slice().sort((a, b2) => (a.expiryDate || '9999').localeCompare(b2.expiryDate || '9999')).forEach((b) => {
       const d = b.expiryDate ? daysDiff(todayISO(), b.expiryDate) : null;
       const expCls = d !== null && d < 0 ? 'text-danger' : d !== null && d <= 30 ? 'text-warn' : '';
-      h += '<tr><td><strong dir="ltr">' + esc(b.batchNo) + '</strong></td><td>' + (b.productionDate ? fmtDate(b.productionDate) : '—') + '</td><td class="' + expCls + '">' + (b.expiryDate ? fmtDate(b.expiryDate) + (d !== null ? ' <small>(' + (d < 0 ? 'منقضی' : faNum(d) + ' روز مانده') + ')</small>' : '') : '—') + '</td><td>' + faNum(b.qty) + ' ' + esc(p.unit) + '</td><td>' + money(b.cost) + '</td><td>' + money(b.qty * b.cost) + '</td><td><button type="button" class="btn btn-ghost btn-sm" data-action="adjust-batch" data-pid="' + p.id + '" data-bid="' + b.id + '">اصلاح موجودی</button></td></tr>';
+      h += '<tr><td><strong dir="ltr">' + esc(b.batchNo) + '</strong></td><td>' + esc(warehouseName(batchWarehouseId(b))) + '</td><td>' + (b.productionDate ? fmtDate(b.productionDate) : '—') + '</td><td class="' + expCls + '">' + (b.expiryDate ? fmtDate(b.expiryDate) + (d !== null ? ' <small>(' + (d < 0 ? 'منقضی' : faNum(d) + ' روز مانده') + ')</small>' : '') : '—') + '</td><td>' + faNum(b.qty) + ' ' + esc(p.unit) + '</td><td>' + money(b.cost) + '</td><td>' + money(b.qty * b.cost) + '</td><td><button type="button" class="btn btn-ghost btn-sm" data-action="adjust-batch" data-pid="' + p.id + '" data-bid="' + b.id + '">اصلاح موجودی</button></td></tr>';
     });
     h += '</tbody></table></div>';
   }
@@ -1353,6 +1354,11 @@ function viewProductDetail(id) {
   h += '<label class="fld"><span>تغییر تعداد (+ افزایش / − کاهش)</span><input id="ba-delta" class="inp" type="number" step="1" required placeholder="مثلاً -2"></label>';
   h += '<label class="fld"><span>علت</span><input id="ba-reason" class="inp" placeholder="اختلاف انبارگردانی"></label>';
   h += '</div><button class="btn btn-primary" type="submit">' + icon('save') + ' ثبت اصلاح موجودی</button><p class="muted tiny">کاهش موجودی خودکار سند «اختلافات موجودی 5903» می‌زند؛ افزایش، برگشت همان حساب است.</p></form>';
+  h += '<form id="batchTransferForm" class="inner-form" data-pid="' + p.id + '"><h4>انتقال بین بخش‌های انبار</h4><div class="form-grid">';
+  h += '<label class="fld"><span>بچ مبدأ</span><select id="bt-batch" class="inp">' + (p.batches || []).map((b) => '<option value="' + b.id + '">' + esc(b.batchNo) + ' — ' + esc(warehouseName(batchWarehouseId(b))) + ' — موجودی ' + faNum(b.qty) + '</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>مقدار انتقال</span><input id="bt-qty" class="inp" type="number" min="1" required></label>';
+  h += '<label class="fld"><span>بخش مقصد</span><select id="bt-wh" class="inp">' + (typeof warehouseOptionsHTML === 'function' ? warehouseOptionsHTML('') : '') + '</select></label>';
+  h += '</div><button class="btn btn-primary" type="submit">' + icon('save') + ' ثبت انتقال</button><p class="muted tiny">موجودی کل کالا ثابت می‌ماند؛ فقط بچ بین بخش‌ها (فروشگاه/انبار/انبار امانی کالا و…) جابه‌جا می‌شود.</p></form>';
   h += '</section>';
   const related = state.sales.filter((s) => s.items.some((i) => i.productId === p.id)).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   if (related.length) {
@@ -1364,8 +1370,8 @@ function viewProductDetail(id) {
   return h;
 }
 function bindProductDetail() {
-  const form = $('#batchAdjustForm'); if (!form) return;
-  form.addEventListener('submit', (e) => {
+  const form = $('#batchAdjustForm');
+  if (form) form.addEventListener('submit', (e) => {
     e.preventDefault();
     const p = findProduct(form.dataset.pid);
     const b = (p.batches || []).find((x) => x.id === $('#ba-batch').value);
@@ -1383,6 +1389,15 @@ function bindProductDetail() {
     saveState();
     toast('موجودی بچ اصلاح شد');
     render();
+  });
+  const tform = $('#batchTransferForm');
+  if (tform) tform.addEventListener('submit', (e) => {
+    e.preventDefault();
+    try {
+      transferBatch(tform.dataset.pid, $('#bt-batch').value, parseInt($('#bt-qty').value, 10) || 0, $('#bt-wh').value);
+      toast('انتقال بین انبارها ثبت شد');
+      render();
+    } catch (err) { toast(err.message, 'error'); }
   });
 }
 
@@ -1664,6 +1679,7 @@ function purchaseItemRowHTML(preId, preQty, oldIndex) {
     '<label class="fld"><span>شماره بچ</span><input class="inp item-batch" dir="ltr" placeholder="خودکار"></label>' +
     '<label class="fld"><span>تاریخ تولید</span><input class="inp item-prod" type="date"></label>' +
     '<label class="fld"><span>تاریخ انقضاء</span><input class="inp item-exp" type="date"></label>' +
+    '<label class="fld"><span>انبار مقصد</span><select class="inp item-warehouse">' + (typeof warehouseOptionsHTML === 'function' ? warehouseOptionsHTML(defaultWarehouseId()) : '') + '</select></label>' +
     '</div>';
 }
 function viewPurchaseNew() {
@@ -1792,7 +1808,7 @@ function bindPurchaseForm() {
       const pid = $('.item-product', row).value;
       if (!pid) { ok = false; return; }
       const p = findProduct(pid);
-      items.push({ productId: pid, name: p.name, unit: p.unit, qty: Math.max(1, parseInt($('.item-qty', row).value, 10) || 1), unitPrice: parseNum($('.item-price', row).value), batchNo: $('.item-batch', row).value.trim(), productionDate: $('.item-prod', row).value, expiryDate: $('.item-exp', row).value });
+      items.push({ productId: pid, name: p.name, unit: p.unit, qty: Math.max(1, parseInt($('.item-qty', row).value, 10) || 1), unitPrice: parseNum($('.item-price', row).value), batchNo: $('.item-batch', row).value.trim(), productionDate: $('.item-prod', row).value, expiryDate: $('.item-exp', row).value, warehouseId: ($('.item-warehouse', row) || {}).value || '' });
     });
     if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
     const paidAmt = parseNum($('#pf2-paid').value);
@@ -1874,6 +1890,7 @@ function bindPurchaseEdit(id) {
     $('.item-batch', row).value = oi.batchNo || '';
     $('.item-prod', row).value = oi.productionDate || '';
     $('.item-exp', row).value = oi.expiryDate || '';
+    const wsSel = $('.item-warehouse', row); if (wsSel) wsSel.value = oi.warehouseId || defaultWarehouseId();
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1884,7 +1901,7 @@ function bindPurchaseEdit(id) {
     $$('#purchaseItems [data-row]').forEach((row) => {
       const pid = $('.item-product', row).value;
       if (!pid) { ok = false; return; }
-      items.push({ productId: pid, oldIndex: row.dataset.oldIndex != null ? +row.dataset.oldIndex : null, qty: Math.max(1, parseInt($('.item-qty', row).value, 10) || 1), unitPrice: parseNum($('.item-price', row).value), batchNo: $('.item-batch', row).value.trim(), productionDate: $('.item-prod', row).value, expiryDate: $('.item-exp', row).value });
+      items.push({ productId: pid, oldIndex: row.dataset.oldIndex != null ? +row.dataset.oldIndex : null, qty: Math.max(1, parseInt($('.item-qty', row).value, 10) || 1), unitPrice: parseNum($('.item-price', row).value), batchNo: $('.item-batch', row).value.trim(), productionDate: $('.item-prod', row).value, expiryDate: $('.item-exp', row).value, warehouseId: ($('.item-warehouse', row) || {}).value || '' });
     });
     if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
     const vr = $('#pf2-vatrate').value;
@@ -1906,13 +1923,13 @@ function viewPurchaseDetail(id) {
   let h = backLink('#/purchases', 'بازگشت به خریدها');
   h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), '<a class="btn btn-ghost" href="#/purchases/' + p.id + '/edit">' + icon('pencil') + ' ویرایش فاکتور</a> <a class="btn btn-ghost" href="#/purchases/' + p.id + '/print">' + icon('printer') + ' چاپ رسید خرید</a>' + (sup ? ' <a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : ''));
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ / انقضاء</th><th>تعداد</th><th>قیمت خرید</th><th>مبلغ</th></tr></thead><tbody>';
-  p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
+  p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '<br>' + esc(warehouseName(batchWarehouseId(i))) + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
   h += '</tbody></table></div>';
   h += '<div class="totals-box flat"><div class="t-row"><span>جمع خرید</span><strong>' + money(c.goods) + '</strong></div>' + (p.vatApplies === false ? '' : '<div class="t-row"><span>مالیات خرید (1107)</span><strong>' + money(c.vat) + '</strong></div>') + '<div class="t-row"><span>حمل</span><strong>' + money(c.shipping) + '</strong></div>' + (c.unloading ? '<div class="t-row"><span>تخلیه</span><strong>' + money(c.unloading) + '</strong></div>' : '') + '<div class="t-row total"><span>قابل پرداخت</span><strong>' + money(c.total) + '</strong></div><div class="t-row"><span>پرداخت‌شده</span><strong class="text-green">' + money(paid) + '</strong></div><div class="t-row"><span>مانده بدهی</span><strong class="' + (c.total - paid > 0 ? 'text-danger' : 'text-green') + '">' + money(c.total - paid) + '</strong></div></div>';
   h += '</section>';
   if (recs.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('wallet') + ' پرداخت‌ها</h3></div><ul class="mini-list">';
-    recs.forEach((r) => { h += '<li><span class="mini-ic tone-amber">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + '</small></span></li>'; });
+    recs.forEach((r) => { h += '<li><span class="mini-ic tone-amber">' + icon('banknote') + '</span><span><strong>' + money(r.amount) + ' — ' + esc(r.method) + '</strong><small>' + fmtDate(r.date) + (r.chequeDue ? ' · سررسید چک ' + fmtDate(r.chequeDue) : '') + (r.chequeNumber ? ' · چک ' + esc(r.chequeNumber) : '') + (r.chequeOwner ? ' · صاحب چک: ' + esc(r.chequeOwner) : '') + '</small></span></li>'; });
     h += '</ul></section>';
   }
   const prevRets = (state.purchaseReturns || []).filter((x) => x.purchaseId === p.id);
