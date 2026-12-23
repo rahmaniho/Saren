@@ -663,6 +663,42 @@ function recordReceipt(r) {
   saveState();
   return rec;
 }
+/* حذف رسید پرداخت (از جمله رسید چکیِ بدون رکورد چک — ثبت‌شده از فرم پرداخت) با خنثی‌سازی اسناد مالی:
+   سند ثبت برعکس می‌شود و اگر رسید وصول شده باشد، سند وصولِ واقعیِ موجود در دفتر (با امضای خطوطش) پیدا و برعکس می‌شود؛
+   بنابراین رسیدهای قدیمیِ وصول‌شده با هر دو مسیر (درست و نادرستِ گذشته) تمیز خنثی می‌شوند. رسیدِ متعلق به چک (fromChequeId) از این مسیر حذف نمی‌شود. */
+function deleteReceipt(id) {
+  const r = (state.receipts || []).find((x) => x.id === id);
+  if (!r) throw new Error('پرداخت یافت نشد');
+  if (r.fromChequeId) throw new Error('این پرداخت مربوط به یک چک است؛ آن را از بخش چک‌ها حذف کنید');
+  const amt = r.amount || 0;
+  if (amt > 0) {
+    if (r.cleared && r.method === 'چک') {
+      const near = (v) => Math.abs((v || 0) - amt) < 0.5;
+      const sig = (j) => {
+        if (!j || !Array.isArray(j.lines)) return false;
+        const has = (code, isDebit) => j.lines.some((l) => l.code === code && near(isDebit ? l.debit : l.credit));
+        return (has('1101', true) && has('1104', false)) || (has('2102', true) && has('1102', false));
+      };
+      const findClear = (needRef) => (state.journal || []).slice().reverse().find((j) => sig(j) && (!needRef || j.ref === 'وصول چک'));
+      const cj = findClear(true) || findClear(false);
+      const cl = cj ? cj.lines.map((l) => ({ code: l.code, debit: l.credit || 0, credit: l.debit || 0 })).filter((l) => l.debit || l.credit) : [];
+      postJournal(todayISO(), 'حذف پرداخت — خنثی‌سازی وصول چک ' + money(amt) + (r.note ? ' — ' + r.note : ''), cl.length ? cl : [{ code: '1104', debit: amt }, { code: '1101', credit: amt }], r.note || 'حذف پرداخت');
+    }
+    if (r.type === 'customer') {
+      const sale = r.saleId ? findSale(r.saleId) : null;
+      const isReturn = sale && sale.kind === 'return';
+      const lines = isReturn
+        ? [{ code: methodAccount(r.method), debit: amt }, { code: '1103', credit: amt }]
+        : [{ code: '1103', debit: amt }, { code: methodAccount(r.method), credit: amt }];
+      postJournal(todayISO(), 'حذف رسید دریافتی ' + money(amt) + (r.note ? ' — ' + r.note : ''), lines, r.note || 'حذف پرداخت');
+    } else {
+      postJournal(todayISO(), 'حذف رسید پرداختی ' + money(amt) + (r.note ? ' — ' + r.note : ''), [{ code: '2101', credit: amt }, { code: methodAccountPayable(r.method), debit: amt }], r.note || 'حذف پرداخت');
+    }
+  }
+  state.receipts = state.receipts.filter((x) => x.id !== id);
+  saveState();
+  return r;
+}
 function recordExpense(data) {
   const e = Object.assign({ id: uid('E'), date: todayISO(), method: 'نقد', adjustment: false, title: 'هزینه', accountCode: '5904', amount: 0 }, data);
   state.expenses.push(e);
