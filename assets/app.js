@@ -109,6 +109,7 @@ function resolveView(seg) {
   }
   if (a === 'purchases') {
     if (b === 'new') return { html: viewPurchaseNew(), bind: bindPurchaseForm, nav: 'purchases' };
+    if (b && c === 'edit') return { html: viewPurchaseEdit(b), bind: () => bindPurchaseEdit(b), nav: 'purchases' };
     if (b && c === 'return') return { html: viewPurchaseReturnForm(b), bind: bindPurchaseReturnForm, nav: 'purchases' };
     if (b && c === 'print') return { html: viewPurchasePrint(b), bind: () => bindInvoicePrint('purchase', b), nav: 'purchases' };
     if (b) return { html: viewPurchaseDetail(b), nav: 'purchases' };
