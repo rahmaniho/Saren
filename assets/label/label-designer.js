@@ -22,6 +22,7 @@ function initLabelDesigner(rootEl, tplIn) {
     saveTimer: null,
     snap: true,
     grid: true,
+    mtab: 'tools',
   };
   window.LSDesigner = ed; // دسترسی تست/دیباگ
 
@@ -41,7 +42,7 @@ function initLabelDesigner(rootEl, tplIn) {
   }
 
   rootEl.innerHTML =
-    '<div class="lsd-app">' +
+    '<div class="lsd-app" data-mtab="tools">' +
       /* ----- نوار ابزار بالا ----- */
       '<div class="lsd-topbar">' +
         '<input id="lsd-name" class="lsd-name-inp" value="' + esc(tpl.name) + '" title="نام قالب" aria-label="نام قالب">' +
@@ -73,6 +74,7 @@ function initLabelDesigner(rootEl, tplIn) {
       /* ----- بدنه: پنل ابزار و لایه‌ها | استیج | پنل ویژگی‌ها ----- */
       '<div class="lsd-main">' +
         '<aside class="lsd-panel lsd-tools">' +
+          '<div class="lsd-tools-add">' +
           '<h4>' + icon('plus') + ' افزودن عنصر</h4>' +
           '<div class="lsd-addgrid">' +
             '<button type="button" class="lsd-addbtn" data-add="text">' + icon('doc') + '<span>متن</span></button>' +
@@ -84,10 +86,11 @@ function initLabelDesigner(rootEl, tplIn) {
           '</div>' +
           '<label class="fld"><span>فیلد اطلاعات کالا</span><select id="lsd-fieldpick" class="inp">' + LS_FIELDS.map((f) => '<option value="' + f.key + '">' + f.label + '</option>').join('') + '</select></label>' +
           '<button type="button" class="btn btn-ghost btn-sm wide-btn" data-add="field">' + icon('plus') + ' افزودن فیلد انتخاب‌شده</button>' +
-          '<hr class="lsd-hr">' +
+          '</div>' +
+          '<div class="lsd-layers-wrap"><hr class="lsd-hr">' +
           '<h4>' + icon('layers') + ' لایه‌ها <small class="muted" id="lsd-layercount"></small></h4>' +
           '<div class="lsd-layers" id="lsd-layers"></div>' +
-          '<p class="muted tiny lsd-hint">میانبرها: <b dir="ltr">Ctrl+Z/Y</b> برگردان/ازنو · <b dir="ltr">Ctrl+D</b> تکثیر · <b dir="ltr">Ctrl+S</b> ذخیره · جهت‌ها جابه‌جایی عنصر (با <b>Shift</b> پنج‌برابر) · <b dir="ltr">Delete</b> حذف</p>' +
+          '<p class="muted tiny lsd-hint">میانبرها: <b dir="ltr">Ctrl+Z/Y</b> برگردان/ازنو · <b dir="ltr">Ctrl+D</b> تکثیر · <b dir="ltr">Ctrl+S</b> ذخیره · جهت‌ها جابه‌جایی عنصر (با <b>Shift</b> پنج‌برابر) · <b dir="ltr">Delete</b> حذف</p></div>' +
         '</aside>' +
         '<section class="lsd-stage">' +
           '<div class="lsd-stage-scroll" id="lsd-scroll">' +
@@ -99,6 +102,19 @@ function initLabelDesigner(rootEl, tplIn) {
             '</div>' +
           '</div>' +
         '</section>' +
+        '<div class="lsd-quickbar" id="lsd-quickbar">' +
+          '<button type="button" id="qb-dup">تکثیر</button>' +
+          '<button type="button" id="qb-front">جلو</button>' +
+          '<button type="button" id="qb-back">عقب</button>' +
+          '<button type="button" id="qb-center">وسط‌چین</button>' +
+          '<button type="button" id="qb-lock">قفل</button>' +
+          '<button type="button" id="qb-del" class="qb-danger">حذف</button>' +
+        '</div>' +
+        '<div class="lsd-mtabbar" id="lsd-mtabbar">' +
+          '<button type="button" data-mtab="tools" class="active">ابزارها</button>' +
+          '<button type="button" data-mtab="layers">لایه‌ها</button>' +
+          '<button type="button" data-mtab="props">ویژگی‌ها</button>' +
+        '</div>' +
         '<aside class="lsd-panel lsd-props" id="lsd-props"></aside>' +
       '</div>' +
       /* ----- نوار وضعیت ----- */
@@ -212,6 +228,22 @@ function initLabelDesigner(rootEl, tplIn) {
     renderLayers();
     autosave();
   }
+  function syncQuickbar(el) {
+    const qb = $id('#lsd-quickbar');
+    if (!qb) return;
+    qb.classList.toggle('show', !!el);
+    const lockBtn = $id('#qb-lock');
+    if (lockBtn && el) lockBtn.classList.toggle('active', !!el.locked);
+  }
+  function setMobilePanel(which) {
+    ed.mtab = which;
+    const app = rootEl.querySelector('.lsd-app');
+    if (app) app.dataset.mtab = which;
+    rootEl.querySelectorAll('#lsd-mtabbar [data-mtab]').forEach((b) => b.classList.toggle('active', b.dataset.mtab === which));
+  }
+  function mobileFocusProps() {
+    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) setMobilePanel('props');
+  }
   function syncSelInfo() {
     const el = ed.sel ? byId(ed.sel) : null;
     const si = $id('#lsd-selinfo');
@@ -219,6 +251,7 @@ function initLabelDesigner(rootEl, tplIn) {
     si.textContent = el
       ? 'انتخاب‌شده: ' + elDisplayName(el) + ' — X:' + faNum(Math.round(el.x * 10) / 10) + ' Y:' + faNum(Math.round(el.y * 10) / 10) + ' ' + faNum(Math.round(el.w * 10) / 10) + '×' + faNum(Math.round(el.h * 10) / 10) + 'mm'
       : 'عنصری انتخاب نشده است';
+    syncQuickbar(el);
   }
 
   /* ---------- پنل لایه‌ها ---------- */
@@ -244,7 +277,7 @@ function initLabelDesigner(rootEl, tplIn) {
       row.addEventListener('click', (e) => {
         if (e.target.closest('[data-layer-up],[data-layer-down]')) return;
         ed.sel = row.dataset.layerId;
-        renderCanvas(); renderProps(); renderLayers(); syncSelInfo();
+        renderCanvas(); renderProps(); renderLayers(); syncSelInfo(); mobileFocusProps();
       });
     });
     const move = (id, dir) => {
@@ -417,7 +450,32 @@ function initLabelDesigner(rootEl, tplIn) {
     const c = $id('#lsd-cursor');
     if (p && c) c.textContent = 'مختصات بوم: X ' + faNum(Math.round(p.x * 10) / 10) + ' · Y ' + faNum(Math.round(p.y * 10) / 10) + ' mm';
   });
+  let pinching = false;
+  const pinchPointers = new Map();
+  let pinchState = null;
+  function pinchDist() {
+    const pts = Array.from(pinchPointers.values());
+    return pts.length < 2 ? 0 : Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
   canvasEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinchPointers.size === 2) { pinching = true; drag = null; pinchState = { d0: pinchDist(), s0: ed.scale }; }
+    }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!pinchPointers.has(e.pointerId)) return;
+    pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinching && pinchState && pinchPointers.size === 2) {
+      const d = pinchDist();
+      if (d > 0 && pinchState.d0 > 0) { ed.scale = clamp(pinchState.s0 * (d / pinchState.d0), 0.8, 14); renderCanvas(); }
+    }
+  });
+  const pinchEnd = (e) => { pinchPointers.delete(e.pointerId); if (pinchPointers.size < 2) { pinching = false; pinchState = null; } };
+  window.addEventListener('pointerup', pinchEnd);
+  window.addEventListener('pointercancel', pinchEnd);
+  canvasEl.addEventListener('pointerdown', (e) => {
+    if (pinching) return;
     const resEl = e.target.closest('[data-resize]');
     const elEl = e.target.closest('[data-el-id]');
     if (resEl && ed.sel) {
@@ -432,7 +490,7 @@ function initLabelDesigner(rootEl, tplIn) {
       const el = byId(elEl.dataset.elId);
       if (!el) return;
       ed.sel = el.id;
-      renderCanvas(); renderProps(); renderLayers(); syncSelInfo();
+      renderCanvas(); renderProps(); renderLayers(); syncSelInfo(); mobileFocusProps();
       if (!el.locked) {
         drag = { mode: 'move', id: el.id, sx: e.clientX, sy: e.clientY, ox: el.x, oy: el.y, moved: false, preSnap: snapshot() };
         e.preventDefault();
@@ -502,7 +560,7 @@ function initLabelDesigner(rootEl, tplIn) {
     if (!el) return;
     tpl.elements.push(el);
     ed.sel = el.id;
-    changed(false); renderProps(); syncSelInfo();
+    changed(false); renderProps(); syncSelInfo(); mobileFocusProps();
   }
   rootEl.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => addElement(b.dataset.add)));
 
@@ -527,6 +585,14 @@ function initLabelDesigner(rootEl, tplIn) {
   });
   $id('#lsd-save').addEventListener('click', () => saveNow(true));
   $id('#lsd-sample').addEventListener('change', (e) => { ed.sampleProductId = e.target.value; renderCanvas(); });
+  rootEl.querySelectorAll('#lsd-mtabbar [data-mtab]').forEach((b) => b.addEventListener('click', () => setMobilePanel(b.dataset.mtab)));
+  const qb = (id) => $id('#' + id);
+  if (qb('qb-dup')) qb('qb-dup').addEventListener('click', duplicateSelected);
+  if (qb('qb-del')) qb('qb-del').addEventListener('click', deleteSelected);
+  if (qb('qb-center')) qb('qb-center').addEventListener('click', () => alignSelected('center'));
+  if (qb('qb-front')) qb('qb-front').addEventListener('click', () => { const el = byId(ed.sel); if (el) { pushHistory(); el.z = Math.max(0, ...(tpl.elements || []).map((e) => e.z || 0)) + 1; changed(false); } });
+  if (qb('qb-back')) qb('qb-back').addEventListener('click', () => { const el = byId(ed.sel); if (el) { pushHistory(); el.z = Math.min(0, ...(tpl.elements || []).map((e) => e.z || 0)) - 1; changed(false); } });
+  if (qb('qb-lock')) qb('qb-lock').addEventListener('click', () => { const el = byId(ed.sel); if (el) { pushHistory(); el.locked = !el.locked; changed(false); renderProps(); syncSelInfo(); } });
 
   /* ---------- هدر سند: نام/ابعاد ---------- */
   $id('#lsd-name').addEventListener('input', (e) => {
