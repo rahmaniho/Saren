@@ -66,6 +66,8 @@ function viewCheques() {
     const subs = [];
     if (c2.refLabel) subs.push('<small class="cell-sub">' + esc(c2.refLabel) + '</small>');
     else if (c2.note && c2._src === 'cheque') subs.push('<small class="cell-sub">' + esc(c2.note) + '</small>');
+    const purchB = c2.refId ? state.purchases.find((x) => x.id === c2.refId) : null;
+    if (purchB) subs.push('<small class="cell-sub">بابت فاکتور خرید: ' + esc(purchB.number) + '</small>');
     const issuerName = [c2.issuerFirst, c2.issuerLast].filter(Boolean).join(' ');
     if (issuerName) subs.push('<small class="cell-sub">صادرکننده: ' + esc(issuerName) + '</small>');
     if (c2.sayadId) subs.push('<small class="cell-sub">شناسه صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span></small>');
@@ -79,6 +81,7 @@ function viewCheques() {
       '<td class="row-actions">' +
       (editable ? '<button type="button" class="icon-btn" data-action="cheque-edit" data-id="' + c2.id + '" aria-label="ویرایش">' + icon('pencil') + '</button>' +
         '<button type="button" class="icon-btn danger-ghost" data-action="cheque-del" data-id="' + c2.id + '" aria-label="حذف">' + icon('trash') + '</button>' : '') +
+      (c2._src === 'cheque' && (c2.status === 'در انتظار' || c2.status === 'برگشت-خورده') ? '<button type="button" class="btn btn-ghost btn-sm" data-action="cheque-set" data-id="' + c2.id + '" data-value="در جریان">در جریان</button>' : '') +
       (c2._src === 'receipt' && !c2.cleared ? '<button type="button" class="btn btn-primary btn-sm" data-action="clear-cheque" data-id="' + c2.id + '">وصول</button>' : '') +
       '</td></tr>';
   });
@@ -98,18 +101,24 @@ function viewChequeForm(id) {
     '<optgroup label="مشتریان">' + state.customers.map((c2) => '<option value="customer:' + c2.id + '"' + ((ch && ch.partyType === 'customer' && ch.partyId === c2.id) || (pre && pre.partyType === 'customer' && pre.partyId === c2.id) ? ' selected' : '') + '>' + esc(c2.name) + '</option>').join('') + '</optgroup>' +
     '<optgroup label="تأمین‌کنندگان">' + state.suppliers.map((s2) => '<option value="supplier:' + s2.id + '"' + ((ch && ch.partyType === 'supplier' && ch.partyId === s2.id) || (pre && pre.partyType === 'supplier' && pre.partyId === s2.id) ? ' selected' : '') + '>' + esc(s2.name) + '</option>').join('') + '</optgroup></select></label>';
   h += '<p id="ch-supbal" class="muted small" style="flex-basis:100%"></p>';
+  const purchOpts = state.purchases.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((p2) => {
+    const sup2 = findSupplier(p2.supplierId);
+    return '<option value="' + p2.id + '" data-supplier="' + esc(p2.supplierId || '') + '"' + (ch && ch.refId === p2.id ? ' selected' : '') + '>فاکتور ' + esc(p2.number) + ' — ' + esc(sup2 ? sup2.name : '—') + ' — ' + fmtDate(p2.date) + ' — ' + money(purchaseCalc(p2).total) + '</option>';
+  }).join('');
+  h += '<label class="fld" id="ch-purchase-row"><span>بابت فاکتور خرید</span><select id="ch-purchase" class="inp"><option value="">— بدون فاکتور خرید مشخص —</option>' + purchOpts + '</select></label>';
   h += '<label class="fld"><span>بانک</span><input id="ch-bank" class="inp" value="' + esc(ch ? (ch.bank || '') : '') + '" placeholder="مثلاً بانک ملی"></label>';
   h += '<label class="fld"><span>شماره چک *</span><input id="ch-number" class="inp" dir="ltr" required value="' + esc(ch ? (ch.number || '') : '') + '" placeholder="۰۱۲۳۴۵"></label>';
   h += '<label class="fld"><span>شناسه صیاد</span><input id="ch-sayad" class="inp" dir="ltr" inputmode="numeric" maxlength="16" value="' + esc(ch ? (ch.sayadId || '') : '') + '" placeholder="شناسه ۱۶ رقمی روی چک"></label>';
-  h += '<label class="fld"><span>نام صادرکننده چک</span><input id="ch-issuer-first" class="inp" value="' + esc(ch ? (ch.issuerFirst || '') : '') + '" placeholder="مثلاً علی"></label>';
-  h += '<label class="fld"><span>نام خانوادگی صادرکننده</span><input id="ch-issuer-last" class="inp" value="' + esc(ch ? (ch.issuerLast || '') : '') + '" placeholder="مثلاً رضایی"></label>';
+  h += '<label class="fld"><span>نام و نام خانوادگی صادرکننده</span><input id="ch-issuer" class="inp" value="' + esc(ch ? [ch.issuerFirst, ch.issuerLast].filter(Boolean).join(' ') : '') + '" placeholder="مثلاً علی رضایی"></label>';
   h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="ch-amount" class="inp" type="text" inputmode="numeric" required value="' + (ch ? faNum(ch.amount) : '') + '"></label>';
   h += '<label class="fld"><span>تاریخ ثبت</span><input id="ch-date" class="inp" type="date" value="' + esc(ch ? ch.date : todayISO()) + '"></label>';
   h += '<label class="fld"><span>تاریخ سررسید</span><input id="ch-due" class="inp" type="date" value="' + esc(ch ? (ch.dueDate || '') : '') + '"></label>';
+  if (!ch) h += '<label class="fld"><span>وضعیت اولیه</span><select id="ch-status" class="inp"><option>در انتظار</option><option>در جریان</option></select></label>';
   h += '<label class="fld grow"><span>توضیحات</span><input id="ch-note" class="inp" value="' + esc(ch ? (ch.note || '') : '') + '" placeholder="مثلاً بابت فاکتور … (دستی، بدون فاکتور)"></label>';
   h += '</div>';
   if (ch && ch.status !== 'وصول‌شده') {
     h += '<div class="fld"><span>تغییر وضعیت</span><div class="method-chips">' +
+      (ch.status !== 'در جریان' ? '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="در جریان">در جریان</button>' : '') +
       '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="وصول‌شده">وصول شد</button>' +
       '<button type="button" class="mchip danger" data-action="cheque-set" data-id="' + ch.id + '" data-value="برگشت-خورده">برگشت خورد</button>' +
       '<button type="button" class="mchip" data-action="cheque-set" data-id="' + ch.id + '" data-value="ابطال">ابطال</button></div></div>';
@@ -131,14 +140,33 @@ function bindChequeForm() {
       el.innerHTML = 'مانده بدهی به این تأمین‌کننده: <b>' + money(bal) + '</b>' + (amt > 0 ? ' ← پس از صدور این چک: <b class="' + (bal - amt < 0 ? 'text-danger' : 'text-green') + '">' + money(bal - amt) + '</b>' : '');
     } else el.textContent = '';
   };
+  const updPurchaseVis = () => {
+    const row = $('#ch-purchase-row'); if (!row) return;
+    row.style.display = $('#ch-kind').value === 'پرداختی' ? '' : 'none';
+  };
+  const filterPurchases = () => {
+    const sel = $('#ch-purchase'); if (!sel) return;
+    const pv = $('#ch-party-sel').value;
+    const sid = pv.indexOf('supplier:') === 0 ? pv.split(':')[1] : '';
+    Array.from(sel.options).forEach((o) => { o.disabled = !!sid && !!o.value && o.dataset.supplier !== sid; });
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
+  };
+  const purSel0 = $('#ch-purchase');
+  if (purSel0) purSel0.addEventListener('change', () => {
+    const pv = purSel0.value; if (!pv) return;
+    const pur = state.purchases.find((x) => x.id === pv); if (!pur || !pur.supplierId) return;
+    const psel = $('#ch-party-sel');
+    if (psel.value !== 'supplier:' + pur.supplierId) { psel.value = 'supplier:' + pur.supplierId; filterPurchases(); updSupBal(); }
+    if ($('#ch-kind').value !== 'پرداختی') { $('#ch-kind').value = 'پرداختی'; updPurchaseVis(); }
+  });
   $('#ch-kind').addEventListener('change', () => {
     const sel = $('#ch-party-sel');
     const v = sel.value;
     if ($('#ch-kind').value === 'پرداختی' && v.indexOf('customer:') === 0) sel.value = '';
     if ($('#ch-kind').value === 'دریافتی' && v.indexOf('supplier:') === 0) sel.value = '';
-    updSupBal();
+    updPurchaseVis(); filterPurchases(); updSupBal();
   });
-  $('#ch-party-sel').addEventListener('change', updSupBal);
+  $('#ch-party-sel').addEventListener('change', () => { filterPurchases(); updSupBal(); });
   $('#ch-amount').addEventListener('input', updSupBal);
   f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -147,17 +175,24 @@ function bindChequeForm() {
     if (!$('#ch-number').value.trim() || amt <= 0) { toast('شماره چک و مبلغ را وارد کنید', 'error'); return; }
     const sayad = toEnDigits($('#ch-sayad').value.trim());
     if (sayad && !/^\d{16}$/.test(sayad)) { toast('شناسه صیاد باید دقیقاً ۱۶ رقم باشد', 'error'); return; }
-    const issuerFirst = $('#ch-issuer-first').value.trim();
-    const issuerLast = $('#ch-issuer-last').value.trim();
+    const issuerFull = ($('#ch-issuer') ? $('#ch-issuer').value : '').trim();
+    const issuerParts = issuerFull.split(/\s+/).filter(Boolean);
+    const issuerFirst = issuerParts[0] || '';
+    const issuerLast = issuerParts.slice(1).join(' ');
     const sel = $('#ch-party-sel').value;
     const parts = sel ? sel.split(':') : ['', ''];
+    let purchaseId = '';
+    if ($('#ch-kind').value === 'پرداختی') {
+      purchaseId = $('#ch-purchase') ? $('#ch-purchase').value : '';
+      if (purchaseId && !parts[1]) { const pur0 = state.purchases.find((x) => x.id === purchaseId); if (pur0 && pur0.supplierId) { parts[0] = 'supplier'; parts[1] = pur0.supplierId; } }
+    }
     if (id) {
       const ch = state.cheques.find((c2) => c2.id === id);
       if (!ch) return;
       ch.kind = $('#ch-kind').value; ch.bank = $('#ch-bank').value.trim(); ch.number = toEnDigits($('#ch-number').value.trim());
       ch.amount = amt; ch.date = $('#ch-date').value || todayISO(); ch.dueDate = $('#ch-due').value || '';
       ch.note = $('#ch-note').value.trim();
-      ch.sayadId = sayad; ch.issuerFirst = issuerFirst; ch.issuerLast = issuerLast;
+      ch.sayadId = sayad; ch.issuerFirst = issuerFirst; ch.issuerLast = issuerLast; ch.refId = purchaseId;
       if (parts[1]) { ch.partyType = parts[0]; ch.partyId = parts[1]; const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); ch.partyName = p ? p.name : ch.partyName; }
       else { ch.partyType = 'manual'; ch.partyId = ''; ch.partyName = $('#ch-party').value.trim(); }
       if (ch.kind === 'پرداختی' && ch.partyType === 'supplier' && ch.partyId) chequeSupplierReceipt(ch); else removeChequeSupplierReceipt(ch);
@@ -167,14 +202,15 @@ function bindChequeForm() {
         kind: $('#ch-kind').value, bank: $('#ch-bank').value.trim(), number: toEnDigits($('#ch-number').value.trim()),
         amount: amt, date: $('#ch-date').value || todayISO(), dueDate: $('#ch-due').value || '',
         note: $('#ch-note').value.trim(), sayadId: sayad, issuerFirst: issuerFirst, issuerLast: issuerLast,
-        partyType: parts[1] ? parts[0] : 'manual', partyId: parts[1] || '',
+        partyType: parts[1] ? parts[0] : 'manual', partyId: parts[1] || '', refId: purchaseId,
+        status: ($('#ch-status') ? $('#ch-status').value : 'در انتظار'),
         partyName: parts[1] ? '' : $('#ch-party').value.trim(),
       });
       toast('چک ثبت شد؛ اثر مالی هنگام وصول ثبت می‌شود');
     }
     location.hash = '#/cheques'; render();
   });
-  updSupBal();
+  updPurchaseVis(); filterPurchases(); updSupBal();
 }
 
 /* ================= هوش انبار ================= */

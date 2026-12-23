@@ -579,8 +579,8 @@ document.addEventListener('click', async (e) => {
     case 'cheque-set': {
       const st = el.dataset.value;
       const ch = (state.cheques || []).find((c2) => c2.id === id);
-      const labels = { 'وصول‌شده': 'وصول شد', 'برگشت-خورده': 'برگشت خورد', 'ابطال': 'ابطال' };
-      const ok = await confirmDialog('تغییر وضعیت چک', 'چک ' + (ch ? ch.number : '') + ' به وضعیت «' + (labels[st] || st) + '» تغییر می‌کند و سند مالی آن در دفتر ثبت می‌شود.', 'ثبت تغییر وضعیت');
+      const labels = { 'وصول‌شده': 'وصول شد', 'در جریان': 'در جریان شدن', 'برگشت-خورده': 'برگشت خورد', 'ابطال': 'ابطال' };
+      const ok = await confirmDialog('تغییر وضعیت چک', 'چک ' + (ch ? ch.number : '') + ' به وضعیت «' + (labels[st] || st) + '» تغییر می‌کند.' + (st === 'در جریان' ? ' برای چک پرداختیِ متصل به تأمین‌کننده، مبلغ از بدهی او کم می‌شود.' : ' سند مالی آن در دفتر ثبت می‌شود.'), 'ثبت تغییر وضعیت');
       if (!ok) break;
       try { setChequeStatus(id, st); toast('وضعیت چک به‌روز شد'); location.hash = '#/cheques'; render(); }
       catch (err) { toast(err.message, 'error'); }
