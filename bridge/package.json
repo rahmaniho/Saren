@@ -1,0 +1,13 @@
+{
+  "name": "saren-label-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "پل چاپ محلی استودیو برچسب سارن — ارسال دستورات TSPL/ZPL/EPL به چاپگر حرارتی شبکه‌ای",
+  "main": "label-bridge.js",
+  "scripts": {
+    "start": "node label-bridge.js"
+  },
+  "engines": {
+    "node": ">=14"
+  }
+}

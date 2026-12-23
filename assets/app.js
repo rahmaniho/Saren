@@ -115,6 +115,14 @@ function resolveView(seg) {
     if (b) return { html: viewPurchaseDetail(b), nav: 'purchases' };
     return { html: viewPurchases(), bind: bindPurchases, nav: 'purchases' };
   }
+  if (a === 'labels') {
+    if (b === 'templates') return { html: viewLabelsTemplates(), bind: bindLabelsTemplates, nav: 'labels' };
+    if (b === 'designer') return { html: viewLabelDesigner(c || null), bind: () => bindLabelDesigner(c || null), nav: 'labels' };
+    if (b === 'print') return { html: viewLabelsPrint(), bind: bindLabelsPrint, nav: 'labels' };
+    if (b === 'printers') return { html: viewLabelsPrinters(), bind: bindLabelsPrinters, nav: 'labels' };
+    if (b === 'history') return { html: viewLabelsHistory(), bind: bindLabelsHistory, nav: 'labels' };
+    return { html: viewLabelsHub(), bind: bindLabelsHub, nav: 'labels' };
+  }
   if (a === 'payment' && b && c) return { html: viewPayment(b, c), bind: bindPayment, nav: b === 'sale' ? 'sales' : (b === 'purchase' || b === 'supplier' ? 'purchases' : 'customers') };
   if (a === 'cheques') {
     if (b === 'new') return { html: viewChequeForm(null), bind: bindChequeForm, nav: 'more' };
@@ -603,7 +611,7 @@ document.addEventListener('click', async (e) => {
     case 'proforma-filters-toggle': ui.proformaShowFilters = !ui.proformaShowFilters; render(); break;
     case 'purchase-clear-filter': ui.purchaseFrom = ''; ui.purchaseTo = ''; render(); break;
     case 'dash-more-toggle': ui.dashMoreOpen = !ui.dashMoreOpen; render(); break;
-    case 'print-labels': printLabelsHTML(); break;
+    case 'print-labels': location.hash = '#/labels/print'; break;
     case 'acc-overview-preset': ui.accOverviewPreset = el.dataset.value; render(); break;
     case 'acc-refresh': render(); toast('دفاتر به‌روز شد'); break;
     case 'club-add-level': {
