@@ -63,9 +63,16 @@ function viewCheques() {
   if (!list.length) h += '<tr><td colspan="8">' + emptyStatePlain('چکی با این فیلتر یافت نشد') + '</td></tr>';
   list.forEach((c2) => {
     const editable = c2._src === 'cheque' && c2.status !== 'وصول‌شده' && c2.status !== 'ابطال';
+    const subs = [];
+    if (c2.refLabel) subs.push('<small class="cell-sub">' + esc(c2.refLabel) + '</small>');
+    else if (c2.note && c2._src === 'cheque') subs.push('<small class="cell-sub">' + esc(c2.note) + '</small>');
+    const issuerName = [c2.issuerFirst, c2.issuerLast].filter(Boolean).join(' ');
+    if (issuerName) subs.push('<small class="cell-sub">صادرکننده: ' + esc(issuerName) + '</small>');
+    if (c2.sayadId) subs.push('<small class="cell-sub">شناسه صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span></small>');
+    const subsHTML = subs.join('');
     h += '<tr><td>' + badge(c2.kind, c2.kind === 'دریافتی' ? 'b-green' : 'b-red') + '</td>' +
       '<td dir="ltr">' + esc(c2.number || '—') + '</td><td>' + esc(c2.bank || '—') + '</td>' +
-      '<td>' + esc(c2.partyName || '—') + (c2.refLabel ? '<small class="cell-sub">' + esc(c2.refLabel) + '</small>' : (c2.note && c2._src === 'cheque' ? '<small class="cell-sub">' + esc(c2.note) + '</small>' : '')) + '</td>' +
+      '<td>' + esc(c2.partyName || '—') + subsHTML + '</td>' +
       '<td class="num">' + money(c2.amount) + '</td>' +
       '<td>' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + '</td>' +
       '<td>' + chequeStatusBadge(c2.status) + '</td>' +
@@ -90,6 +97,9 @@ function viewChequeForm(id) {
     '<optgroup label="تأمین‌کنندگان">' + state.suppliers.map((s2) => '<option value="supplier:' + s2.id + '"' + (ch && ch.partyType === 'supplier' && ch.partyId === s2.id ? ' selected' : '') + '>' + esc(s2.name) + '</option>').join('') + '</optgroup></select></label>';
   h += '<label class="fld"><span>بانک</span><input id="ch-bank" class="inp" value="' + esc(ch ? (ch.bank || '') : '') + '" placeholder="مثلاً بانک ملی"></label>';
   h += '<label class="fld"><span>شماره چک *</span><input id="ch-number" class="inp" dir="ltr" required value="' + esc(ch ? (ch.number || '') : '') + '" placeholder="۰۱۲۳۴۵"></label>';
+  h += '<label class="fld"><span>شناسه صیاد</span><input id="ch-sayad" class="inp" dir="ltr" inputmode="numeric" maxlength="16" value="' + esc(ch ? (ch.sayadId || '') : '') + '" placeholder="شناسه ۱۶ رقمی روی چک"></label>';
+  h += '<label class="fld"><span>نام صادرکننده چک</span><input id="ch-issuer-first" class="inp" value="' + esc(ch ? (ch.issuerFirst || '') : '') + '" placeholder="مثلاً علی"></label>';
+  h += '<label class="fld"><span>نام خانوادگی صادرکننده</span><input id="ch-issuer-last" class="inp" value="' + esc(ch ? (ch.issuerLast || '') : '') + '" placeholder="مثلاً رضایی"></label>';
   h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="ch-amount" class="inp" type="text" inputmode="numeric" required value="' + (ch ? faNum(ch.amount) : '') + '"></label>';
   h += '<label class="fld"><span>تاریخ ثبت</span><input id="ch-date" class="inp" type="date" value="' + esc(ch ? ch.date : todayISO()) + '"></label>';
   h += '<label class="fld"><span>تاریخ سررسید</span><input id="ch-due" class="inp" type="date" value="' + esc(ch ? (ch.dueDate || '') : '') + '"></label>';
@@ -111,6 +121,10 @@ function bindChequeForm() {
     const id = f.dataset.id;
     const amt = parseNum($('#ch-amount').value);
     if (!$('#ch-number').value.trim() || amt <= 0) { toast('شماره چک و مبلغ را وارد کنید', 'error'); return; }
+    const sayad = toEnDigits($('#ch-sayad').value.trim());
+    if (sayad && !/^\d{16}$/.test(sayad)) { toast('شناسه صیاد باید دقیقاً ۱۶ رقم باشد', 'error'); return; }
+    const issuerFirst = $('#ch-issuer-first').value.trim();
+    const issuerLast = $('#ch-issuer-last').value.trim();
     const sel = $('#ch-party-sel').value;
     const parts = sel ? sel.split(':') : ['', ''];
     if (id) {
@@ -119,6 +133,7 @@ function bindChequeForm() {
       ch.kind = $('#ch-kind').value; ch.bank = $('#ch-bank').value.trim(); ch.number = toEnDigits($('#ch-number').value.trim());
       ch.amount = amt; ch.date = $('#ch-date').value || todayISO(); ch.dueDate = $('#ch-due').value || '';
       ch.note = $('#ch-note').value.trim();
+      ch.sayadId = sayad; ch.issuerFirst = issuerFirst; ch.issuerLast = issuerLast;
       if (parts[1]) { ch.partyType = parts[0]; ch.partyId = parts[1]; const p = parts[0] === 'customer' ? findCustomer(parts[1]) : findSupplier(parts[1]); ch.partyName = p ? p.name : ch.partyName; }
       else { ch.partyType = 'manual'; ch.partyId = ''; ch.partyName = $('#ch-party').value.trim(); }
       saveState(); toast('چک به‌روز شد');
@@ -126,7 +141,8 @@ function bindChequeForm() {
       createCheque({
         kind: $('#ch-kind').value, bank: $('#ch-bank').value.trim(), number: toEnDigits($('#ch-number').value.trim()),
         amount: amt, date: $('#ch-date').value || todayISO(), dueDate: $('#ch-due').value || '',
-        note: $('#ch-note').value.trim(), partyType: parts[1] ? parts[0] : 'manual', partyId: parts[1] || '',
+        note: $('#ch-note').value.trim(), sayadId: sayad, issuerFirst: issuerFirst, issuerLast: issuerLast,
+        partyType: parts[1] ? parts[0] : 'manual', partyId: parts[1] || '',
         partyName: parts[1] ? '' : $('#ch-party').value.trim(),
       });
       toast('چک ثبت شد؛ اثر مالی هنگام وصول ثبت می‌شود');

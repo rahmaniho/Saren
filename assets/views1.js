@@ -578,7 +578,8 @@ function viewSaleNew() {
   h += '<p id="saleItemsEmpty" class="muted small">هنوز کالایی به فاکتور اضافه نشده است؛ از جست‌وجوی بالا کالا انتخاب کنید.</p>';
   h += '<button type="button" class="btn btn-ghost" id="addSaleItem">' + icon('plus') + ' افزودن قلم با انتخاب دستی</button></div>';
   h += '<div class="form-grid">';
-  h += '<label class="fld"><span>تخفیف (تومان)</span><input id="sf-discount" class="inp" type="text" inputmode="numeric" value="۰"></label>';
+  h += '<label class="fld"><span>نوع تخفیف</span><select id="sf-discmode" class="inp"><option value="amount">مبلغی (تومان)</option><option value="percent">درصدی (٪)</option></select></label>';
+  h += '<label class="fld"><span id="sf-disc-label">مبلغ تخفیف (تومان)</span><input id="sf-discount" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>امتیاز باشگاه برای تخفیف</span><input id="sf-clubpoints" class="inp" type="number" min="0" step="1" value="0"><small class="cell-sub" id="sf-clubhint"></small></label>';
   h += '<label class="fld"><span>هزینه حمل (تومان)</span><input id="sf-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>هزینه تخلیه (تومان)</span><input id="sf-unloading" class="inp" type="text" inputmode="numeric" value="۰"></label>';
@@ -608,11 +609,17 @@ function updateSaleTotals() {
   const box = $('#saleTotals'); if (!box) return;
   const items = readSaleFormItems();
   const sub = items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
-  const disc = parseNum($('#sf-discount').value);
+  const discMode = ($('#sf-discmode') || {}).value || 'amount';
+  let disc = 0, discPct = 0;
+  if (discMode === 'percent') {
+    discPct = Math.max(0, Math.min(100, parseFloat(toEnDigits(String($('#sf-discount').value).replace(/[٪%,٬]/g, ''))) || 0));
+    disc = Math.round(sub * discPct / 100);
+  } else disc = parseNum($('#sf-discount').value);
   const custIdNow = $('#sf-customer') ? $('#sf-customer').value : '';
   const lvlNow = custIdNow ? clubLevelForCustomer(custIdNow) : null;
   const clubDisc = (!disc && lvlNow && lvlNow.discountPercent) ? Math.round(sub * lvlNow.discountPercent / 100) : 0;
   const baseDisc = disc || clubDisc;
+  const discPctUsed = (disc && discMode === 'percent') ? discPct : 0;
   const cs = clubSettings();
   const clubReq = Math.max(0, Math.floor(parseInt(($('#sf-clubpoints') || {}).value, 10) || 0));
   const clubToman = Math.min(clubReq * cs.pointValueToman, Math.max(0, sub - baseDisc));
@@ -626,14 +633,14 @@ function updateSaleTotals() {
   const vat = $('#sf-vat').checked ? Math.round(Math.max(sub - effDisc, 0) * vatRate / 100) : 0;
   const total = sub - effDisc + vat + ship + unl;
   box.innerHTML = '<div class="t-row"><span>جمع اقلام</span><strong>' + money(sub) + '</strong></div>' +
-    '<div class="t-row"><span>تخفیف' + (clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(baseDisc) + '</strong></div>' +
+    '<div class="t-row"><span>تخفیف' + (discPctUsed ? ' (' + faNum(discPctUsed) + '٪)' : clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(baseDisc) + '</strong></div>' +
     (pointsBurned ? '<div class="t-row"><span>امتیاز باشگاه (' + faNum(pointsBurned) + ' امتیاز)</span><strong class="text-danger">− ' + money(clubToman) + '</strong></div>' : '') +
     ($('#sf-vat').checked ? '<div class="t-row"><span>ارزش افزوده (' + faNum(vatRate) + '٪)</span><strong>' + money(vat) + '</strong></div>' : '') +
     '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div>' +
     '<div class="t-row"><span>تخلیه</span><strong>' + money(unl) + '</strong></div>' +
     '<div class="t-row total"><span>مبلغ قابل پرداخت</span><strong>' + money(total) + '</strong></div>' +
     '<div class="t-words">' + esc(amountWords(total)) + '</div>';
-  return { items: items, sub: sub, disc: baseDisc, clubPoints: pointsBurned, clubReq: clubReq, clubToman: clubToman, ship: ship, unl: unl, vat: vat, total: total };
+  return { items: items, sub: sub, disc: baseDisc, discPct: discPctUsed, clubPoints: pointsBurned, clubReq: clubReq, clubToman: clubToman, ship: ship, unl: unl, vat: vat, total: total };
 }
 
 function bindSaleForm() {
@@ -646,6 +653,13 @@ function bindSaleForm() {
     updateSaleTotals();
   };
   $('#sf-customer').addEventListener('change', updCust); updCust();
+  const discModeSel = $('#sf-discmode');
+  if (discModeSel) discModeSel.addEventListener('change', () => {
+    const pct = discModeSel.value === 'percent';
+    $('#sf-disc-label').textContent = pct ? 'درصد تخفیف (٪)' : 'مبلغ تخفیف (تومان)';
+    $('#sf-discount').value = '۰';
+    updateSaleTotals();
+  });
   form.addEventListener('input', (e) => {
     if (e.target.classList.contains('item-product')) {
       const opt = e.target.selectedOptions[0];
@@ -713,7 +727,7 @@ function bindSaleForm() {
         customerId: cid, date: $('#sf-date').value || todayISO(),
         dueDate: addDaysISO(parseInt($('#sf-term').value, 10) || 0, $('#sf-date').value || todayISO()),
         installmentsCount: parseInt($('#sf-instcount').value, 10) || 1, termDays: parseInt($('#sf-term').value, 10) || 30,
-        items: t.items, discountAmount: t.disc, clubPoints: t.clubReq, shipping: t.ship, unloading: t.unl, vatRate: parseNum($('#sf-vatrate').value) || 10,
+        items: t.items, discountAmount: t.disc, discountPercent: t.discPct || 0, clubPoints: t.clubReq, shipping: t.ship, unloading: t.unl, vatRate: parseNum($('#sf-vatrate').value) || 10,
         vatApplies: $('#sf-vat').checked, note: $('#sf-note').value.trim(),
       }, confirmed);
       toast(confirmed ? 'فاکتور ' + s.number + ' ثبت و موجودی کم شد' : 'پیش‌فاکتور ' + s.number + ' ذخیره شد');
@@ -768,7 +782,7 @@ function invoiceDocData(sale, tpl, shop) {
     buyerName: cust ? cust.name : '',
     meta: [['شماره فاکتور', sale.number], ['تاریخ صدور', fmtDate(sale.date)], sale.dueDate && !isReturn ? ['تاریخ اعتبار / سررسید', fmtDate(sale.dueDate)] : null].filter(Boolean),
     rows: rows,
-    calc: { sub: c.sub, discount: c.discount, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, unloading: c.unloading, total: c.total },
+    calc: { sub: c.sub, discount: c.discount, discountPercent: sale.discountPercent || 0, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, unloading: c.unloading, total: c.total },
     paymentRows: paymentRows,
     paidRows: paid > 0 ? [['پرداخت‌شده', money(paid)]].concat(c.total - paid > 0 && !isReturn ? [['مانده قابل پرداخت', money(c.total - paid)]] : []) : [],
     status: sale.status || '',
@@ -863,7 +877,7 @@ function invpBottomHTML(o, tpl, shop) {
   if (tpl.showBarcode) words += '<div class="invp-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
   let totals = '<div class="invp-totals">';
   totals += '<div class="invp-t-row"><span>جمع کل اقلام</span><b>' + faNum(c.sub) + ' تومان</b></div>';
-  if (c.discount > 0) totals += '<div class="invp-t-row invp-neg"><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + ' تومان</b></div>';
+  if (c.discount > 0) totals += '<div class="invp-t-row invp-neg"><span>تخفیف' + (c.discountPercent > 0 ? ' (' + faNum(c.discountPercent) + '٪)' : '') + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + ' تومان</b></div>';
   totals += '<div class="invp-t-row"><span>مبلغ خالص</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + ' تومان</b></div>';
   if (c.vatApplies !== false) totals += '<div class="invp-t-row"><span>ارزش افزوده (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪) — افزوده به مبلغ</span><b>+' + faNum(c.vat) + ' تومان</b></div>';
   if (c.shipping > 0) totals += '<div class="invp-t-row"><span>هزینه حمل</span><b>' + faNum(c.shipping) + ' تومان</b></div>';
@@ -1085,7 +1099,7 @@ function viewSaleDetail(id) {
   });
   h += '</tbody></table></div>';
   h += '<div class="totals-box flat"><div class="t-row"><span>جمع اقلام</span><strong>' + money(c.sub) + '</strong></div>';
-  if (c.discount) h += '<div class="t-row"><span>تخفیف</span><strong>− ' + money(c.discount) + '</strong></div>';
+  if (c.discount) h += '<div class="t-row"><span>تخفیف' + (c.discountPercent ? ' (' + faNum(c.discountPercent) + '٪)' : '') + '</span><strong>− ' + money(c.discount) + '</strong></div>';
   if (s.vatApplies !== false) h += '<div class="t-row"><span>ارزش افزوده</span><strong>' + money(c.vat) + '</strong></div>';
   if (c.shipping) h += '<div class="t-row"><span>حمل</span><strong>' + money(c.shipping) + '</strong></div>';
   if (c.unloading) h += '<div class="t-row"><span>تخلیه</span><strong>' + money(c.unloading) + '</strong></div>';
