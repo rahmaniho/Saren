@@ -483,6 +483,71 @@ function productOptionsHTML(selectedId, withStock) {
     return '<option value="' + p.id + '"' + (p.id === selectedId ? ' selected' : '') + ' data-price="' + p.salePrice + '" data-buy="' + p.purchasePrice + '" data-unit="' + esc(p.unit) + '" data-stock="' + st + '">' + esc(label) + '</option>';
   }).join('');
 }
+/* ---------- انتخاب‌گر کالا داخل فرم (جست‌وجو/اسکن بارکد و افزودن به فاکتور) ---------- */
+function pickSearchProducts(q) {
+  const raw = String(q || '').trim();
+  const cands = [...new Set([raw, toEnDigits(raw), faNum(raw)].filter(Boolean))];
+  let list = state.products.filter((p) => {
+    if (!raw) return true;
+    const codeEn = toEnDigits(p.code || '');
+    return cands.some((c) => (p.name || '').includes(c) || (p.category || '').includes(c) || codeEn.toUpperCase().includes(c.toUpperCase()) || (p.code || '').includes(c));
+  });
+  const en = toEnDigits(raw).toUpperCase();
+  list.sort((a, b) => {
+    const ea = toEnDigits(a.code || '').toUpperCase() === en ? 0 : 1;
+    const eb = toEnDigits(b.code || '').toUpperCase() === en ? 0 : 1;
+    return ea - eb;
+  });
+  return list.slice(0, 12);
+}
+function pickResultRowHTML(p, kind) {
+  const st = productStock(p);
+  const price = kind === 'buy' ? p.purchasePrice : p.salePrice;
+  return '<button type="button" class="pick-result" data-pick="' + p.id + '">' +
+    '<span class="pick-name">' + esc(p.name) + '</span>' +
+    '<span class="pick-meta"><span class="chip" dir="ltr">' + esc(p.code) + '</span>' +
+    '<span class="muted tiny">' + esc(p.category || '') + '</span>' +
+    '<span class="' + (st <= 0 ? 'text-danger' : 'muted') + ' tiny">موجودی: ' + faNum(st) + ' ' + esc(p.unit || '') + '</span></span>' +
+    '<span class="pick-price">' + money(price || 0) + '</span></button>';
+}
+function itemPickerHTML(qid, rid, kind) {
+  const hint = kind === 'buy'
+    ? 'کالا را از اینجا انتخاب کنید (کلیک یا Enter/اسکن بارکد)، بعد در ردیف‌های پایین مقدار و قیمت خرید را وارد کنید. انتخاب دوبارهٔ همان کالا تعدادش را یک واحد زیاد می‌کند.'
+    : 'کالا را از اینجا انتخاب کنید (کلیک یا Enter/اسکن بارکد)، بعد در ردیف‌های پایین مقدار و قیمت فروش را وارد کنید. انتخاب دوبارهٔ همان کالا تعدادش را یک واحد زیاد می‌کند.';
+  return '<div class="item-picker">' +
+    '<label class="fld"><span>افزودن کالا — جست‌وجو یا اسکن بارکد</span><input id="' + qid + '" class="inp" type="search" autocomplete="off" placeholder="نام یا کد کالا…"></label>' +
+    '<div id="' + rid + '" class="pick-results"></div>' +
+    '<p class="muted tiny" style="margin:8px 2px 0">' + hint + '</p></div>';
+}
+function bindItemPicker(inputEl, resultsEl, kind, onPick) {
+  if (!inputEl || !resultsEl) return;
+  const render = () => {
+    const res = pickSearchProducts(inputEl.value);
+    resultsEl.innerHTML = res.length
+      ? res.map((p) => pickResultRowHTML(p, kind)).join('')
+      : '<p class="muted small pick-empty">' + (state.products.length ? 'کالایی با این جست‌وجو یافت نشد.' : 'هنوز کالایی تعریف نشده است؛ ابتدا از بخش کالاها کالا ثبت کنید.') + '</p>';
+  };
+  const pickFirst = () => {
+    const res = pickSearchProducts(inputEl.value);
+    if (res.length) { const p = res[0]; inputEl.value = ''; render(); onPick(p, 'enter'); }
+    inputEl.focus();
+  };
+  inputEl.addEventListener('input', render);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); pickFirst(); }
+    else if (e.key === 'Escape') { inputEl.value = ''; render(); }
+  });
+  resultsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    const p = findProduct(b.dataset.pick);
+    if (!p) return;
+    inputEl.value = '';
+    render();
+    onPick(p, 'click');
+  });
+  render();
+}
 function saleItemRowHTML(idx, item) {
   item = item || {};
   return '<div class="item-row" data-row>' +
@@ -507,8 +572,11 @@ function viewSaleNew() {
   h += '<label class="fld"><span>تعداد اقساط (۱ = پرداخت یک‌جا)</span><input id="sf-instcount" class="inp" type="number" min="1" max="24" value="1"></label>';
   h += '<label class="fld"><span>مبلغ مانده مشتری (اطلاع)</span><input id="sf-custbal" class="inp" type="text" readonly value="—"></label>';
   h += '</div>';
-  h += '<div class="form-sec"><h3>اقلام فاکتور</h3><div id="saleItems">' + saleItemRowHTML(0) + saleItemRowHTML(1) + '</div>';
-  h += '<button type="button" class="btn btn-ghost" id="addSaleItem">' + icon('plus') + ' افزودن قلم کالا</button></div>';
+  h += '<div class="form-sec"><h3>اقلام فاکتور</h3>';
+  h += itemPickerHTML('sf-pick-q', 'sf-pick-results', 'sale');
+  h += '<div id="saleItems"></div>';
+  h += '<p id="saleItemsEmpty" class="muted small">هنوز کالایی به فاکتور اضافه نشده است؛ از جست‌وجوی بالا کالا انتخاب کنید.</p>';
+  h += '<button type="button" class="btn btn-ghost" id="addSaleItem">' + icon('plus') + ' افزودن قلم با انتخاب دستی</button></div>';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>تخفیف (تومان)</span><input id="sf-discount" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>امتیاز باشگاه برای تخفیف</span><input id="sf-clubpoints" class="inp" type="number" min="0" step="1" value="0"><small class="cell-sub" id="sf-clubhint"></small></label>';
@@ -588,16 +656,44 @@ function bindSaleForm() {
         const p = findProduct(e.target.value);
         const nb = p ? nearestBatch(p) : null;
         hint.textContent = 'موجودی: ' + faNum(opt.dataset.stock) + ' ' + (opt.dataset.unit || '') + (nb && nb.expiryDate ? ' · نزدیک‌ترین انقضاء: ' + fmtDate(nb.expiryDate) + ' (بچ ' + nb.batchNo + ')' : '');
-        hint.className = 'row-hint tiny ' + (parseInt(opt.dataset.stock, 10) <= 0 ? 'text-danger' : 'muted');
+        hint.className = 'row-hint item-hint tiny ' + (parseInt(opt.dataset.stock, 10) <= 0 ? 'text-danger' : 'muted');
       }
     }
     updateSaleTotals();
   });
-  $('#addSaleItem').addEventListener('click', () => { $('#saleItems').insertAdjacentHTML('beforeend', saleItemRowHTML(0)); });
+  const syncSaleEmpty = () => { const m = $('#saleItemsEmpty'); if (m) m.style.display = $$('#saleItems [data-row]').length ? 'none' : ''; };
+  const addPickedSale = (p, source) => {
+    const focusQty = (row) => {
+      if (source !== 'click') return;
+      const q = $('.item-qty', row);
+      q.focus();
+      if (q.select) q.select();
+    };
+    let found = null;
+    $$('#saleItems [data-row]').forEach((r) => { if ($('.item-product', r).value === p.id) found = r; });
+    if (found) {
+      const q = $('.item-qty', found);
+      q.value = (parseInt(q.value, 10) || 0) + 1;
+      found.classList.remove('row-flash'); void found.offsetWidth; found.classList.add('row-flash');
+      updateSaleTotals();
+      focusQty(found);
+      return;
+    }
+    $$('#saleItems [data-row]').forEach((r) => { if (!$('.item-product', r).value) r.remove(); });
+    $('#saleItems').insertAdjacentHTML('beforeend', saleItemRowHTML(0, { productId: p.id, qty: 1, unitPrice: p.salePrice }));
+    const rows = $$('#saleItems [data-row]');
+    const row = rows[rows.length - 1];
+    $('.item-product', row).dispatchEvent(new Event('input', { bubbles: true }));
+    syncSaleEmpty();
+    focusQty(row);
+  };
+  bindItemPicker($('#sf-pick-q'), $('#sf-pick-results'), 'sale', addPickedSale);
+  $('#addSaleItem').addEventListener('click', () => { $('#saleItems').insertAdjacentHTML('beforeend', saleItemRowHTML(0)); syncSaleEmpty(); });
   $('#saleItems').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action="remove-row"]');
-    if (btn) { const rows = $$('#saleItems [data-row]'); if (rows.length > 1) btn.closest('[data-row]').remove(); else toast('حداقل یک قلم لازم است', 'error'); updateSaleTotals(); }
+    if (btn) { btn.closest('[data-row]').remove(); syncSaleEmpty(); updateSaleTotals(); }
   });
+  syncSaleEmpty();
   const submit = async (confirmed) => {
     const cid = $('#sf-customer').value;
     if (!cid) { toast('مشتری را انتخاب کنید', 'error'); return; }
@@ -1563,7 +1659,10 @@ function viewPurchaseNew() {
   h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
   h += '<label class="check-row"><input id="pf2-vat" type="checkbox" checked> مشمول مالیات ارزش افزوده</label>';
   h += '</div>';
-  h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + (preItems.length ? preItems.map((it) => purchaseItemRowHTML(it.productId, it.qty)).join('') : purchaseItemRowHTML()) + '</div>';
+  h += '<div class="form-sec"><h3>اقلام خرید</h3>';
+  h += itemPickerHTML('pf2-pick-q', 'pf2-pick-results', 'buy');
+  h += '<div id="purchaseItems">' + (preItems.length ? preItems.map((it) => purchaseItemRowHTML(it.productId, it.qty)).join('') : '') + '</div>';
+  h += '<p id="purchaseItemsEmpty" class="muted small"' + (preItems.length ? ' style="display:none"' : '') + '>هنوز کالایی به خرید اضافه نشده است؛ از جست‌وجوی بالا کالا انتخاب کنید.</p>';
   if (preProd) h += '<script>/* preselect از طریق bind */</script>';
   h += '<button type="button" class="btn btn-ghost" id="addPurchaseItem">' + icon('plus') + ' افزودن قلم</button></div>';
   h += '<div class="totals-box" id="purchaseTotals"></div>';
@@ -1617,11 +1716,39 @@ function bindPurchaseForm() {
     }
     upd();
   });
-  $('#addPurchaseItem').addEventListener('click', () => $('#purchaseItems').insertAdjacentHTML('beforeend', purchaseItemRowHTML()));
+  const syncPurchaseEmpty = () => { const m = $('#purchaseItemsEmpty'); if (m) m.style.display = $$('#purchaseItems [data-row]').length ? 'none' : ''; };
+  const addPickedPurchase = (p, source) => {
+    const focusQty = (row) => {
+      if (source !== 'click') return;
+      const q = $('.item-qty', row);
+      q.focus();
+      if (q.select) q.select();
+    };
+    let found = null;
+    $$('#purchaseItems [data-row]').forEach((r) => { if ($('.item-product', r).value === p.id) found = r; });
+    if (found) {
+      const q = $('.item-qty', found);
+      q.value = (parseInt(q.value, 10) || 0) + 1;
+      found.classList.remove('row-flash'); void found.offsetWidth; found.classList.add('row-flash');
+      upd();
+      focusQty(found);
+      return;
+    }
+    $$('#purchaseItems [data-row]').forEach((r) => { if (!$('.item-product', r).value) r.remove(); });
+    $('#purchaseItems').insertAdjacentHTML('beforeend', purchaseItemRowHTML(p.id, 1));
+    const rows = $$('#purchaseItems [data-row]');
+    const row = rows[rows.length - 1];
+    $('.item-product', row).dispatchEvent(new Event('input', { bubbles: true }));
+    syncPurchaseEmpty();
+    focusQty(row);
+  };
+  bindItemPicker($('#pf2-pick-q'), $('#pf2-pick-results'), 'buy', addPickedPurchase);
+  $('#addPurchaseItem').addEventListener('click', () => { $('#purchaseItems').insertAdjacentHTML('beforeend', purchaseItemRowHTML()); syncPurchaseEmpty(); });
   $('#purchaseItems').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action="remove-row"]');
-    if (btn) { const rows = $$('#purchaseItems [data-row]'); if (rows.length > 1) btn.closest('[data-row]').remove(); else toast('حداقل یک قلم لازم است', 'error'); upd(); }
+    if (btn) { btn.closest('[data-row]').remove(); syncPurchaseEmpty(); upd(); }
   });
+  syncPurchaseEmpty();
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const supId = $('#pf2-supplier').value;
