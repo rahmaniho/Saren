@@ -529,6 +529,110 @@ function receivePurchase(data, initialPayment) {
   return p;
 }
 
+
+function editPurchase(purchase, data) {
+  // ویرایش فاکتور خرید ثبت‌شده: تعدیل موجودی بچ‌ها بر اساس اختلاف اقلام + سند اصلاحی برای اختلاف مبالغ.
+  // همه اعتبارسنجی‌ها پیش از هر تغییر انجام می‌شود؛ در صورت خطا هیچ داده‌ای عوض نمی‌شود.
+  if (!purchase) throw new Error('خرید یافت نشد');
+  const sup = findSupplier(data.supplierId);
+  if (!sup) throw new Error('تأمین‌کننده یافت نشد');
+  const items = data.items || [];
+  if (!items.length) throw new Error('حداقل یک قلم کالا لازم است');
+  if ((state.purchaseReturns || []).some((x) => x.purchaseId === purchase.id)) throw new Error('این خرید برگشت ثبت‌شده دارد و قابل ویرایش نیست');
+  const paid = purchasePaid(purchase.id);
+  if (data.supplierId !== purchase.supplierId && paid > 0) throw new Error('این خرید پرداخت ثبت‌شده دارد؛ تغییر تأمین‌کننده ممکن نیست');
+  items.forEach((it) => {
+    const prod = findProduct(it.productId);
+    if (!prod) throw new Error('کالا یافت نشد');
+    if (!(it.qty > 0)) throw new Error('تعداد «' + prod.name + '» معتبر نیست');
+    if (!(it.unitPrice > 0)) throw new Error('قیمت خرید «' + prod.name + '» معتبر نیست');
+  });
+  const oldItems = purchase.items || [];
+  const findBatchFor = (oi) => {
+    const prod = findProduct(oi.productId);
+    if (!prod) return null;
+    const cands = (prod.batches || []).filter((b) => b.batchNo === oi.batchNo);
+    return cands.find((b) => b.cost === oi.unitPrice && b.qty > 0) || cands.find((b) => b.qty > 0) || cands.find((b) => b.cost === oi.unitPrice) || cands[0] || null;
+  };
+  const usedOld = new Set();
+  const steps = [];
+  items.forEach((it) => {
+    const oi = it.oldIndex != null && oldItems[it.oldIndex] ? oldItems[it.oldIndex] : null;
+    if (oi && !usedOld.has(it.oldIndex) && oi.productId === it.productId) {
+      usedOld.add(it.oldIndex);
+      steps.push({ type: 'match', oldItem: oi, newItem: it, batch: findBatchFor(oi) });
+    } else {
+      if (oi && !usedOld.has(it.oldIndex)) usedOld.add(it.oldIndex);
+      steps.push({ type: 'add', newItem: it });
+    }
+  });
+  oldItems.forEach((oi, idx) => { if (!usedOld.has(idx)) steps.push({ type: 'remove', oldItem: oi, batch: findBatchFor(oi) }); });
+  steps.forEach((st) => {
+    if (st.type === 'match') {
+      const delta = st.newItem.qty - st.oldItem.qty;
+      if (delta < 0) {
+        if (!st.batch) throw new Error('بچ «' + st.oldItem.name + '» در انبار یافت نشد');
+        if (st.batch.qty + delta < 0) throw new Error('موجودی بچ ' + st.batch.batchNo + ' کافی نیست (بخشی فروخته شده است)');
+      }
+    } else if (st.type === 'remove') {
+      if (!st.batch) throw new Error('بچ «' + st.oldItem.name + '» در انبار یافت نشد');
+      if (st.batch.qty < st.oldItem.qty) throw new Error('موجودی بچ ' + st.oldItem.batchNo + ' کافی نیست (بخشی فروخته شده است)؛ حذف قلم ممکن نیست');
+    }
+  });
+  const oldCalc = purchaseCalc(purchase);
+  const newItems = [];
+  steps.forEach((st) => {
+    if (st.type === 'match') {
+      const prod = findProduct(st.newItem.productId);
+      const it = st.newItem;
+      const delta = it.qty - st.oldItem.qty;
+      if (st.batch) {
+        st.batch.qty += delta;
+        st.batch.cost = it.unitPrice;
+        if (it.batchNo) st.batch.batchNo = it.batchNo;
+        if (it.productionDate) st.batch.productionDate = it.productionDate;
+        if (it.expiryDate) st.batch.expiryDate = it.expiryDate;
+      } else if (delta > 0) {
+        prod.batches = prod.batches || [];
+        prod.batches.push({ id: uid('B'), batchNo: it.batchNo || st.oldItem.batchNo, qty: delta, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '' });
+      }
+      if (delta !== 0) recordStockEvent(it.productId, 'ویرایش خرید', delta, 'اصلاح خرید ' + purchase.number);
+      prod.purchasePrice = it.unitPrice;
+      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: it.batchNo || st.oldItem.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '' });
+    } else if (st.type === 'remove') {
+      st.batch.qty -= st.oldItem.qty;
+      recordStockEvent(st.oldItem.productId, 'ویرایش خرید', -st.oldItem.qty, 'حذف قلم از خرید ' + purchase.number);
+    } else {
+      const prod = findProduct(st.newItem.productId);
+      const it = st.newItem;
+      prod.batches = prod.batches || [];
+      prod.batches.push({ id: uid('B'), batchNo: it.batchNo || ('B-' + Math.floor(Math.random() * 9000 + 1000)), qty: it.qty, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '' });
+      prod.purchasePrice = it.unitPrice;
+      recordStockEvent(it.productId, 'ویرایش خرید', it.qty, 'افزودن قلم به خرید ' + purchase.number);
+      const nb = prod.batches[prod.batches.length - 1];
+      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: nb.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '' });
+    }
+  });
+  purchase.supplierId = data.supplierId;
+  purchase.supplierInvoice = data.supplierInvoice || '';
+  purchase.date = data.date || purchase.date;
+  purchase.shipping = Math.max(parseNum(data.shipping) || 0, 0);
+  purchase.vatRate = data.vatRate == null ? (purchase.vatRate ?? 10) : data.vatRate;
+  purchase.items = newItems;
+  const newCalc = purchaseCalc(purchase);
+  const dG = newCalc.goods - oldCalc.goods, dV = newCalc.vat - oldCalc.vat, dS = newCalc.shipping - oldCalc.shipping, dT = newCalc.total - oldCalc.total;
+  if (dG || dV || dS || dT) {
+    const lines = [];
+    if (dG > 0) lines.push({ code: '1105', debit: dG }); else if (dG < 0) lines.push({ code: '1105', credit: -dG });
+    if (dV > 0) lines.push({ code: '1107', debit: dV }); else if (dV < 0) lines.push({ code: '1107', credit: -dV });
+    if (dS > 0) lines.push({ code: '5204', debit: dS }); else if (dS < 0) lines.push({ code: '5204', credit: -dS });
+    if (dT > 0) lines.push({ code: '2101', credit: dT }); else if (dT < 0) lines.push({ code: '2101', debit: -dT });
+    postJournal(purchase.date, 'اصلاح خرید ' + purchase.number + ' — ' + sup.name, lines, 'اصلاح خرید ' + purchase.number);
+  }
+  saveState();
+  return purchase;
+}
+
 /* ================= دریافت / پرداخت / هزینه ================= */
 function recordReceipt(r) {
   if (!r || !(Number(r.amount) > 0)) throw new Error('مبلغ دریافت باید بیشتر از صفر باشد');

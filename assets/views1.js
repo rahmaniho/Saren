@@ -1516,9 +1516,9 @@ function bindPurchases() {
   const f = $('#purchaseDateFilter');
   if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.purchaseFrom = $('#pd-from').value; ui.purchaseTo = $('#pd-to').value; render(); });
 }
-function purchaseItemRowHTML(preId, preQty) {
+function purchaseItemRowHTML(preId, preQty, oldIndex) {
   const preP = preId ? findProduct(preId) : null;
-  return '<div class="item-row purchase-row" data-row>' +
+  return '<div class="item-row purchase-row" data-row' + (oldIndex != null ? ' data-old-index="' + oldIndex + '"' : '') + '>' +
     '<button type="button" class="icon-btn danger-ghost" data-action="remove-row" title="حذف قلم">' + icon('trash') + '</button>' +
     '<label class="fld grow"><span>کالا *</span><select class="inp item-product"><option value="">انتخاب کالا…</option>' +
     state.products.map((p) => '<option value="' + p.id + '"' + (p.id === preId ? ' selected' : '') + ' data-price="' + p.purchasePrice + '" data-unit="' + esc(p.unit) + '">' + esc(p.name) + ' (' + esc(p.code) + ')</option>').join('') +
@@ -1567,8 +1567,7 @@ function viewPurchaseNew() {
   if (preProd) h += '<script>setTimeout(function(){var s=document.querySelector("#purchaseItems .item-product");if(s){s.value=' + JSON.stringify(preProd) + ';s.dispatchEvent(new Event("change",{bubbles:true}));}},0);</script>';
   return h;
 }
-function bindPurchaseForm() {
-  const form = $('#purchaseForm'); if (!form) return;
+function bindQuickAddSupplier() {
   // افزودن سریع تأمین‌کننده داخل فرم خرید: ثبت، درج در فهرست انتخاب و انتخاب خودکار — بدون ترک فرم و از دست رفتن اقلام
   const qaBtn = $('#quickAddSupBtn'), qaBox = $('#quickAddSupBox');
   if (qaBtn && qaBox) {
@@ -1588,6 +1587,10 @@ function bindPurchaseForm() {
       toast('تأمین‌کننده «' + s.name + '» ثبت و انتخاب شد');
     });
   }
+}
+function bindPurchaseForm() {
+  const form = $('#purchaseForm'); if (!form) return;
+  bindQuickAddSupplier();
   const upd = () => {
     const box = $('#purchaseTotals'); if (!box) return;
     let goods = 0;
@@ -1630,6 +1633,96 @@ function bindPurchaseForm() {
   $$('#purchaseItems .item-product').forEach((s) => { if (s.value) s.dispatchEvent(new Event('change', { bubbles: true })); });
   upd();
 }
+function viewPurchaseEdit(id) {
+  const p = state.purchases.find((x) => x.id === id);
+  if (!p) return emptyState('truck', 'خرید یافت نشد', 'این خرید وجود ندارد.');
+  let h = backLink('#/purchases/' + p.id, 'بازگشت به خرید');
+  h += pageHead('ویرایش فاکتور خرید ' + p.number, 'تغییر اقلام، قیمت‌ها و مشخصات خرید — موجودی انبار و سند اصلاحی خودکار به‌روز می‌شوند');
+  if ((state.purchaseReturns || []).some((x) => x.purchaseId === p.id)) {
+    h += '<section class="card"><p class="muted">این خرید دارای برگشت ثبت‌شده است و قابل ویرایش نیست.</p></section>';
+    return h;
+  }
+  h += '<form id="purchaseEditForm" class="card form-card">';
+  h += '<div class="form-grid">';
+  h += '<div class="fld"><span>تأمین‌کننده *</span><select id="pf2-supplier" class="inp" required><option value="">انتخاب تأمین‌کننده…</option>' + state.suppliers.map((s) => '<option value="' + s.id + '"' + (s.id === p.supplierId ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select>';
+  h += '<button type="button" class="btn btn-ghost btn-sm quick-add-sup-btn" id="quickAddSupBtn">' + icon('plus') + ' افزودن تأمین‌کننده جدید</button>';
+  h += '<div class="quick-add-sup" id="quickAddSupBox" hidden>';
+  h += '<label class="fld"><span>نام شرکت / شخص *</span><input id="qa-name" class="inp"></label>';
+  h += '<label class="fld"><span>موبایل / تلفن</span><input id="qa-mobile" class="inp" dir="ltr" inputmode="tel"></label>';
+  h += '<label class="fld"><span>کد ملی / شناسه ملی</span><input id="qa-national" class="inp" dir="ltr" inputmode="numeric"></label>';
+  h += '<label class="fld"><span>شخص تماس</span><input id="qa-contact" class="inp"></label>';
+  h += '<label class="fld"><span>مهلت پرداخت (روز)</span><input id="qa-term" class="inp" type="number" min="0" value="30"></label>';
+  h += '<label class="fld"><span>آدرس</span><input id="qa-address" class="inp"></label>';
+  h += '<div class="quick-add-sup-actions"><button type="button" class="btn btn-primary btn-sm" id="qa-save">' + icon('check') + ' ثبت و انتخاب تأمین‌کننده</button><button type="button" class="btn btn-ghost btn-sm" id="qa-cancel">انصراف</button></div>';
+  h += '</div></div>';
+  h += '<label class="fld"><span>شماره فاکتور تأمین‌کننده</span><input id="pf2-supinv" class="inp" dir="ltr" value="' + esc(p.supplierInvoice || '') + '"></label>';
+  h += '<label class="fld"><span>تاریخ رسید کالا</span><input id="pf2-date" class="inp" type="date" value="' + esc(p.date || todayISO()) + '"></label>';
+  h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="' + faNum(p.shipping || 0) + '"></label>';
+  h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="' + (p.vatRate == null ? 10 : p.vatRate) + '"></label>';
+  h += '</div>';
+  h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + (p.items || []).map((it, i) => purchaseItemRowHTML(it.productId, it.qty, i)).join('') + '</div>';
+  h += '<button type="button" class="btn btn-ghost" id="addPurchaseItem">' + icon('plus') + ' افزودن قلم</button></div>';
+  h += '<div class="totals-box" id="purchaseTotals"></div>';
+  h += '<p class="muted small">پرداخت‌های ثبت‌شدهٔ این خرید دست‌نخورده می‌مانند و ماندهٔ بدهی از جمع جدید فاکتور محاسبه می‌شود. سند اصلاحی اختلاف مبالغ به‌صورت خودکار ثبت می‌شود.</p>';
+  h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('check') + ' ذخیره ویرایش خرید</button></div>';
+  h += '</form>';
+  return h;
+}
+function bindPurchaseEdit(id) {
+  const form = $('#purchaseEditForm'); if (!form) return;
+  const p = state.purchases.find((x) => x.id === id); if (!p) return;
+  bindQuickAddSupplier();
+  const upd = () => {
+    const box = $('#purchaseTotals'); if (!box) return;
+    let goods = 0;
+    $$('#purchaseItems [data-row]').forEach((row) => { goods += (parseInt($('.item-qty', row).value, 10) || 0) * parseNum($('.item-price', row).value); });
+    const ship = parseNum($('#pf2-shipping').value);
+    const vatRate = parseNum($('#pf2-vatrate').value) || 10;
+    const vat = Math.round(goods * vatRate / 100);
+    box.innerHTML = '<div class="t-row"><span>جمع خرید</span><strong>' + money(goods) + '</strong></div><div class="t-row"><span>مالیات خرید (' + faNum(vatRate) + '٪) — کد 1107</span><strong>' + money(vat) + '</strong></div><div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div><div class="t-row total"><span>قابل پرداخت به تأمین‌کننده</span><strong>' + money(goods + vat + ship) + '</strong></div>';
+  };
+  form.addEventListener('input', (e) => {
+    if (e.target.classList.contains('item-product')) {
+      const opt = e.target.selectedOptions[0];
+      if (opt && opt.dataset.price) $('.item-price', e.target.closest('[data-row]')).value = faNum(opt.dataset.price);
+    }
+    upd();
+  });
+  $('#addPurchaseItem').addEventListener('click', () => $('#purchaseItems').insertAdjacentHTML('beforeend', purchaseItemRowHTML()));
+  $('#purchaseItems').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action="remove-row"]');
+    if (btn) { const rows = $$('#purchaseItems [data-row]'); if (rows.length > 1) btn.closest('[data-row]').remove(); else toast('حداقل یک قلم لازم است', 'error'); upd(); }
+  });
+  // قیمت، بچ و تاریخ هر قلم از دادهٔ ثبت‌شدهٔ خرید پر می‌شود (قیمت جاری کالا ملاک نیست)
+  $$('#purchaseItems [data-row]').forEach((row) => {
+    const oi = row.dataset.oldIndex != null ? (p.items || [])[+row.dataset.oldIndex] : null;
+    if (!oi) return;
+    $('.item-price', row).value = faNum(oi.unitPrice);
+    $('.item-batch', row).value = oi.batchNo || '';
+    $('.item-prod', row).value = oi.productionDate || '';
+    $('.item-exp', row).value = oi.expiryDate || '';
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const supId = $('#pf2-supplier').value;
+    if (!supId) { toast('تأمین‌کننده را انتخاب کنید', 'error'); return; }
+    const items = [];
+    let ok = true;
+    $$('#purchaseItems [data-row]').forEach((row) => {
+      const pid = $('.item-product', row).value;
+      if (!pid) { ok = false; return; }
+      items.push({ productId: pid, oldIndex: row.dataset.oldIndex != null ? +row.dataset.oldIndex : null, qty: Math.max(1, parseInt($('.item-qty', row).value, 10) || 1), unitPrice: parseNum($('.item-price', row).value), batchNo: $('.item-batch', row).value.trim(), productionDate: $('.item-prod', row).value, expiryDate: $('.item-exp', row).value });
+    });
+    if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
+    const vr = $('#pf2-vatrate').value;
+    try {
+      editPurchase(p, { supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || p.date, shipping: parseNum($('#pf2-shipping').value), vatRate: vr === '' ? 10 : parseNum(vr), items });
+    } catch (err) { toast(err.message, 'error'); return; }
+    toast('ویرایش خرید ' + p.number + ' ثبت شد');
+    location.hash = '#/purchases/' + p.id;
+  });
+  upd();
+}
 function viewPurchaseDetail(id) {
   const p = state.purchases.find((x) => x.id === id);
   if (!p) return emptyState('truck', 'خرید یافت نشد', 'این خرید وجود ندارد.');
@@ -1638,7 +1731,7 @@ function viewPurchaseDetail(id) {
   const paid = purchasePaid(p.id);
   const recs = state.receipts.filter((r) => r.purchaseId === p.id);
   let h = backLink('#/purchases', 'بازگشت به خریدها');
-  h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), '<a class="btn btn-ghost" href="#/purchases/' + p.id + '/print">' + icon('printer') + ' چاپ رسید خرید</a>' + (sup ? ' <a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : ''));
+  h += pageHead('سفارش خرید ' + p.number + ' (PO-' + String(p.number).padStart(5, '0') + ')', fmtDate(p.date) + (sup ? ' — ' + esc(sup.name) : '') + (p.supplierInvoice ? ' · فاکتور تأمین‌کننده: ' + esc(p.supplierInvoice) : ''), '<a class="btn btn-ghost" href="#/purchases/' + p.id + '/edit">' + icon('pencil') + ' ویرایش فاکتور</a> <a class="btn btn-ghost" href="#/purchases/' + p.id + '/print">' + icon('printer') + ' چاپ رسید خرید</a>' + (sup ? ' <a class="btn btn-ghost" href="#/suppliers/' + sup.id + '">پرونده تأمین‌کننده</a>' : ''));
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ / انقضاء</th><th>تعداد</th><th>قیمت خرید</th><th>مبلغ</th></tr></thead><tbody>';
   p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
   h += '</tbody></table></div>';
