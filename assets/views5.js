@@ -21,7 +21,7 @@ function allChequesUnified() {
     const sale = r.saleId ? findSale(r.saleId) : null;
     const purch = r.purchaseId ? state.purchases.find((x) => x.id === r.purchaseId) : null;
     list.push({
-      id: r.id, _src: 'receipt', number: r.note || '—', kind: r.type === 'customer' ? 'دریافتی' : 'پرداختی',
+      id: r.id, _src: 'receipt', number: r.chequeNumber || r.note || '—', chequeOwner: r.chequeOwner || '', kind: r.type === 'customer' ? 'دریافتی' : 'پرداختی',
       partyType: r.type === 'customer' ? 'customer' : 'supplier', partyId: r.partyId,
       partyName: cust ? cust.name : '', bank: '—', amount: r.amount, date: r.date, dueDate: r.chequeDue || '',
       status: r.cleared ? 'وصول‌شده' : 'در جریان',
@@ -71,6 +71,7 @@ function viewCheques() {
     if (purchB) subs.push('<small class="cell-sub">بابت فاکتور خرید: ' + esc(purchB.number) + '</small>');
     const issuerName = [c2.issuerFirst, c2.issuerLast].filter(Boolean).join(' ');
     if (issuerName) subs.push('<small class="cell-sub">صادرکننده: ' + esc(issuerName) + '</small>');
+    if (c2.chequeOwner) subs.push('<small class="cell-sub">صاحب چک: ' + esc(c2.chequeOwner) + '</small>');
     if (c2.sayadId) subs.push('<small class="cell-sub">شناسه صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span></small>');
     const subsHTML = subs.join('');
     h += '<tr><td>' + badge(c2.kind, c2.kind === 'دریافتی' ? 'b-green' : 'b-red') + '</td>' +

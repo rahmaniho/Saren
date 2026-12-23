@@ -251,6 +251,39 @@ function bindPartners() {
 }
 
 /* ================= درخت حساب‌ها ================= */
+function accFormHTML() {
+  const f = ui.accForm || {};
+  const editing = f.mode === 'edit' && f.code;
+  const meta = editing ? accMeta(f.code) : null;
+  const preset = editing && !!ACCOUNTS[f.code];
+  const types = [['asset', 'دارایی'], ['contra-asset', 'استهلاک انباشته / کاهش دارایی'], ['liability', 'بدهی'], ['equity', 'سرمایه'], ['contra-equity', 'برداشت صاحب سرمایه'], ['income', 'درآمد'], ['contra-income', 'برگشت/تخفیف درآمد'], ['cogs', 'بهای تمام‌شده'], ['expense', 'هزینه']];
+  const curType = meta ? meta.type : 'expense';
+  const curGroup = meta ? meta.group : '52';
+  const groups = ACCOUNT_GROUPS.filter((g) => g.parent);
+  return '<form id="accForm" class="card form-card" data-mode="' + f.mode + '" data-old-code="' + (editing ? f.code : '') + '">' +
+    '<h3>' + (editing ? 'ویرایش حساب ' + f.code : 'حساب جدید') + '</h3><div class="form-grid">' +
+    '<label class="fld"><span>شماره حساب</span><input id="acc-code" class="inp" dir="ltr" inputmode="numeric" value="' + (editing ? f.code : '') + '"' + (preset ? ' disabled' : ' required') + '>' + (preset ? '<small class="hint">شماره حساب‌های سیستمی ثابت‌اند؛ فقط نامشان قابل ویرایش است.</small>' : '') + '</label>' +
+    '<label class="fld grow"><span>نام حساب</span><input id="acc-name" class="inp" value="' + (meta ? esc(meta.name) : '') + '" required></label>' +
+    '<label class="fld"><span>ماهیت</span><select id="acc-type" class="inp"' + (preset ? ' disabled' : '') + '>' + types.map((t) => '<option value="' + t[0] + '"' + (t[0] === curType ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select></label>' +
+    '<label class="fld"><span>گروه</span><select id="acc-group" class="inp"' + (preset ? ' disabled' : '') + '>' + groups.map((g) => '<option value="' + g.code + '"' + (g.code === curGroup ? ' selected' : '') + '>' + esc(g.name) + ' (' + g.code + ')</option>').join('') + '</select></label>' +
+    '</div><div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('save') + ' ذخیره</button>' +
+    '<button type="button" class="btn btn-ghost" data-action="acc-cancel">انصراف</button>' +
+    (editing && !preset ? '<button type="button" class="btn btn-danger" data-action="acc-del" data-id="' + f.code + '">' + icon('trash') + ' حذف حساب</button>' : '') +
+    '</div></form>';
+}
+function bindChart() {
+  const f = $('#accForm'); if (!f) return;
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mode = f.dataset.mode; const oldCode = f.dataset.oldCode || '';
+    const code = (mode === 'edit' && ACCOUNTS[oldCode]) ? oldCode : ($('#acc-code').value || '').trim();
+    try {
+      upsertAccount({ oldCode: mode === 'edit' ? oldCode : '', code, name: $('#acc-name').value, type: ($('#acc-type') || {}).value || '', group: ($('#acc-group') || {}).value || '' });
+      toast('حساب ذخیره شد');
+      ui.accForm = null; render();
+    } catch (err) { toast(err.message, 'error'); }
+  });
+}
 function chartTreeHTML(balMap, selectedCode) {
   const filter = ui.chartFilter || 'همه';
   const toneOf = { '1': 'green', '2': 'red', '3': 'purple', '4': 'blue', '5': 'amber' };
@@ -262,7 +295,7 @@ function chartTreeHTML(balMap, selectedCode) {
       h += '<div class="tree-sub">' + esc(sg.name) + '</div>';
       chartDetailCodes().filter((c2) => { const m = accMeta(c2); return m && m.group === sg.code; }).forEach((code) => {
         const m = accMeta(code);
-        h += '<a class="tree-leaf' + (selectedCode === code ? ' selected' : '') + '" href="#/accounting/ledger/' + code + '"><span class="code-chip">' + code + '</span><span class="tree-name">' + esc(m.name) + '</span><span class="tree-bal">' + accBalanceHTML(code, balanceOf(code, balMap)) + '</span>' + icon('chevL') + '</a>';
+        h += '<a class="tree-leaf' + (selectedCode === code ? ' selected' : '') + '" href="#/accounting/ledger/' + code + '"><span class="code-chip">' + code + '</span><span class="tree-name">' + esc(m.name) + '</span><span class="tree-bal">' + accBalanceHTML(code, balanceOf(code, balMap)) + '</span>' + '<span class="icon-btn acc-edit-btn" data-action="acc-edit" data-id="' + code + '" title="ویرایش حساب">' + icon('pencil') + '</span>' + icon('chevL') + '</a>';
       });
     });
   });
@@ -276,6 +309,8 @@ function viewChart() {
   const filters = ['همه', 'دارایی‌ها', 'بدهی‌ها', 'سرمایه', 'درآمدها', 'هزینه‌ها'];
   h += '<div class="chips scroll-chips acc-chart-filters">' + filters.map((f) =>
     '<button type="button" class="chip' + ((ui.chartFilter || 'همه') === f ? ' active' : '') + '" data-action="chart-filter" data-value="' + esc(f) + '">' + f + '</button>').join('') + '</div>';
+  h += '<div class="acc-head-actions"><button type="button" class="btn btn-primary btn-sm" data-action="acc-new">' + icon('plus') + ' حساب جدید</button></div>';
+  if (ui.accForm) h += accFormHTML();
   h += chartTreeHTML(balMap, '');
   return h;
 }
@@ -556,49 +591,102 @@ function bindVoucherForm() {
 }
 
 /* ================= ثبت هزینه / درآمد ================= */
-function viewExpenseIncome() {
-  const kind = ui.eiKind || 'expense';
+function eiSourceDefaults(method) { return method === 'چک' ? '2102' : method === 'نقد' ? '1101' : '1102'; }
+function eiSourceOptionsHTML(selected) {
+  return chartDetailCodes().filter((c2) => { const m = accMeta(c2); return m && (m.type === 'asset' || m.type === 'contra-asset' || c2 === '2102'); })
+    .map((c2) => '<option value="' + c2 + '"' + (c2 === selected ? ' selected' : '') + '>' + esc(accName(c2)) + ' (' + c2 + ')</option>').join('');
+}
+function stashEiDraft() {
+  if (!$('#eiForm')) return;
+  ui.eiDraft = {
+    amount: ($('#ei-amount') || {}).value || '', title: ($('#ei-title') || {}).value || '',
+    date: ($('#ei-date') || {}).value || '', cat: ($('#ei-cat') || {}).value || '',
+    source: ($('#ei-source') || {}).value || '', chequeno: ($('#ei-chequeno') || {}).value || '', owner: ($('#ei-owner') || {}).value || '',
+  };
+}
+function viewExpenseIncome(editId) {
+  const editE = editId ? (state.expenses || []).find((x) => x.id === editId) : null;
+  const kind = editE ? (ui.eiKindEdited ? (ui.eiKind || 'expense') : (editE.kind === 'income' ? 'income' : 'expense')) : (ui.eiKind || 'expense');
   const isExp = kind === 'expense';
+  const method = editE ? (ui.eiMethodEdited ? (ui.eiMethod || 'نقد') : (editE.method || 'نقد')) : (ui.eiMethod || 'نقد');
+  const draft = editE ? null : (ui.eiDraft || {});
   const cats = getExpenseCategories(kind);
   const methods = ['نقد', 'کارت', 'حواله', 'چک'];
+  const selCat = editE ? editE.accountCode : (draft.cat || '');
+  const srcVal = editE ? (editE.sourceAccount || eiSourceDefaults(method)) : (draft.source || eiSourceDefaults(method));
+  const isAdjCat = isExp && (selCat === '5902' || selCat === '5903');
   let h = backLink('#/accounting', 'بازگشت به حسابداری');
-  h += pageHead('ثبت هزینه و درآمد', 'سند خودکار در دفتر ثبت می‌شود', '<a class="btn btn-primary btn-sm" href="#/accounting/voucher">' + icon('plus') + ' ثبت سند</a>');
-  h += '<form id="eiForm" class="card form-card">';
+  h += pageHead(editE ? 'ویرایش سند هزینه/درآمد' : 'ثبت هزینه و درآمد', editE ? 'تغییرات با سند اصلاحی در دفتر ثبت می‌شود' : 'سند خودکار در دفتر ثبت می‌شود', '<a class="btn btn-primary btn-sm" href="#/accounting/voucher">' + icon('plus') + ' ثبت سند</a>');
+  h += '<form id="eiForm" class="card form-card" data-edit-id="' + (editE ? editE.id : '') + '" data-kind="' + kind + '">';
   h += '<div class="ei-kind-toggle"><button type="button" class="ei-kind-btn' + (isExp ? ' active exp' : '') + '" data-action="ei-kind" data-value="expense">' + icon('receipt') + ' هزینه</button>' +
     '<button type="button" class="ei-kind-btn' + (!isExp ? ' active inc' : '') + '" data-action="ei-kind" data-value="income">' + icon('trend') + ' درآمد جانبی</button></div>';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>' + (isExp ? 'دسته‌بندی هزینه' : 'دسته‌بندی درآمد') + ' <a href="#" data-action="add-category" class="link-inline">افزودن دسته‌بندی</a></span>' +
-    '<select id="ei-cat" class="inp">' + cats.map((c2, i) => '<option value="' + esc(c2.code) + '" data-name="' + esc(c2.name) + '"' + (i === 0 ? ' selected' : '') + '>' + esc(c2.name) + ' (' + esc(c2.code) + ')</option>').join('') + '</select></label>';
-  h += '<label class="fld"><span>تاریخ</span><input id="ei-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+    '<select id="ei-cat" class="inp">' + cats.map((c2, i2) => '<option value="' + esc(c2.code) + '" data-name="' + esc(c2.name) + '"' + ((selCat ? c2.code === selCat : i2 === 0) ? ' selected' : '') + '>' + esc(c2.name) + ' (' + esc(c2.code) + ')</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>تاریخ</span><input id="ei-date" class="inp" type="date" value="' + (editE ? editE.date : (draft.date || todayISO())) + '"></label>';
   h += '</div>';
   h += '<div class="fld"><span>روش پرداخت</span><div class="method-chips">' + methods.map((m2) =>
-    '<button type="button" class="mchip' + ((ui.eiMethod || 'نقد') === m2 ? ' active' : '') + '" data-action="ei-method" data-value="' + m2 + '">' + m2 + '</button>').join('') + '</div></div>';
+    '<button type="button" class="mchip' + (method === m2 ? ' active' : '') + '" data-action="ei-method" data-value="' + m2 + '">' + m2 + '</button>').join('') + '</div></div>';
   h += '<div class="form-grid">';
-  h += '<label class="fld"><span>مبلغ * (' + esc((state.appearance || {}).currency || 'تومان') + ')</span><input id="ei-amount" class="inp" type="text" inputmode="numeric" required></label>';
-  h += '<label class="fld grow"><span>شرح / توضیحات</span><input id="ei-title" class="inp" placeholder="' + (isExp ? 'مثلاً کرایه حمل کود به انبار' : 'مثلاً فروش ضایعات انبار') + '"></label>';
+  h += '<label class="fld"><span>' + (isExp ? 'حساب مبدأ پرداخت' : 'حساب مقصد دریافت') + '</span><select id="ei-source" class="inp">' + eiSourceOptionsHTML(srcVal) + '</select></label>';
+  h += '<label class="fld grow"><span>مبلغ * (' + esc((state.appearance || {}).currency || 'تومان') + ')</span><input id="ei-amount" class="inp" type="text" inputmode="numeric" required value="' + (editE ? faNum(editE.amount) : (draft.amount || '')) + '"></label>';
   h += '</div>';
-  h += '<p class="muted tiny">در هزینه، مبلغ از روش انتخاب‌شده (صندوق/بانک/چک) کسر و در درآمد، به همان حساب اضافه می‌شود؛ سند به صورت خودکار در دفتر روزنامه ثبت خواهد شد.</p>';
-  h += '<div class="form-actions"><button class="btn ' + (isExp ? 'btn-primary' : 'btn-green') + '" type="submit">' + icon('save') + ' ثبت ' + (isExp ? 'هزینه' : 'درآمد') + '</button></div>';
+  h += '<p class="muted tiny" id="ei-src-hint"' + (isAdjCat ? '' : ' style="display:none"') + '>این دسته «تعدیل انبار» است؛ مبلغ از موجودی کالا (۱۱۰۵) کسر می‌شود و حساب مبدأ بی‌اثر است.</p>';
+  h += '<div id="ei-cheque-row" style="display:' + (method === 'چک' ? '' : 'none') + '"><div class="form-grid">';
+  h += '<label class="fld"><span>شماره چک</span><input id="ei-chequeno" class="inp" dir="ltr" value="' + esc(editE ? (editE.chequeNumber || '') : (draft.chequeno || '')) + '" placeholder="شماره روی برگ چک"></label>';
+  h += '<label class="fld grow"><span>صاحب چک پرداختی</span><input id="ei-owner" class="inp" value="' + esc(editE ? (editE.chequeOwner || '') : (draft.owner || '')) + '" placeholder="نام صاحب حساب/صادرکننده چک"></label>';
+  h += '</div></div>';
+  h += '<div class="form-grid">';
+  h += '<label class="fld grow"><span>شرح / توضیحات</span><input id="ei-title" class="inp" value="' + esc(editE ? (editE.title || '') : (draft.title || '')) + '" placeholder="' + (isExp ? 'مثلاً کرایه حمل کود به انبار' : 'مثلاً فروش ضایعات انبار') + '"></label>';
+  h += '</div>';
+  h += '<p class="muted tiny">در هزینه، مبلغ از «حساب مبدأ پرداخت» کسر و در درآمد، به «حساب مقصد» اضافه می‌شود؛ با روش چک، شماره و صاحب چک هم ثبت می‌شود. سند به صورت خودکار در دفتر روزنامه ثبت خواهد شد.</p>';
+  h += '<div class="form-actions"><button class="btn ' + (isExp ? 'btn-primary' : 'btn-green') + '" type="submit">' + icon('save') + ' ' + (editE ? 'ذخیره تغییرات' : ('ثبت ' + (isExp ? 'هزینه' : 'درآمد'))) + '</button>';
+  if (editE) h += '<button type="button" class="btn btn-danger" data-action="ei-del" data-id="' + editE.id + '">' + icon('trash') + ' حذف سند</button>';
+  h += '</div>';
   h += '</form>';
   return h;
 }
 function bindExpenseIncome() {
   const f = $('#eiForm'); if (!f) return;
+  const catSel = $('#ei-cat');
+  const updHint = () => { const hint = $('#ei-src-hint'); if (!hint || !catSel) return; hint.style.display = (catSel.value === '5902' || catSel.value === '5903') ? '' : 'none'; };
+  if (catSel) catSel.addEventListener('change', updHint);
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const amt = parseNum($('#ei-amount').value);
     if (amt <= 0) { toast('مبلغ را وارد کنید', 'error'); return; }
-    const kind = ui.eiKind || 'expense';
+    const kind = f.dataset.kind || 'expense';
     const sel = $('#ei-cat');
     const code = sel.value;
     const opt = sel.options[sel.selectedIndex];
     const catName = opt ? (opt.dataset.name || opt.textContent.replace(/\s*\(\d+\)\s*$/, '').trim()) : '';
     const title = $('#ei-title').value.trim() || catName;
-    const data = { title, accountCode: code, amount: amt, method: ui.eiMethod || 'نقد', date: $('#ei-date').value || todayISO() };
-    if (kind === 'income') recordIncome(data);
-    else recordExpense(Object.assign({}, data, { adjustment: code === '5903' }));
-    toast(kind === 'income' ? 'درآمد ثبت و سند آن در دفتر درج شد' : 'هزینه ثبت و سند آن در دفتر درج شد');
-    location.hash = '#/accounting';
+    const actChip = document.querySelector('#eiForm .mchip.active');
+    const method = actChip ? actChip.dataset.value : (ui.eiMethod || 'نقد');
+    const isCheque = method === 'چک';
+    const data = {
+      title, accountCode: code, amount: amt, method, kind,
+      date: $('#ei-date').value || todayISO(),
+      sourceAccount: ($('#ei-source') || {}).value || '',
+      chequeNumber: isCheque ? ($('#ei-chequeno') || {}).value.trim() : '',
+      chequeOwner: isCheque ? ($('#ei-owner') || {}).value.trim() : '',
+    };
+    const editId = f.dataset.editId;
+    if (editId) {
+      const ex = (state.expenses || []).find((x) => x.id === editId);
+      if (!ex) return;
+      data.adjustment = kind === 'expense' && code === '5903';
+      updateExpenseIncome(ex, data);
+      toast('سند به‌روز شد');
+    } else if (kind === 'income') {
+      recordIncome(data);
+      toast('درآمد ثبت و سند آن در دفتر درج شد');
+    } else {
+      recordExpense(Object.assign({}, data, { adjustment: code === '5903' }));
+      toast('هزینه ثبت و سند آن در دفتر درج شد');
+    }
+    ui.eiDraft = null; ui.eiKindEdited = false; ui.eiMethodEdited = false;
+    location.hash = kind === 'expense' ? '#/cash' : '#/accounting';
     render();
   });
 }

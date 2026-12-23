@@ -78,8 +78,91 @@ function chartDetailCodes() {
   }
   return codes.sort();
 }
+/* حساب‌های قابل ویرایش/افزودن: نام هر حساب (از جمله سیستمی) با override در customAccounts ذخیره می‌شود (accMeta آن را مقدم می‌داند).
+   شماره حساب فقط برای حساب‌های کاربرساخته قابل تغییر است و ارجاع‌های دفتر/اسناد/بانک مهاجرت می‌کنند؛ کدهای سیستمی ثابت‌اند چون اسناد خودکار به آن‌ها وصل‌اند. */
+function upsertAccount(data) {
+  const code = (data.code || '').trim();
+  const name = (data.name || '').trim();
+  if (!name) throw new Error('نام حساب را وارد کنید');
+  if (!/^\d{3,6}$/.test(code)) throw new Error('شماره حساب باید ۳ تا ۶ رقم باشد');
+  const oldCode = (data.oldCode || '').trim();
+  if (!state.customAccounts) state.customAccounts = {};
+  if (oldCode && oldCode !== code) {
+    if (ACCOUNTS[oldCode]) throw new Error('شماره حساب‌های سیستمی قابل تغییر نیستند');
+    if (ACCOUNTS[code] || state.customAccounts[code]) throw new Error('این شماره حساب قبلاً ثبت شده است');
+    (state.journal || []).forEach((j) => (j.lines || []).forEach((l) => { if (l.code === oldCode) { l.code = code; l.name = name; } }));
+    (state.expenses || []).forEach((e) => { if (e.accountCode === oldCode) e.accountCode = code; if (e.sourceAccount === oldCode) e.sourceAccount = code; });
+    (state.banks || []).forEach((b) => { if (b.code === oldCode) b.code = code; });
+    const prev = state.customAccounts[oldCode] || {};
+    delete state.customAccounts[oldCode];
+    state.customAccounts[code] = { name, type: data.type || prev.type || 'asset', group: data.group || prev.group || '11' };
+  } else {
+    if (!oldCode && (ACCOUNTS[code] || state.customAccounts[code])) throw new Error('این شماره حساب قبلاً ثبت شده است');
+    const base = ACCOUNTS[code] || state.customAccounts[code] || {};
+    state.customAccounts[code] = { name, type: data.type || base.type || 'asset', group: data.group || base.group || '11' };
+  }
+  saveState();
+  return state.customAccounts[code];
+}
+function deleteAccount(code) {
+  if (ACCOUNTS[code]) throw new Error('حساب سیستمی قابل حذف نیست');
+  if (!state.customAccounts || !state.customAccounts[code]) throw new Error('حساب یافت نشد');
+  if ((state.banks || []).some((b) => b.code === code)) throw new Error('این حساب متعلق به یک بانک است؛ ابتدا بانک را حذف کنید');
+  if ((state.journal || []).some((j) => (j.lines || []).some((l) => l.code === code))) throw new Error('این حساب گردش دارد و قابل حذف نیست');
+  if ((state.expenses || []).some((e) => e.accountCode === code || e.sourceAccount === code)) throw new Error('این حساب در اسناد هزینه استفاده شده است');
+  delete state.customAccounts[code];
+  saveState();
+}
 const methodAccount = (method) => (method === 'چک' ? '1104' : method === 'نقد' ? '1101' : '1102');
 const methodAccountPayable = (method) => (method === 'چک' ? '2102' : method === 'نقد' ? '1101' : '1102');
+/* بخش‌های انبار (فروشگاه/انبار/انبار امانی و بخش‌های افزوده کاربر): موجودی هر بچ به یک بخش وصل است؛ بچ‌های قدیمی بدون بخش، در «انبار» حساب می‌شوند. */
+function warehouseList() { return (state && state.warehouses) || []; }
+function defaultWarehouseId() {
+  const list = warehouseList();
+  const w = list.find((x) => x.name === 'انبار') || list[0];
+  return w ? w.id : '';
+}
+function batchWarehouseId(b) {
+  const id = b && b.warehouseId;
+  return id && warehouseList().some((w) => w.id === id) ? id : defaultWarehouseId();
+}
+function warehouseName(id) {
+  const w = warehouseList().find((x) => x.id === id);
+  if (w) return w.name;
+  const d = warehouseList().find((x) => x.id === defaultWarehouseId());
+  return d ? d.name : 'انبار';
+}
+function warehouseOptionsHTML(selectedId) {
+  return warehouseList().map((w) => '<option value="' + w.id + '"' + (w.id === selectedId ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('');
+}
+function deleteWarehouse(id) {
+  const list = state.warehouses || [];
+  if (list.length <= 1) throw new Error('حداقل یک بخش انبار باید وجود داشته باشد');
+  const inUse = (state.products || []).some((p) => (p.batches || []).some((b) => batchWarehouseId(b) === id));
+  if (inUse) throw new Error('این بخش موجودی دارد؛ ابتدا موجودی آن را به بخش دیگری منتقل کنید');
+  state.warehouses = list.filter((w) => w.id !== id);
+  saveState();
+}
+function transferBatch(productId, batchId, qty, targetWhId) {
+  const p = findProduct(productId);
+  if (!p) throw new Error('کالا یافت نشد');
+  const b = (p.batches || []).find((x) => x.id === batchId);
+  if (!b) throw new Error('بچ یافت نشد');
+  qty = Math.floor(Number(qty) || 0);
+  if (qty <= 0) throw new Error('مقدار انتقال باید بیشتر از صفر باشد');
+  if (qty > b.qty) throw new Error('مقدار انتقال بیشتر از موجودی بچ است');
+  const fromWh = batchWarehouseId(b);
+  if (!targetWhId || targetWhId === fromWh) throw new Error('بخش مقصد را انتخاب کنید');
+  if (!warehouseList().some((w) => w.id === targetWhId)) throw new Error('بخش مقصد معتبر نیست');
+  b.qty -= qty;
+  let tb = (p.batches || []).find((x) => x.batchNo === b.batchNo && batchWarehouseId(x) === targetWhId);
+  if (tb) tb.qty += qty;
+  else { tb = { id: uid('B'), batchNo: b.batchNo, qty, cost: b.cost || 0, productionDate: b.productionDate || '', expiryDate: b.expiryDate || '', warehouseId: targetWhId }; p.batches.push(tb); }
+  if (b.qty <= 0) p.batches = p.batches.filter((x) => x.id !== b.id);
+  recordStockEvent(p.id, 'انتقال بین انبارها', 0, 'از «' + warehouseName(fromWh) + '» به «' + warehouseName(targetWhId) + '» — بچ ' + b.batchNo);
+  saveState();
+  return tb;
+}
 
 let state = null;
 const LS_KEY = 'saren-fa-v2';
@@ -111,6 +194,7 @@ function ensureStateDefaults() {
   state.appearance = Object.assign({}, D.appearance, (state.appearance && typeof state.appearance === 'object') ? state.appearance : {});
   state.dashboardPrefs = Object.assign({}, D.dashboardPrefs, (state.dashboardPrefs && typeof state.dashboardPrefs === 'object') ? state.dashboardPrefs : {});
   state.warehouse = Object.assign({}, D.warehouse, (state.warehouse && typeof state.warehouse === 'object') ? state.warehouse : {});
+  if (!Array.isArray(state.warehouses) || !state.warehouses.length) state.warehouses = [{ id: 'WH-STORE', name: 'فروشگاه' }, { id: 'WH-MAIN', name: 'انبار' }, { id: 'WH-CUSTODY', name: 'انبار امانی کالا' }];
   state.invoiceTemplate = Object.assign({}, D.invoiceTemplate, (state.invoiceTemplate && typeof state.invoiceTemplate === 'object') ? state.invoiceTemplate : {});
   state.counters = Object.assign({}, D.counters, (state.counters && typeof state.counters === 'object') ? state.counters : {});
   (state.products || []).forEach((p2) => { if (p2 && !Array.isArray(p2.batches)) p2.batches = []; });
@@ -256,6 +340,7 @@ function seedState() {
     ],
     appearance: { theme: 'light', currency: 'تومان', persianDigits: true },
     dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },
+    warehouses: [{ id: 'WH-STORE', name: 'فروشگاه' }, { id: 'WH-MAIN', name: 'انبار' }, { id: 'WH-CUSTODY', name: 'انبار امانی کالا' }],
     warehouse: { windowDays: 30, safetyDays: 3, coverDays: 14, defaultLeadDays: 7 },
     invoiceTemplate: { type: 'فاکتور فروش', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#153F32', secondary: '#27845D' },
     products: [], customers: [], suppliers: [], sales: [], purchases: [], receipts: [], expenses: [], journal: [],
@@ -514,7 +599,7 @@ function receivePurchase(data, initialPayment) {
     const prod = findProduct(i.productId);
     if (!prod) return;
     prod.batches = prod.batches || [];
-    prod.batches.push({ id: uid('B'), batchNo: i.batchNo || ('B-' + Math.floor(Math.random() * 9000 + 1000)), qty: i.qty, cost: i.unitPrice, productionDate: i.productionDate || todayISO(), expiryDate: i.expiryDate || '' });
+    prod.batches.push({ id: uid('B'), batchNo: i.batchNo || ('B-' + Math.floor(Math.random() * 9000 + 1000)), qty: i.qty, cost: i.unitPrice, productionDate: i.productionDate || todayISO(), expiryDate: i.expiryDate || '', warehouseId: i.warehouseId || defaultWarehouseId() });
     prod.purchasePrice = i.unitPrice;
     if (!i.name) i.name = prod.name;
     if (!i.unit) i.unit = prod.unit;
@@ -598,13 +683,14 @@ function editPurchase(purchase, data) {
         if (it.batchNo) st.batch.batchNo = it.batchNo;
         if (it.productionDate) st.batch.productionDate = it.productionDate;
         if (it.expiryDate) st.batch.expiryDate = it.expiryDate;
+        if (it.warehouseId) st.batch.warehouseId = it.warehouseId;
       } else if (delta > 0) {
         prod.batches = prod.batches || [];
-        prod.batches.push({ id: uid('B'), batchNo: it.batchNo || st.oldItem.batchNo, qty: delta, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '' });
+        prod.batches.push({ id: uid('B'), batchNo: it.batchNo || st.oldItem.batchNo, qty: delta, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '', warehouseId: it.warehouseId || defaultWarehouseId() });
       }
       if (delta !== 0) recordStockEvent(it.productId, 'ویرایش خرید', delta, 'اصلاح خرید ' + purchase.number);
       prod.purchasePrice = it.unitPrice;
-      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: it.batchNo || st.oldItem.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '' });
+      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: it.batchNo || st.oldItem.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '', warehouseId: it.warehouseId || batchWarehouseId(st.batch) });
     } else if (st.type === 'remove') {
       st.batch.qty -= st.oldItem.qty;
       recordStockEvent(st.oldItem.productId, 'ویرایش خرید', -st.oldItem.qty, 'حذف قلم از خرید ' + purchase.number);
@@ -612,11 +698,11 @@ function editPurchase(purchase, data) {
       const prod = findProduct(st.newItem.productId);
       const it = st.newItem;
       prod.batches = prod.batches || [];
-      prod.batches.push({ id: uid('B'), batchNo: it.batchNo || ('B-' + Math.floor(Math.random() * 9000 + 1000)), qty: it.qty, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '' });
+      prod.batches.push({ id: uid('B'), batchNo: it.batchNo || ('B-' + Math.floor(Math.random() * 9000 + 1000)), qty: it.qty, cost: it.unitPrice, productionDate: it.productionDate || todayISO(), expiryDate: it.expiryDate || '', warehouseId: it.warehouseId || defaultWarehouseId() });
       prod.purchasePrice = it.unitPrice;
       recordStockEvent(it.productId, 'ویرایش خرید', it.qty, 'افزودن قلم به خرید ' + purchase.number);
       const nb = prod.batches[prod.batches.length - 1];
-      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: nb.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '' });
+      newItems.push({ productId: it.productId, name: prod.name, unit: prod.unit, qty: it.qty, unitPrice: it.unitPrice, batchNo: nb.batchNo, productionDate: it.productionDate || '', expiryDate: it.expiryDate || '', warehouseId: nb.warehouseId || defaultWarehouseId() });
     }
   });
   purchase.supplierId = data.supplierId;
@@ -699,13 +785,54 @@ function deleteReceipt(id) {
   saveState();
   return r;
 }
+function expenseCreditCode(e) {
+  if (e.adjustment || e.accountCode === '5903' || e.accountCode === '5902') return '1105';
+  return e.sourceAccount || methodAccountPayable(e.method);
+}
+function updateExpenseIncome(e, upd) {
+  if (!e) throw new Error('سند هزینه یافت نشد');
+  const oldAmt = e.amount || 0;
+  if (oldAmt > 0) {
+    if (e.kind === 'income') {
+      postJournal(todayISO(), 'اصلاح سند درآمد ' + e.title, [{ code: e.accountCode, debit: oldAmt }, { code: e.sourceAccount || methodAccount(e.method), credit: oldAmt }], e.title, 'ثبت هزینه/درآمد');
+    } else {
+      postJournal(todayISO(), 'اصلاح سند هزینه ' + e.title, [{ code: expenseCreditCode(e), debit: oldAmt }, { code: e.accountCode, credit: oldAmt }], e.title, 'ثبت هزینه/درآمد');
+    }
+  }
+  Object.assign(e, upd);
+  const amt = e.amount || 0;
+  if (amt > 0) {
+    if (e.kind === 'income') {
+      postJournal(e.date, e.title, [{ code: e.sourceAccount || methodAccount(e.method), debit: amt }, { code: e.accountCode, credit: amt }], e.title, 'ثبت هزینه/درآمد');
+    } else {
+      postJournal(e.date, e.title, [{ code: e.accountCode, debit: amt }, { code: expenseCreditCode(e), credit: amt }], e.title, 'ثبت هزینه/درآمد');
+    }
+  }
+  saveState();
+  return e;
+}
+function deleteExpenseIncome(id) {
+  const e = (state.expenses || []).find((x) => x.id === id);
+  if (!e) throw new Error('سند هزینه یافت نشد');
+  const amt = e.amount || 0;
+  if (amt > 0) {
+    if (e.kind === 'income') {
+      postJournal(todayISO(), 'حذف سند درآمد ' + e.title, [{ code: e.accountCode, debit: amt }, { code: e.sourceAccount || methodAccount(e.method), credit: amt }], e.title, 'ثبت هزینه/درآمد');
+    } else {
+      postJournal(todayISO(), 'حذف سند هزینه ' + e.title, [{ code: expenseCreditCode(e), debit: amt }, { code: e.accountCode, credit: amt }], e.title, 'ثبت هزینه/درآمد');
+    }
+  }
+  state.expenses = state.expenses.filter((x) => x.id !== id);
+  saveState();
+  return e;
+}
 function recordExpense(data) {
   const e = Object.assign({ id: uid('E'), date: todayISO(), method: 'نقد', adjustment: false, title: 'هزینه', accountCode: '5904', amount: 0 }, data);
   state.expenses.push(e);
   if (e.adjustment || e.accountCode === '5903' || e.accountCode === '5902') {
     postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: '1105', credit: e.amount }], e.title, 'ثبت هزینه/درآمد');
   } else {
-    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: methodAccountPayable(e.method), credit: e.amount }], e.title, 'ثبت هزینه/درآمد');
+    postJournal(e.date, e.title, [{ code: e.accountCode, debit: e.amount }, { code: expenseCreditCode(e), credit: e.amount }], e.title, 'ثبت هزینه/درآمد');
   }
   saveState();
   return e;
@@ -871,7 +998,7 @@ function recordIncome(data) {
   const e = Object.assign({ id: uid('E'), kind: 'income', date: todayISO(), method: 'نقد', title: 'درآمد جانبی', accountCode: '4201', amount: 0 }, data, { kind: 'income' });
   state.expenses.push(e);
   postJournal(e.date, e.title, [
-    { code: methodAccount(e.method), debit: e.amount }, { code: e.accountCode, credit: e.amount },
+    { code: e.sourceAccount || methodAccount(e.method), debit: e.amount }, { code: e.accountCode, credit: e.amount },
   ], e.title, 'ثبت هزینه/درآمد');
   saveState();
   return e;

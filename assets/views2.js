@@ -589,7 +589,7 @@ function viewCash() {
   if (!exps.length) h += emptyStatePlain('هزینه‌ای ثبت نشده است');
   else {
     h += '<ul class="mini-list">';
-    exps.forEach((e) => { h += '<li><span class="mini-ic tone-purple">' + icon('receipt') + '</span><span><strong>' + esc(e.title) + '</strong><small>' + fmtDate(e.date) + ' · ' + esc(accName(e.accountCode)) + ' <span class="code-chip">' + e.accountCode + '</span>' + (e.adjustment ? ' · تعدیل انبار (غیرنقدی)' : ' · ' + esc(e.method)) + '</small></span><strong>' + money(e.amount) + '</strong></li>'; });
+    exps.forEach((e) => { h += '<li><span class="mini-ic tone-purple">' + icon('receipt') + '</span><span><strong>' + esc(e.title) + '</strong><small>' + fmtDate(e.date) + ' · ' + esc(accName(e.accountCode)) + ' <span class="code-chip">' + e.accountCode + '</span>' + (e.adjustment ? ' · تعدیل انبار (غیرنقدی)' : ' · ' + esc(e.method) + (e.sourceAccount ? ' · ' + esc(accName(e.sourceAccount)) + ' (' + e.sourceAccount + ')' : '') + (e.chequeOwner ? ' · صاحب چک: ' + esc(e.chequeOwner) : '')) + '</small></span><strong>' + money(e.amount) + '</strong><a class="icon-btn" href="#/expenses/' + e.id + '/edit" aria-label="ویرایش سند">' + icon('pencil') + '</a><button type="button" class="icon-btn danger-ghost" data-action="ei-del" data-id="' + e.id + '" aria-label="حذف سند">' + icon('trash') + '</button></li>'; });
     h += '</ul>';
   }
   h += '</section>';
@@ -637,7 +637,7 @@ function viewPayment(kind, id) {
   h += '<label class="fld"><span>مبلغ (تومان) *</span><input id="pay-amount" class="inp" type="text" inputmode="numeric" required value="' + (defAmt ? faNum(defAmt) : '') + '"></label>';
   h += '<label class="fld"><span>روش ' + (partyType === 'customer' ? 'دریافت' : 'پرداخت') + '</span><select id="pay-method" class="inp"><option>نقد</option><option>حواله بانکی</option><option>کارت</option><option>چک</option></select></label>';
   h += '<label class="fld"><span>تاریخ</span><input id="pay-date" class="inp" type="date" value="' + todayISO() + '"></label>';
-  h += '<label class="fld" id="pay-cheque-row" style="display:none"><span>سررسید چک</span><input id="pay-cheque-due" class="inp" type="date"></label>';
+  h += '<div id="pay-cheque-row" style="display:none"><div class="form-grid"><label class="fld"><span>سررسید چک</span><input id="pay-cheque-due" class="inp" type="date"></label><label class="fld"><span>شماره چک</span><input id="pay-cheque-no" class="inp" dir="ltr" placeholder="شماره روی برگ چک"></label><label class="fld grow"><span>صاحب چک</span><input id="pay-cheque-owner" class="inp" placeholder="نام صاحب حساب/صادرکننده چک"></label></div></div>';
   h += '<label class="fld"><span>توضیحات</span><input id="pay-note" class="inp" placeholder="شماره پیگیری / شماره چک"></label>';
   h += '</div>';
   h += '<p class="muted tiny">' + (partyType === 'customer' ? 'دریافت نقدی/کارت' : 'پرداخت نقدی/کارت') + ' در حساب صندوق یا بانک می‌نشیند؛ پرداخت با چک در «اسناد» ثبت می‌شود تا زمان وصول از صندوق کسر شود.</p>';
@@ -652,7 +652,7 @@ function bindPayment() {
     e.preventDefault();
     const amt = parseNum($('#pay-amount').value);
     if (amt <= 0) { toast('مبلغ را وارد کنید', 'error'); return; }
-    recordReceipt({ type: form.dataset.type, partyId: form.dataset.party, saleId: form.dataset.sale, purchaseId: form.dataset.purchase, amount: amt, method: methodSel.value, date: $('#pay-date').value || todayISO(), chequeDue: methodSel.value === 'چک' ? $('#pay-cheque-due').value : '', installmentNo: form.dataset.inst || '', note: $('#pay-note').value.trim() });
+    recordReceipt({ type: form.dataset.type, partyId: form.dataset.party, saleId: form.dataset.sale, purchaseId: form.dataset.purchase, amount: amt, method: methodSel.value, date: $('#pay-date').value || todayISO(), chequeDue: methodSel.value === 'چک' ? $('#pay-cheque-due').value : '', chequeNumber: methodSel.value === 'چک' ? ($('#pay-cheque-no') || {}).value.trim() : '', chequeOwner: methodSel.value === 'چک' ? ($('#pay-cheque-owner') || {}).value.trim() : '', installmentNo: form.dataset.inst || '', note: $('#pay-note').value.trim() });
     toast(form.dataset.type === 'customer' ? 'دریافت ثبت شد' : 'پرداخت ثبت شد');
     history.back();
   });
