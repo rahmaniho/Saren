@@ -47,7 +47,7 @@ function lsEl(type, x, y, w, h, extra) {
   return Object.assign(base, extra || {});
 }
 
-/* شش قالب آماده حرفه‌ای (Minimal Industrial) */
+/* دوازده قالب آماده حرفه‌ای: ۶ پایه + ۶ حرفه‌ای (فروشگاهی/قفسه/کشاورزی/انبارگردانی/ارسال/مینی‌مال) */
 function lsPresetTemplates() {
   const P = [];
   // ۱) مینیمال کالا — 50×30
@@ -119,6 +119,94 @@ function lsPresetTemplates() {
       lsEl('field', 2, 22, 56, 5, { field: 'production_date', fontSize: 10, align: 'right', prefix: 'تاریخ تولید: ' }),
       lsEl('field', 2, 27.5, 56, 5, { field: 'expiry_date', fontSize: 10, align: 'right', prefix: 'تاریخ انقضا: ' }),
       lsEl('field', 2, 33, 56, 5, { field: 'batch_number', fontSize: 10, align: 'right', prefix: 'بچ: ' }),
+    ],
+  });
+  // ۷) فروشگاهی حرفه‌ای — 60×40 (لوگو + دسته/واحد + قیمت درشت + بارکد)
+  P.push({
+    id: 'preset-pro-shop', builtin: true, key: 'pro-shop', name: 'فروشگاهی حرفه‌ای', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 60, heightMm: 40, gapMm: 2,
+    elements: [
+      lsEl('image', 2, 2, 11, 7, {}),
+      lsEl('field', 14, 2.8, 44, 5, { field: 'shop_name', fontSize: 10, bold: true, align: 'right' }),
+      lsEl('line', 2, 9.8, 56, 0.5, {}),
+      lsEl('field', 2, 11.2, 56, 6.5, { field: 'product_name', fontSize: 13, bold: true, align: 'right' }),
+      lsEl('field', 32, 18.2, 26, 4.5, { field: 'category', fontSize: 9, align: 'right', prefix: 'دسته: ' }),
+      lsEl('field', 2, 18.2, 28, 4.5, { field: 'unit', fontSize: 9, align: 'left', prefix: 'واحد: ' }),
+      lsEl('field', 2, 23.2, 56, 9, { field: 'price', fontSize: 20, bold: true, align: 'right' }),
+      lsEl('barcode', 14, 33.2, 32, 6, { symbology: 'CODE128', showValue: false, valueMode: 'code' }),
+    ],
+  });
+  // ۸) اتیک قفسه — قیمت بزرگ — 100×70
+  P.push({
+    id: 'preset-pro-shelfedge', builtin: true, key: 'pro-shelfedge', name: 'اتیک قفسه — قیمت بزرگ', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 100, heightMm: 70, gapMm: 3,
+    elements: [
+      lsEl('box', 1, 1, 98, 68, { z: 0, borderMm: 0.8 }),
+      lsEl('field', 4, 3.5, 92, 6, { field: 'shop_name', fontSize: 11, bold: true, align: 'center' }),
+      lsEl('line', 4, 10.5, 92, 0.5, {}),
+      lsEl('field', 4, 12.5, 92, 11, { field: 'product_name', fontSize: 18, bold: true, align: 'center' }),
+      lsEl('field', 4, 24.5, 92, 6, { field: 'category', fontSize: 11, align: 'center', prefix: 'دسته: ' }),
+      lsEl('field', 4, 31.5, 92, 15, { field: 'price', fontSize: 27, bold: true, align: 'center' }),
+      lsEl('barcode', 25, 49, 50, 13, { symbology: 'CODE128', showValue: true, valueMode: 'code' }),
+      lsEl('field', 4, 64, 92, 4.5, { field: 'sku', fontSize: 9, align: 'center', prefix: 'کد: ' }),
+    ],
+  });
+  // ۹) کشاورزی — کنترل انقضا — 70×50 (سموم، بذر و کود: بچ و انقضا برجسته)
+  P.push({
+    id: 'preset-pro-agro', builtin: true, key: 'pro-agro', name: 'کشاورزی — کنترل انقضا', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 70, heightMm: 50, gapMm: 3,
+    elements: [
+      lsEl('field', 2, 2, 66, 8, { field: 'product_name', fontSize: 15, bold: true, align: 'right' }),
+      lsEl('field', 2, 11, 34, 5.5, { field: 'expiry_date', fontSize: 11, bold: true, align: 'left', prefix: 'انقضا: ' }),
+      lsEl('field', 38, 11, 30, 5.5, { field: 'batch_number', fontSize: 10, align: 'right', prefix: 'بچ: ' }),
+      lsEl('line', 2, 17.5, 66, 0.5, {}),
+      lsEl('field', 2, 19.5, 66, 5, { field: 'brand_name', fontSize: 10, align: 'right', prefix: 'برند/تأمین‌کننده: ' }),
+      lsEl('field', 2, 25.5, 66, 5, { field: 'registration_no', fontSize: 10, align: 'right', prefix: 'شماره ثبت: ' }),
+      lsEl('field', 2, 31.5, 34, 5, { field: 'category', fontSize: 10, align: 'left', prefix: 'دسته: ' }),
+      lsEl('field', 38, 31.5, 30, 5, { field: 'weight', fontSize: 10, align: 'right', prefix: 'وزن: ' }),
+      lsEl('barcode', 15, 38.5, 40, 10, { symbology: 'CODE128', showValue: true, valueMode: 'code' }),
+    ],
+  });
+  // ۱۰) انبارگردانی و شمارش — 100×70 (موقعیت قفسه درشت + QR داده کامل)
+  P.push({
+    id: 'preset-pro-stockcount', builtin: true, key: 'pro-stockcount', name: 'انبارگردانی و شمارش', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 100, heightMm: 70, gapMm: 3,
+    elements: [
+      lsEl('box', 1, 1, 98, 68, { z: 0, borderMm: 0.6 }),
+      lsEl('field', 4, 4, 92, 8, { field: 'warehouse_name', fontSize: 15, bold: true, align: 'center', prefix: 'انبار: ' }),
+      lsEl('field', 4, 13, 92, 11, { field: 'shelf_location', fontSize: 19, bold: true, align: 'center', prefix: 'موقعیت: ' }),
+      lsEl('line', 4, 25.5, 92, 0.5, {}),
+      lsEl('field', 4, 27.5, 92, 8, { field: 'product_name', fontSize: 13, bold: true, align: 'center' }),
+      lsEl('field', 4, 36.5, 92, 6, { field: 'sku', fontSize: 11, align: 'center', prefix: 'کد کالا: ' }),
+      lsEl('field', 4, 43.5, 92, 7, { field: 'quantity', fontSize: 12, bold: true, align: 'center', prefix: 'موجودی دفتر: ' }),
+      lsEl('qr', 40, 53, 14, 14, { qrLevel: 'M', qrTemplate: '{{sku}}|{{product_name}}|{{quantity}}', valueMode: 'code' }),
+    ],
+  });
+  // ۱۱) ارسال و تحویل (پکینگ) — 100×150 (گیرنده درشت + کارتن/بچ/وزن + بارکد و QR)
+  P.push({
+    id: 'preset-pro-ship', builtin: true, key: 'pro-ship', name: 'ارسال و تحویل (پکینگ)', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 100, heightMm: 150, gapMm: 4,
+    elements: [
+      lsEl('field', 4, 4, 92, 8, { field: 'shop_name', fontSize: 14, bold: true, align: 'right' }),
+      lsEl('field', 4, 14, 92, 11, { field: 'receiver', fontSize: 19, bold: true, align: 'right', prefix: 'گیرنده: ' }),
+      lsEl('field', 4, 27, 92, 7, { field: 'sender', fontSize: 12, align: 'right', prefix: 'فرستنده: ' }),
+      lsEl('line', 4, 36, 92, 0.6, {}),
+      lsEl('field', 4, 39, 92, 9, { field: 'product_name', fontSize: 14, bold: true, align: 'right' }),
+      lsEl('field', 4, 49, 92, 6, { field: 'sku', fontSize: 11, align: 'right', prefix: 'کد کالا: ' }),
+      lsEl('field', 44, 57, 52, 10, { field: 'carton_number', fontSize: 17, bold: true, align: 'right', prefix: 'کارتن ' }),
+      lsEl('field', 2, 57, 40, 10, { field: 'total_cartons', fontSize: 17, bold: true, align: 'left', prefix: 'از ' }),
+      lsEl('field', 4, 69, 92, 7, { field: 'quantity_in_carton', fontSize: 12, align: 'right', prefix: 'تعداد در کارتن: ' }),
+      lsEl('field', 4, 78, 92, 7, { field: 'batch_number', fontSize: 12, align: 'right', prefix: 'بچ: ' }),
+      lsEl('field', 4, 87, 92, 7, { field: 'weight', fontSize: 12, align: 'right', prefix: 'وزن خالص: ' }),
+      lsEl('barcode', 15, 97, 70, 24, { symbology: 'CODE128', showValue: true, valueMode: 'code' }),
+      lsEl('qr', 40, 124, 20, 20, { qrLevel: 'M', qrTemplate: '{{sku}}|{{carton_number}}/{{total_cartons}}', valueMode: 'code' }),
+    ],
+  });
+  // ۱۲) مینی‌مال لوگو‌دار — 50×30 (جمع‌وجور برای رول‌های کوچک)
+  P.push({
+    id: 'preset-pro-mini', builtin: true, key: 'pro-mini', name: 'مینی‌مال لوگو‌دار', schemaVersion: LS_TEMPLATE_SCHEMA, widthMm: 50, heightMm: 30, gapMm: 2,
+    elements: [
+      lsEl('image', 2, 2, 9, 6, {}),
+      lsEl('field', 12, 2.8, 36, 4.5, { field: 'shop_name', fontSize: 9, bold: true, align: 'right' }),
+      lsEl('field', 2, 9, 46, 6, { field: 'product_name', fontSize: 12, bold: true, align: 'right' }),
+      lsEl('field', 2, 15.5, 27, 7, { field: 'price', fontSize: 14, bold: true, align: 'right' }),
+      lsEl('field', 30, 16.8, 18, 5, { field: 'sku', fontSize: 9, align: 'left', prefix: 'کد: ' }),
+      lsEl('barcode', 9, 23.5, 32, 5.5, { symbology: 'CODE128', showValue: false, valueMode: 'code' }),
     ],
   });
   return P;
