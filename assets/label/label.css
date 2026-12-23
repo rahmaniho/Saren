@@ -50,50 +50,94 @@
 .ls-tpl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- ویرایشگر ---------- */
-.lsd-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 14px 16px; margin-bottom: 14px; }
-.lsd-head .fld { margin: 0; }
-.lsd-dim .inp { width: 86px; }
-.lsd-head-btns { display: flex; gap: 8px; align-items: center; margin-inline-start: auto; }
-.lsd-autosave { align-self: center; }
-.lsd-body { display: grid; grid-template-columns: 210px minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
-.lsd-tools { display: flex; flex-direction: column; gap: 8px; padding: 14px; position: sticky; top: 12px; }
-.lsd-tools h4 { margin: 0 0 2px; font-size: 13.5px; }
-.lsd-hr { border: none; border-top: 1px solid var(--border, #ddd); margin: 4px 0; }
-.lsd-canvas-wrap { padding: 14px; }
-.lsd-canvas-scroll {
-  overflow: auto;
-  max-height: 72vh;
-  border: 1px solid var(--border, #ddd);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--text, #111) 3%, transparent);
-  padding: 16px;
-}
+/* ---------- محیط طراحی حرفه‌ای برچسب ---------- */
+.lsd-app { display: flex; flex-direction: column; height: min(82vh, 920px); min-height: 560px; border: 1px solid var(--border, #ddd); border-radius: 16px; overflow: hidden; background: var(--surface, #fff); box-shadow: var(--shadow, 0 10px 30px rgba(0,0,0,.08)); }
+.lsd-topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 8px 12px; border-bottom: 1px solid var(--border, #ddd); background: var(--surface2, #f6f7f6); }
+.lsd-name-inp { font: inherit; font-size: 15px; font-weight: 800; color: var(--text, #14532d); background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 5px 9px; width: 190px; max-width: 42vw; }
+.lsd-name-inp:hover { border-color: var(--border, #ddd); }
+.lsd-name-inp:focus { outline: none; border-color: #159B62; background: var(--surface, #fff); }
+.lsd-sep { width: 1px; height: 24px; background: var(--border, #ddd); flex: none; }
+.lsd-tb-fld { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted, #777); margin: 0; }
+.lsd-tb-fld.grow { flex: 1 1 170px; min-width: 140px; }
+.lsd-dim-inp { width: 62px; padding: 5px 6px; text-align: center; }
+.lsd-size-sel { width: 104px; padding: 5px 6px; }
+.lsd-sample-sel { flex: 1; min-width: 130px; padding: 5px 6px; }
+.lsd-topbar .icon-btn { width: 34px; height: 34px; }
+.lsd-topbar .icon-btn.is-disabled, .lsd-topbar .icon-btn:disabled { opacity: .35; pointer-events: none; }
+.lsd-zoomgrp { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted, #777); }
+.lsd-zoom-inp { width: 58px; padding: 5px 4px; text-align: center; }
+.lsd-tbtn { font: inherit; font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: 9px; border: 1px solid var(--border, #ddd); background: var(--surface, #fff); color: var(--muted, #666); cursor: pointer; }
+.lsd-tbtn.active { background: #159B62; border-color: #159B62; color: #fff; }
+.lsd-autosave { margin-inline-start: auto; white-space: nowrap; }
+.lsd-main { flex: 1; display: flex; min-height: 0; }
+.lsd-panel { overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+.lsd-panel h4 { margin: 0; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+.lsd-panel h4 .ic { width: 16px; height: 16px; color: #159B62; }
+.lsd-tools { width: 218px; flex: none; border-inline-end: 1px solid var(--border, #ddd); }
+.lsd-addgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.lsd-addbtn { font: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 11px; border: 1px solid var(--border, #ddd); background: var(--surface, #fff); color: var(--text, #14532d); font-size: 11.5px; font-weight: 700; cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
+.lsd-addbtn:hover { border-color: #159B62; background: rgba(21,155,98,.06); transform: translateY(-1px); }
+.lsd-addbtn .ic { width: 18px; height: 18px; }
+.lsd-addline { display: block; width: 26px; height: 3px; background: currentColor; border-radius: 2px; margin: 7px 0; }
+.lsd-addbox { display: block; width: 22px; height: 15px; border: 2px solid currentColor; border-radius: 2px; margin: 1px 0; }
+.lsd-hr { border: none; border-top: 1px solid var(--border, #ddd); margin: 3px 0; }
+.lsd-hint { line-height: 1.8; }
+.lsd-layers { display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 60px; }
+.lsd-layer { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 9px; cursor: pointer; font-size: 12.5px; border: 1px solid transparent; }
+.lsd-layer:hover { background: color-mix(in srgb, var(--text, #111) 5%, transparent); }
+.lsd-layer.selected { background: rgba(21,155,98,.12); border-color: rgba(21,155,98,.4); font-weight: 700; }
+.lsd-layer .ic { width: 15px; height: 15px; flex: none; color: var(--muted, #777); }
+.lsd-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lsd-layer-lock { color: #b45309; display: inline-flex; }
+.lsd-layer-lock .ic { width: 13px; height: 13px; color: #b45309; }
+.lsd-layer-btns { display: inline-flex; gap: 2px; flex: none; }
+.lsd-layer-btns button { font: inherit; font-size: 12px; line-height: 1; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border, #ddd); background: var(--surface, #fff); color: var(--muted, #666); cursor: pointer; padding: 0; }
+.lsd-layer-btns button:hover { color: #159B62; border-color: #159B62; }
+.lsd-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background-color: color-mix(in srgb, var(--text, #111) 4%, var(--surface, #fff)); background-image: radial-gradient(circle, rgba(15,23,42,.10) 1px, transparent 1.2px); background-size: 18px 18px; }
+.lsd-stage-scroll { flex: 1; overflow: auto; padding: 18px; }
+.lsd-stage-grid { display: grid; grid-template-columns: 22px auto; grid-template-rows: 22px auto; width: max-content; margin: 0 auto; }
+.lsd-ruler-corner { background: var(--surface2, #f0f0f0); border-bottom: 1px solid var(--border, #ddd); border-inline-end: 1px solid var(--border, #ddd); }
+.lsd-ruler-top { background-color: var(--surface2, #f0f0f0); border-bottom: 1px solid var(--border, #ddd); }
+.lsd-ruler-left { background-color: var(--surface2, #f0f0f0); border-inline-end: 1px solid var(--border, #ddd); }
 .lsd-sizer {
   position: relative;
-  margin: 0 auto;
   background-color: #fff;
-  background-image:
-    linear-gradient(to left, rgba(21,155,98,.13) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(21,155,98,.13) 1px, transparent 1px);
-  box-shadow: 0 6px 24px rgba(0,0,0,.18);
+  box-shadow: 0 10px 34px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.06);
 }
-.lsd-canvas { position: absolute; top: 0; right: 0; transform-origin: top right; }
+.lsd-canvas { position: absolute; top: 0; left: 0; transform-origin: top left; }
 .lsd-canvas .ls-label { box-shadow: none; }
 .lsd-canvas .ls-el { cursor: grab; }
 .lsd-canvas .ls-el:active { cursor: grabbing; }
 .lsd-canvas .ls-el.selected { outline: 1.5px solid #159B62; outline-offset: 0; }
 .lsd-canvas .ls-el.locked { outline: 1.5px dashed #b45309; cursor: not-allowed; }
 .ls-resize {
-  position: absolute; left: -1px; bottom: -1px; width: 11px; height: 11px;
-  background: #159B62; border: 1.5px solid #fff; border-radius: 3px 0 0 0;
+  position: absolute; left: -6px; bottom: -6px; width: 12px; height: 12px;
+  background: #159B62; border: 2px solid #fff; border-radius: 3px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
   cursor: nwse-resize; z-index: 5;
 }
-.lsd-scalebar { margin-top: 10px; font-size: 12px; color: var(--muted, #777); }
-.lsd-props { padding: 14px; position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.lsd-props { width: 292px; flex: none; border-inline-start: 1px solid var(--border, #ddd); }
 .lsd-props .fld { margin: 0; }
-.lsd-props-head { display: flex; align-items: center; justify-content: space-between; }
+.lsd-props-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lsd-props-type { font-size: 11px; font-weight: 700; color: #159B62; background: rgba(21,155,98,.1); border-radius: 999px; padding: 3px 10px; }
+.lsd-sec-title { font-size: 11px; font-weight: 800; color: var(--muted, #777); margin-top: 4px; padding-bottom: 3px; border-bottom: 1px dashed var(--border, #ddd); }
 .lsd-pos { grid-template-columns: 1fr 1fr; }
-.lsd-prop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.lsd-alignrow { display: flex; flex-wrap: wrap; gap: 5px; }
+.lsd-alignrow .btn { flex: 1 1 30%; padding-inline: 4px; }
+.lsd-prop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.lsd-statusbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; padding: 6px 12px; border-top: 1px solid var(--border, #ddd); background: var(--surface2, #f6f7f6); font-size: 11.5px; color: var(--muted, #777); }
+.lsd-statusbar #lsd-selinfo { font-weight: 700; color: var(--text, #14532d); }
+.lsd-status-hint { margin-inline-start: auto; }
+@media (max-width: 900px) {
+  .lsd-app { height: auto; min-height: 0; }
+  .lsd-main { flex-direction: column; }
+  .lsd-stage { order: -1; min-height: 360px; flex: none; }
+  .lsd-stage-scroll { max-height: 56vh; }
+  .lsd-tools, .lsd-props { width: 100%; border: none; border-top: 1px solid var(--border, #ddd); overflow: visible; }
+  .lsd-layers { max-height: 220px; overflow-y: auto; }
+  .lsd-name-inp { width: 150px; }
+}
+
 .icon-btn.active { color: #b45309; border-color: rgba(217,119,6,.5); }
 
 /* ---------- مرکز چاپ ---------- */
@@ -119,17 +163,6 @@
 .ls-prn-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .ls-h-controls { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 14px; }
 
-/* ---------- ریسپانسیو ---------- */
-@media (max-width: 1100px) {
-  .lsd-body { grid-template-columns: 180px minmax(0, 1fr); }
-  .lsd-props { grid-column: 1 / -1; position: static; }
-}
-@media (max-width: 720px) {
-  .lsd-body { grid-template-columns: 1fr; }
-  .lsd-tools { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .lsd-tools .fld { flex: 1 1 160px; }
-  .lsd-canvas-scroll { max-height: 60vh; }
-}
 
 /* ---------- چاپ برچسب (مرورگر/رول حرارتی) ---------- */
 @media print {

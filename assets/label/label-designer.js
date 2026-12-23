@@ -1,7 +1,8 @@
-/* ================= SAREN Label Studio — Designer =================
-   ویرایشگر WYSIWYG با مقیاس میلی‌متری: درگ، تغییر اندازه، قفل، کپی/حذف،
-   لایه‌بندی (z-order)، Undo/Redo، ذخیره خودکار در IndexedDB.
-   مختصات عناصر همیشه میلی‌متر است؛ مقیاس نمایش فقط لایه نمایش است. */
+/* ================= SAREN Label Studio — Designer (محیط طراحی حرفه‌ای) =================
+   محیط ویرایش WYSIWYG شبیه نرم‌افزارهای طراحی حرفه‌ای: نوار ابزار بالا (زوم،
+   undo/redo، چفت شبکه، ذخیره)، پنل ابزار و لایه‌ها، استیج با خط‌کش میلی‌متری،
+   پنل ویژگی‌های عنصر انتخاب‌شده و نوار وضعیت. مختصات عناصر همیشه میلی‌متر است؛
+   مقیاس نمایش فقط لایه نمایش است. ذخیره خودکار در IndexedDB. */
 
 function initLabelDesigner(rootEl, tplIn) {
   let tpl = lsCloneTemplate(tplIn);
@@ -19,64 +20,115 @@ function initLabelDesigner(rootEl, tplIn) {
     scale: 3.78,
     sampleProductId: '',
     saveTimer: null,
+    snap: true,
+    grid: true,
   };
   window.LSDesigner = ed; // دسترسی تست/دیباگ
 
-  const snap = (v) => Math.round(v * 2) / 2;
+  const snapStep = () => (ed.snap ? 0.5 : 0.1);
+  const snap = (v) => Math.round(v / snapStep()) * snapStep();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const byId = (id) => (tpl.elements || []).find((e) => e.id === id) || null;
   const sampleCtx = () => {
     const p = ed.sampleProductId ? findProduct(ed.sampleProductId) : null;
     return lsSampleCtx(p);
   };
+  const typeNames = { text: 'متن', field: 'فیلد کالا', barcode: 'بارکد', qr: 'QR Code', line: 'خط', box: 'کادر', image: 'تصویر' };
+  function elDisplayName(el) {
+    if (el.type === 'field') return lsFieldLabel(el.field);
+    if (el.type === 'text') return (el.text || 'متن').slice(0, 20) || 'متن';
+    return typeNames[el.type] || el.type;
+  }
 
   rootEl.innerHTML =
-    '<div class="lsd-head card">' +
-      '<label class="fld grow"><span>نام قالب</span><input id="lsd-name" class="inp" value="' + esc(tpl.name) + '"></label>' +
-      '<label class="fld"><span>اندازه آماده</span><select id="lsd-size" class="inp">' +
-        LS_SIZES.map((s) => '<option value="' + s[0] + 'x' + s[1] + '"' + (s[0] === tpl.widthMm && s[1] === tpl.heightMm ? ' selected' : '') + '>' + faNum(s[0]) + '×' + faNum(s[1]) + ' میلی‌متر</option>').join('') +
-        '<option value="custom">سفارشی…</option></select></label>' +
-      '<label class="fld lsd-dim"><span>عرض (mm)</span><input id="lsd-w" class="inp" type="number" min="10" max="300" step="1" value="' + tpl.widthMm + '"></label>' +
-      '<label class="fld lsd-dim"><span>ارتفاع (mm)</span><input id="lsd-h" class="inp" type="number" min="10" max="300" step="1" value="' + tpl.heightMm + '"></label>' +
-      '<label class="fld lsd-dim"><span>فاصله (mm)</span><input id="lsd-gap" class="inp" type="number" min="0" max="20" step="0.5" value="' + (tpl.gapMm || 2) + '"></label>' +
-      '<label class="fld grow"><span>پیش‌نمایش با کالا</span><select id="lsd-sample" class="inp"><option value="">نمونهٔ پیش‌فرض</option>' +
-        state.products.map((p) => '<option value="' + p.id + '">' + esc(p.name) + ' (' + esc(p.code) + ')</option>').join('') + '</select></label>' +
-      '<div class="lsd-head-btns">' +
+    '<div class="lsd-app">' +
+      /* ----- نوار ابزار بالا ----- */
+      '<div class="lsd-topbar">' +
+        '<input id="lsd-name" class="lsd-name-inp" value="' + esc(tpl.name) + '" title="نام قالب" aria-label="نام قالب">' +
+        '<span class="lsd-sep"></span>' +
+        '<label class="lsd-tb-fld"><span>اندازه</span><select id="lsd-size" class="inp lsd-size-sel">' +
+          LS_SIZES.map((s) => '<option value="' + s[0] + 'x' + s[1] + '"' + (s[0] === tpl.widthMm && s[1] === tpl.heightMm ? ' selected' : '') + '>' + faNum(s[0]) + '×' + faNum(s[1]) + '</option>').join('') +
+          '<option value="custom">سفارشی…</option></select></label>' +
+        '<label class="lsd-tb-fld"><span>عرض</span><input id="lsd-w" class="inp lsd-dim-inp" type="number" min="10" max="300" step="1" value="' + tpl.widthMm + '"></label>' +
+        '<label class="lsd-tb-fld"><span>ارتفاع</span><input id="lsd-h" class="inp lsd-dim-inp" type="number" min="10" max="300" step="1" value="' + tpl.heightMm + '"></label>' +
+        '<label class="lsd-tb-fld"><span>فاصله</span><input id="lsd-gap" class="inp lsd-dim-inp" type="number" min="0" max="20" step="0.5" value="' + (tpl.gapMm || 2) + '"></label>' +
+        '<span class="lsd-sep"></span>' +
         '<button type="button" class="icon-btn" id="lsd-undo" title="برگردان (Ctrl+Z)">' + icon('refresh') + '</button>' +
         '<button type="button" class="icon-btn" id="lsd-redo" title="ازنو (Ctrl+Y)">' + icon('check') + '</button>' +
+        '<span class="lsd-sep"></span>' +
+        '<div class="lsd-zoomgrp">' +
+          '<button type="button" class="icon-btn" id="lsd-zoomout" title="کوچک‌نمایی">−</button>' +
+          '<input id="lsd-zoompct" class="inp lsd-zoom-inp" type="number" min="20" max="400" step="5" value="100" dir="ltr" title="درصد بزرگ‌نمایی">%' +
+          '<button type="button" class="icon-btn" id="lsd-zoomin" title="بزرگ‌نمایی">+</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" id="lsd-fit" title="تناسب با صفحه">' + icon('eye') + ' تناسب</button>' +
+        '</div>' +
+        '<button type="button" class="lsd-tbtn active" id="lsd-snap" title="چفت‌شدن روی شبکه ۰٫۵ میلی‌متری">چفت شبکه</button>' +
+        '<button type="button" class="lsd-tbtn active" id="lsd-grid" title="نمایش شبکه بوم">شبکه</button>' +
+        '<span class="lsd-sep"></span>' +
+        '<label class="lsd-tb-fld grow"><span>نمایش با کالا</span><select id="lsd-sample" class="inp lsd-sample-sel"><option value="">نمونهٔ پیش‌فرض</option>' +
+          state.products.map((p) => '<option value="' + p.id + '"' + (p.id === ed.sampleProductId ? ' selected' : '') + '>' + esc(p.name) + ' (' + esc(p.code) + ')</option>').join('') + '</select></label>' +
+        '<span class="muted tiny lsd-autosave" id="lsd-autosave"></span>' +
         '<button type="button" class="btn btn-primary btn-sm" id="lsd-save">' + icon('save') + ' ذخیره قالب</button>' +
       '</div>' +
-      '<span class="muted tiny lsd-autosave" id="lsd-autosave"></span>' +
-    '</div>' +
-    '<div class="lsd-body">' +
-      '<div class="lsd-tools card">' +
-        '<h4>افزودن عنصر</h4>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="text">' + icon('plus') + ' متن</button>' +
-        '<label class="fld"><span>فیلد اطلاعات کالا</span><select id="lsd-fieldpick" class="inp">' + LS_FIELDS.map((f) => '<option value="' + f.key + '">' + f.label + '</option>').join('') + '</select></label>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="field">' + icon('plus') + ' فیلد کالا</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="barcode">' + icon('tag') + ' بارکد</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="qr">' + icon('grid') + ' QR Code</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="line">' + icon('plus') + ' خط</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="box">' + icon('plus') + ' کادر</button>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-add="image">' + icon('plus') + ' لوگوی فروشگاه</button>' +
-        '<hr class="lsd-hr">' +
-        '<button type="button" class="btn btn-ghost btn-sm" id="lsd-fit">' + icon('eye') + ' تناسب با صفحه</button>' +
-        '<p class="muted tiny">راهنما: برای جابه‌جایی عنصر را بکشید؛ برای تغییر اندازه دستگیرهٔ گوشه را بکشید. مقادیر دقیق میلی‌متری در پنل تنظیمات وارد می‌شود.</p>' +
+      /* ----- بدنه: پنل ابزار و لایه‌ها | استیج | پنل ویژگی‌ها ----- */
+      '<div class="lsd-main">' +
+        '<aside class="lsd-panel lsd-tools">' +
+          '<h4>' + icon('plus') + ' افزودن عنصر</h4>' +
+          '<div class="lsd-addgrid">' +
+            '<button type="button" class="lsd-addbtn" data-add="text">' + icon('doc') + '<span>متن</span></button>' +
+            '<button type="button" class="lsd-addbtn" data-add="barcode">' + icon('tag') + '<span>بارکد</span></button>' +
+            '<button type="button" class="lsd-addbtn" data-add="qr">' + icon('grid') + '<span>QR Code</span></button>' +
+            '<button type="button" class="lsd-addbtn" data-add="line"><span class="lsd-addline"></span><span>خط</span></button>' +
+            '<button type="button" class="lsd-addbtn" data-add="box"><span class="lsd-addbox"></span><span>کادر</span></button>' +
+            '<button type="button" class="lsd-addbtn" data-add="image">' + icon('eye') + '<span>لوگوی فروشگاه</span></button>' +
+          '</div>' +
+          '<label class="fld"><span>فیلد اطلاعات کالا</span><select id="lsd-fieldpick" class="inp">' + LS_FIELDS.map((f) => '<option value="' + f.key + '">' + f.label + '</option>').join('') + '</select></label>' +
+          '<button type="button" class="btn btn-ghost btn-sm wide-btn" data-add="field">' + icon('plus') + ' افزودن فیلد انتخاب‌شده</button>' +
+          '<hr class="lsd-hr">' +
+          '<h4>' + icon('layers') + ' لایه‌ها <small class="muted" id="lsd-layercount"></small></h4>' +
+          '<div class="lsd-layers" id="lsd-layers"></div>' +
+          '<p class="muted tiny lsd-hint">میانبرها: <b dir="ltr">Ctrl+Z/Y</b> برگردان/ازنو · <b dir="ltr">Ctrl+D</b> تکثیر · <b dir="ltr">Ctrl+S</b> ذخیره · جهت‌ها جابه‌جایی عنصر (با <b>Shift</b> پنج‌برابر) · <b dir="ltr">Delete</b> حذف</p>' +
+        '</aside>' +
+        '<section class="lsd-stage">' +
+          '<div class="lsd-stage-scroll" id="lsd-scroll">' +
+            '<div class="lsd-stage-grid">' +
+              '<div class="lsd-ruler-corner"></div>' +
+              '<div class="lsd-ruler-top" id="lsd-ruler-top"></div>' +
+              '<div class="lsd-ruler-left" id="lsd-ruler-left"></div>' +
+              '<div class="lsd-sizer" id="lsd-sizer"><div class="lsd-canvas" id="lsd-canvas"></div></div>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+        '<aside class="lsd-panel lsd-props" id="lsd-props"></aside>' +
       '</div>' +
-      '<div class="lsd-canvas-wrap card"><div class="lsd-canvas-scroll" id="lsd-scroll"><div class="lsd-sizer" id="lsd-sizer"><div class="lsd-canvas" id="lsd-canvas"></div></div></div>' +
-        '<div class="lsd-scalebar"><span id="lsd-sizelabel"></span></div></div>' +
-      '<div class="lsd-props card" id="lsd-props"><p class="muted small">عنصری انتخاب نشده است. روی هر عنصر روی بوم کلیک کنید تا تنظیماتش نمایش داده شود.</p></div>' +
+      /* ----- نوار وضعیت ----- */
+      '<div class="lsd-statusbar">' +
+        '<span id="lsd-cursor">مختصات بوم: —</span>' +
+        '<span id="lsd-selinfo">عنصری انتخاب نشده است</span>' +
+        '<span id="lsd-sizelabel"></span>' +
+        '<span id="lsd-count"></span>' +
+        '<span class="lsd-status-hint">برای جابه‌جایی عنصر را بکشید؛ برای تغییر اندازه دستگیرهٔ گوشه را بکشید؛ دوبارکلیک روی عنصر = ویرایش سریع</span>' +
+      '</div>' +
     '</div>';
 
   const $id = (s) => rootEl.querySelector(s);
   const canvasEl = $id('#lsd-canvas');
   const sizerEl = $id('#lsd-sizer');
   const propsEl = $id('#lsd-props');
+  const layersEl = $id('#lsd-layers');
+  const scrollEl = $id('#lsd-scroll');
 
+  const clampScale = () => { ed.scale = clamp(ed.scale, 0.8, 14); };
   function fitScale() {
-    const wrap = $id('#lsd-scroll');
-    const availW = Math.max(200, (wrap ? wrap.clientWidth : 600) - 32);
-    ed.scale = clamp(availW / tpl.widthMm, 1.2, 9);
+    const availW = Math.max(200, (scrollEl ? scrollEl.clientWidth : 600) - 90);
+    ed.scale = clamp(availW / tpl.widthMm, 0.8, 9);
+  }
+  function syncZoomUI() {
+    const pct = Math.round((ed.scale / LS_MM) * 100);
+    const inp = $id('#lsd-zoompct');
+    if (inp && document.activeElement !== inp) inp.value = pct;
+    const lb = $id('#lsd-sizelabel');
+    if (lb) lb.textContent = 'ابعاد بوم: ' + faNum(tpl.widthMm) + ' × ' + faNum(tpl.heightMm) + ' میلی‌متر — بزرگ‌نمایی ' + faNum(pct) + '٪';
   }
 
   function renderCanvas() {
@@ -84,13 +136,34 @@ function initLabelDesigner(rootEl, tplIn) {
     sizerEl.style.width = (tpl.widthMm * S) + 'px';
     sizerEl.style.height = (tpl.heightMm * S) + 'px';
     sizerEl.style.backgroundSize = (5 * S) + 'px ' + (5 * S) + 'px';
+    sizerEl.style.backgroundImage = ed.grid
+      ? 'linear-gradient(to left, rgba(21,155,98,.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(21,155,98,.13) 1px, transparent 1px)'
+      : 'none';
     canvasEl.style.width = tpl.widthMm + 'mm';
     canvasEl.style.height = tpl.heightMm + 'mm';
     canvasEl.style.transform = 'scale(' + (S / LS_MM) + ')';
     canvasEl.innerHTML = lsRenderElementsHTML(tpl, sampleCtx(), { designer: true, selectedId: ed.sel });
     lsDrawBarcodes(canvasEl);
-    const lb = $id('#lsd-sizelabel');
-    if (lb) lb.textContent = 'ابعاد بوم: ' + faNum(tpl.widthMm) + ' × ' + faNum(tpl.heightMm) + ' میلی‌متر — مقیاس نمایش ' + faNum(Math.round(S * 10) / 10) + 'px/mm';
+    const rt = $id('#lsd-ruler-top'); const rl = $id('#lsd-ruler-left');
+    if (rt) {
+      rt.style.width = (tpl.widthMm * S) + 'px';
+      rt.style.backgroundImage = 'linear-gradient(to right, rgba(15,23,42,.45) 1px, transparent 1px), linear-gradient(to right, rgba(15,23,42,.18) 1px, transparent 1px)';
+      rt.style.backgroundSize = (10 * S) + 'px 9px, ' + (5 * S) + 'px 5px';
+      rt.style.backgroundPosition = '0 100%, 0 100%';
+      rt.style.backgroundRepeat = 'repeat-x';
+    }
+    if (rl) {
+      rl.style.height = (tpl.heightMm * S) + 'px';
+      rl.style.backgroundImage = 'linear-gradient(to bottom, rgba(15,23,42,.45) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,.18) 1px, transparent 1px)';
+      rl.style.backgroundSize = '9px ' + (10 * S) + 'px, 5px ' + (5 * S) + 'px';
+      rl.style.backgroundPosition = '100% 0, 100% 0';
+      rl.style.backgroundRepeat = 'repeat-y';
+    }
+    syncZoomUI();
+    const cnt = $id('#lsd-count');
+    if (cnt) cnt.textContent = faNum((tpl.elements || []).length) + ' عنصر';
+    const lc = $id('#lsd-layercount');
+    if (lc) lc.textContent = ' (' + faNum((tpl.elements || []).length) + ')';
   }
 
   function snapshot() {
@@ -104,12 +177,26 @@ function initLabelDesigner(rootEl, tplIn) {
     const w = $id('#lsd-w'); if (w) w.value = tpl.widthMm;
     const hh = $id('#lsd-h'); if (hh) hh.value = tpl.heightMm;
     const gp = $id('#lsd-gap'); if (gp) gp.value = tpl.gapMm;
-    fitScale(); renderCanvas(); renderProps();
+    fitScale(); renderCanvas(); renderProps(); renderLayers(); syncHistBtns(); syncSelInfo();
+  }
+  function syncHistBtns() {
+    const u = $id('#lsd-undo'); const r = $id('#lsd-redo');
+    if (u) { u.disabled = !ed.undoStack.length; u.classList.toggle('is-disabled', !ed.undoStack.length); }
+    if (r) { r.disabled = !ed.redoStack.length; r.classList.toggle('is-disabled', !ed.redoStack.length); }
   }
   function pushHistory() {
     ed.undoStack.push(snapshot());
     if (ed.undoStack.length > 60) ed.undoStack.shift();
     ed.redoStack = [];
+    syncHistBtns();
+  }
+  async function saveNow(showToast) {
+    tpl.name = ($id('#lsd-name') || {}).value ? $id('#lsd-name').value.trim() : tpl.name;
+    if (!tpl.name) tpl.name = 'قالب بدون نام';
+    await LabelDB.templateSave(tpl);
+    const el = $id('#lsd-autosave');
+    if (el) el.textContent = 'ذخیره شد: ' + new Date().toLocaleTimeString('fa-IR');
+    if (showToast) toast('قالب «' + tpl.name + '» ذخیره شد');
   }
   function autosave() {
     clearTimeout(ed.saveTimer);
@@ -122,40 +209,135 @@ function initLabelDesigner(rootEl, tplIn) {
   function changed(pushHist) {
     if (pushHist) pushHistory();
     renderCanvas();
+    renderLayers();
     autosave();
+  }
+  function syncSelInfo() {
+    const el = ed.sel ? byId(ed.sel) : null;
+    const si = $id('#lsd-selinfo');
+    if (!si) return;
+    si.textContent = el
+      ? 'انتخاب‌شده: ' + elDisplayName(el) + ' — X:' + faNum(Math.round(el.x * 10) / 10) + ' Y:' + faNum(Math.round(el.y * 10) / 10) + ' ' + faNum(Math.round(el.w * 10) / 10) + '×' + faNum(Math.round(el.h * 10) / 10) + 'mm'
+      : 'عنصری انتخاب نشده است';
+  }
+
+  /* ---------- پنل لایه‌ها ---------- */
+  function layerOrder() {
+    return (tpl.elements || []).slice().sort((a, b) => ((b.z || 0) - (a.z || 0)) || String(a.id).localeCompare(String(b.id)));
+  }
+  function renderLayers() {
+    if (!layersEl) return;
+    const ord = layerOrder();
+    if (!ord.length) { layersEl.innerHTML = '<p class="muted tiny">هنوز عنصری نیست؛ از ابزارهای بالا عنصر اضافه کنید.</p>'; return; }
+    layersEl.innerHTML = ord.map((el) => {
+      const ic = el.type === 'barcode' ? 'tag' : el.type === 'qr' ? 'grid' : el.type === 'text' ? 'doc' : el.type === 'image' ? 'eye' : 'plus';
+      return '<div class="lsd-layer' + (el.id === ed.sel ? ' selected' : '') + '" data-layer-id="' + el.id + '">' +
+        icon(ic) +
+        '<span class="lsd-layer-name">' + esc(elDisplayName(el)) + '</span>' +
+        (el.locked ? '<span class="lsd-layer-lock" title="قفل است">' + icon('lock') + '</span>' : '') +
+        '<span class="lsd-layer-btns">' +
+          '<button type="button" data-layer-up="' + el.id + '" title="لایه جلوتر">↑</button>' +
+          '<button type="button" data-layer-down="' + el.id + '" title="لایه عقب‌تر">↓</button>' +
+        '</span></div>';
+    }).join('');
+    layersEl.querySelectorAll('[data-layer-id]').forEach((row) => {
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('[data-layer-up],[data-layer-down]')) return;
+        ed.sel = row.dataset.layerId;
+        renderCanvas(); renderProps(); renderLayers(); syncSelInfo();
+      });
+    });
+    const move = (id, dir) => {
+      const o = layerOrder();
+      const i = o.findIndex((x) => x.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= o.length) return;
+      pushHistory();
+      const ta = o[i].z || 0;
+      o[i].z = o[j].z || 0;
+      o[j].z = ta;
+      changed(false);
+    };
+    layersEl.querySelectorAll('[data-layer-up]').forEach((b) => b.addEventListener('click', () => move(b.dataset.layerUp, -1)));
+    layersEl.querySelectorAll('[data-layer-down]').forEach((b) => b.addEventListener('click', () => move(b.dataset.layerDown, 1)));
   }
 
   /* ---------- پنل تنظیمات عنصر انتخاب‌شده ---------- */
   function numRow(label, prop, val, step) {
     return '<label class="fld"><span>' + label + '</span><input class="inp lsd-prop" type="number" step="' + (step || 0.5) + '" data-prop="' + prop + '" value="' + val + '"></label>';
   }
+  function duplicateSelected() {
+    const el = ed.sel ? byId(ed.sel) : null;
+    if (!el) return false;
+    pushHistory();
+    const c = JSON.parse(JSON.stringify(el));
+    c.id = 'el' + (++_lsElSeq) + Date.now().toString(36);
+    c.x = snap(clamp(c.x + 2, 0, Math.max(0, tpl.widthMm - c.w)));
+    c.y = snap(clamp(c.y + 2, 0, Math.max(0, tpl.heightMm - c.h)));
+    c.locked = false;
+    c.z = Math.max(0, ...(tpl.elements || []).map((e) => e.z || 0)) + 1;
+    tpl.elements.push(c);
+    ed.sel = c.id;
+    changed(false); renderProps(); syncSelInfo();
+    return true;
+  }
+  function deleteSelected() {
+    if (!ed.sel) return false;
+    pushHistory();
+    tpl.elements = tpl.elements.filter((x) => x.id !== ed.sel);
+    ed.sel = null;
+    changed(false); renderProps(); syncSelInfo();
+    return true;
+  }
+  function alignSelected(mode) {
+    const el = byId(ed.sel);
+    if (!el || el.locked) return;
+    pushHistory();
+    if (mode === 'right') el.x = snap(tpl.widthMm - el.w);
+    else if (mode === 'center') el.x = snap((tpl.widthMm - el.w) / 2);
+    else if (mode === 'left') el.x = 0;
+    else if (mode === 'top') el.y = 0;
+    else if (mode === 'middle') el.y = snap((tpl.heightMm - el.h) / 2);
+    else if (mode === 'bottom') el.y = snap(tpl.heightMm - el.h);
+    changed(false); renderProps(); syncSelInfo();
+  }
   function renderProps() {
     const el = ed.sel ? byId(ed.sel) : null;
     if (!el) {
-      propsEl.innerHTML = '<p class="muted small">عنصری انتخاب نشده است. روی هر عنصر روی بوم کلیک کنید تا تنظیماتش نمایش داده شود.</p>';
+      propsEl.innerHTML = '<h4>' + icon('sliders') + ' تنظیمات عنصر</h4><p class="muted small">عنصری انتخاب نشده است. روی هر عنصر روی بوم یا در فهرست لایه‌ها کلیک کنید تا تنظیماتش نمایش داده شود.</p>';
       return;
     }
-    const typeNames = { text: 'متن', field: 'فیلد کالا', barcode: 'بارکد', qr: 'QR Code', line: 'خط', box: 'کادر', image: 'تصویر' };
-    let h = '<div class="lsd-props-head"><strong>' + (typeNames[el.type] || el.type) + '</strong>' +
-      '<button type="button" class="icon-btn' + (el.locked ? ' active' : '') + '" id="lsd-lock" title="قفل/بازکردن عنصر">' + icon(el.locked ? 'lock' : 'eye') + '</button></div>';
+    let h = '<div class="lsd-props-head"><h4>' + icon('sliders') + ' تنظیمات عنصر</h4>' +
+      '<span class="lsd-props-type">' + esc(typeNames[el.type] || el.type) + '</span></div>';
+    h += '<div class="lsd-sec-title">موقعیت و اندازه (mm)</div>';
     if (el.type !== 'line') {
       h += '<div class="form-grid lsd-pos">' +
-        numRow('X (mm)', 'x', el.x) + numRow('Y (mm)', 'y', el.y) +
-        numRow('عرض (mm)', 'w', el.w) +
-        (el.type === 'box' ? '' : numRow('ارتفاع (mm)', 'h', el.h)) +
+        numRow('X', 'x', el.x) + numRow('Y', 'y', el.y) +
+        numRow('عرض', 'w', el.w) +
+        (el.type === 'box' ? '' : numRow('ارتفاع', 'h', el.h)) +
         '</div>';
     } else {
-      h += '<div class="form-grid lsd-pos">' + numRow('X (mm)', 'x', el.x) + numRow('Y (mm)', 'y', el.y) + numRow('طول (mm)', 'w', el.w) + numRow('ضخامت (mm)', 'h', el.h, 0.25) + '</div>';
+      h += '<div class="form-grid lsd-pos">' + numRow('X', 'x', el.x) + numRow('Y', 'y', el.y) + numRow('طول', 'w', el.w) + numRow('ضخامت', 'h', el.h, 0.25) + '</div>';
     }
+    h += '<div class="lsd-sec-title">تراز نسبت به برچسب</div><div class="lsd-alignrow">' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="right">راست</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="center">وسط</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="left">چپ</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="top">بالا</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="middle">میانه</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-align="bottom">پایین</button></div>';
     if (el.type === 'text') {
-      h += '<label class="fld"><span>متن</span><input class="inp lsd-prop" type="text" data-prop="text" value="' + esc(el.text || '') + '"></label>';
+      h += '<div class="lsd-sec-title">متن</div>';
+      h += '<label class="fld"><span>متن نمایشی</span><input class="inp lsd-prop" type="text" data-prop="text" value="' + esc(el.text || '') + '"></label>';
     }
     if (el.type === 'field') {
+      h += '<div class="lsd-sec-title">منبع داده</div>';
       h += '<label class="fld"><span>فیلد داده</span><select class="inp lsd-prop" data-prop="field">' +
         LS_FIELDS.map((f) => '<option value="' + f.key + '"' + (f.key === el.field ? ' selected' : '') + '>' + f.label + '</option>').join('') + '</select></label>';
       h += '<label class="fld"><span>پیشوند (مثلاً «موجودی:»)</span><input class="inp lsd-prop" type="text" data-prop="prefix" value="' + esc(el.prefix || '') + '"></label>';
     }
     if (el.type === 'text' || el.type === 'field') {
+      h += '<div class="lsd-sec-title">قلم و تراز متن</div>';
       h += '<div class="form-grid lsd-pos">' +
         numRow('فونت (pt)', 'fontSize', el.fontSize || 10, 0.5) +
         '<label class="fld"><span>تراز</span><select class="inp lsd-prop" data-prop="align">' +
@@ -163,6 +345,7 @@ function initLabelDesigner(rootEl, tplIn) {
       h += '<label class="check-row"><input type="checkbox" class="lsd-prop" data-prop="bold"' + (el.bold ? ' checked' : '') + '> پررنگ (Bold)</label>';
     }
     if (el.type === 'barcode') {
+      h += '<div class="lsd-sec-title">بارکد</div>';
       h += '<label class="fld"><span>نوع بارکد</span><select class="inp lsd-prop" data-prop="symbology">' +
         LS_SYMBOLOGIES.map((s) => '<option value="' + s + '"' + ((el.symbology || 'CODE128') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>';
       h += '<label class="fld"><span>مقدار</span><select class="inp lsd-prop" data-prop="valueMode">' +
@@ -171,17 +354,20 @@ function initLabelDesigner(rootEl, tplIn) {
       h += '<label class="check-row"><input type="checkbox" class="lsd-prop" data-prop="showValue"' + (el.showValue === false ? '' : ' checked') + '> نمایش شماره زیر بارکد</label>';
     }
     if (el.type === 'qr') {
+      h += '<div class="lsd-sec-title">QR Code</div>';
       h += '<label class="fld"><span>سطح تصحیح خطا</span><select class="inp lsd-prop" data-prop="qrLevel">' +
         LS_QR_LEVELS.map((s) => '<option value="' + s + '"' + ((el.qrLevel || 'M') === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>';
       h += '<label class="fld"><span>قالب محتوا</span><input class="inp lsd-prop" type="text" dir="ltr" data-prop="qrTemplate" value="' + esc(el.qrTemplate || '{{sku}}') + '"><small class="hint">توکن‌ها: ' + LS_FIELDS.map((f) => '{{' + f.key + '}}').join('، ') + ' و {{barcode}}</small></label>';
     }
     if (el.type === 'box') {
+      h += '<div class="lsd-sec-title">کادر</div>';
       h += numRow('ضخامت قاب (mm)', 'borderMm', el.borderMm || 0.5, 0.25);
     }
     if (el.type === 'field' || el.type === 'barcode' || el.type === 'qr') {
       h += '<label class="check-row"><input type="checkbox" class="lsd-prop" data-prop="hideIfEmpty"' + (el.hideIfEmpty === false ? '' : ' checked') + '> اگر داده نبود، عنصر چاپ نشود</label>';
     }
-    h += '<div class="lsd-prop-actions">' +
+    h += '<label class="check-row"><input type="checkbox" class="lsd-prop" data-prop="locked"' + (el.locked ? ' checked' : '') + '> قفل عنصر (جابه‌جایی ممنوع)</label>';
+    h += '<div class="lsd-sec-title">عملیات</div><div class="lsd-prop-actions">' +
       '<button type="button" class="btn btn-ghost btn-sm" id="lsd-dup">' + icon('plus') + ' تکثیر</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="lsd-front">لایه جلو</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" id="lsd-back">لایه عقب</button>' +
@@ -197,34 +383,19 @@ function initLabelDesigner(rootEl, tplIn) {
         else el[prop] = inp.value;
         if (prop === 'x' || prop === 'y') { el.x = clamp(el.x, 0, tpl.widthMm); el.y = clamp(el.y, 0, tpl.heightMm); }
         renderCanvas();
+        renderLayers();
+        syncSelInfo();
         autosave();
-        if (hist) pushHistory();
       };
       inp.addEventListener('input', () => apply());
       inp.addEventListener('change', () => { inp._histPushed = false; });
     });
+    propsEl.querySelectorAll('[data-align]').forEach((b) => b.addEventListener('click', () => alignSelected(b.dataset.align)));
     const q = (s) => propsEl.querySelector(s);
-    const lockBtn = q('#lsd-lock');
-    if (lockBtn) lockBtn.addEventListener('click', () => { pushHistory(); el.locked = !el.locked; changed(false); renderProps(); });
     const dup = q('#lsd-dup');
-    if (dup) dup.addEventListener('click', () => {
-      pushHistory();
-      const c = lsCloneTemplate(el);
-      c.id = 'el' + (++_lsElSeq) + Date.now().toString(36);
-      c.x = snap(c.x + 2); c.y = snap(c.y + 2); c.locked = false;
-      const maxZ = Math.max(0, ...(tpl.elements || []).map((e) => e.z || 0));
-      c.z = maxZ + 1;
-      tpl.elements.push(c);
-      ed.sel = c.id;
-      changed(false); renderProps();
-    });
+    if (dup) dup.addEventListener('click', duplicateSelected);
     const del = q('#lsd-del');
-    if (del) del.addEventListener('click', () => {
-      pushHistory();
-      tpl.elements = tpl.elements.filter((e) => e.id !== el.id);
-      ed.sel = null;
-      changed(false); renderProps();
-    });
+    if (del) del.addEventListener('click', deleteSelected);
     const front = q('#lsd-front');
     if (front) front.addEventListener('click', () => { pushHistory(); el.z = Math.max(0, ...(tpl.elements || []).map((e) => e.z || 0)) + 1; changed(false); });
     const back = q('#lsd-back');
@@ -233,6 +404,19 @@ function initLabelDesigner(rootEl, tplIn) {
 
   /* ---------- درگ و تغییر اندازه ---------- */
   let drag = null;
+  function cursorMm(e) {
+    const r = canvasEl.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return {
+      x: clamp(((e.clientX - r.left) / r.width) * tpl.widthMm, 0, tpl.widthMm),
+      y: clamp(((e.clientY - r.top) / r.height) * tpl.heightMm, 0, tpl.heightMm),
+    };
+  }
+  canvasEl.addEventListener('pointermove', (e) => {
+    const p = cursorMm(e);
+    const c = $id('#lsd-cursor');
+    if (p && c) c.textContent = 'مختصات بوم: X ' + faNum(Math.round(p.x * 10) / 10) + ' · Y ' + faNum(Math.round(p.y * 10) / 10) + ' mm';
+  });
   canvasEl.addEventListener('pointerdown', (e) => {
     const resEl = e.target.closest('[data-resize]');
     const elEl = e.target.closest('[data-el-id]');
@@ -248,18 +432,25 @@ function initLabelDesigner(rootEl, tplIn) {
       const el = byId(elEl.dataset.elId);
       if (!el) return;
       ed.sel = el.id;
-      renderCanvas(); renderProps();
+      renderCanvas(); renderProps(); renderLayers(); syncSelInfo();
       if (!el.locked) {
         drag = { mode: 'move', id: el.id, sx: e.clientX, sy: e.clientY, ox: el.x, oy: el.y, moved: false, preSnap: snapshot() };
         e.preventDefault();
       }
     } else {
       ed.sel = null;
-      renderCanvas(); renderProps();
+      renderCanvas(); renderProps(); renderLayers(); syncSelInfo();
     }
+  });
+  canvasEl.addEventListener('dblclick', (e) => {
+    const elEl = e.target.closest('[data-el-id]');
+    if (!elEl) return;
+    const inp = propsEl.querySelector('input[data-prop="text"], input[data-prop="x"]');
+    if (inp) { inp.focus(); inp.select(); }
   });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    if (!rootEl.isConnected) { drag = null; return; }
     const el = byId(drag.id);
     if (!el) { drag = null; return; }
     const dxMm = (e.clientX - drag.sx) / ed.scale;
@@ -273,7 +464,7 @@ function initLabelDesigner(rootEl, tplIn) {
       el.h = snap(clamp(drag.sh + dyMm, 1, Math.max(1, tpl.heightMm - el.y)));
     }
     renderCanvas();
-    // به‌روز نگه‌داشتن ورودی‌های موقعیت
+    syncSelInfo();
     propsEl.querySelectorAll('.lsd-prop').forEach((inp) => {
       const p = inp.dataset.prop;
       if (p === 'x' || p === 'y' || p === 'w' || p === 'h') inp.value = el[p];
@@ -284,6 +475,7 @@ function initLabelDesigner(rootEl, tplIn) {
       ed.undoStack.push(drag.preSnap);
       if (ed.undoStack.length > 60) ed.undoStack.shift();
       ed.redoStack = [];
+      syncHistBtns();
       autosave();
     }
     drag = null;
@@ -310,11 +502,33 @@ function initLabelDesigner(rootEl, tplIn) {
     if (!el) return;
     tpl.elements.push(el);
     ed.sel = el.id;
-    changed(false); renderProps();
+    changed(false); renderProps(); syncSelInfo();
   }
   rootEl.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => addElement(b.dataset.add)));
 
-  /* ---------- هدر: نام/ابعاد/ذخیره/undo ---------- */
+  /* ---------- نوار ابزار: زوم/چفت/شبکه/ذخیره ---------- */
+  const setScale = (v) => { ed.scale = clamp(v, 0.8, 14); renderCanvas(); };
+  $id('#lsd-zoomin').addEventListener('click', () => setScale(ed.scale * 1.25));
+  $id('#lsd-zoomout').addEventListener('click', () => setScale(ed.scale / 1.25));
+  $id('#lsd-fit').addEventListener('click', () => { fitScale(); renderCanvas(); });
+  $id('#lsd-zoompct').addEventListener('change', (e) => {
+    const v = parseFloat(e.target.value);
+    if (v > 0) setScale((v / 100) * LS_MM);
+  });
+  $id('#lsd-snap').addEventListener('click', (e) => {
+    ed.snap = !ed.snap;
+    e.currentTarget.classList.toggle('active', ed.snap);
+    toast(ed.snap ? 'چفت شبکه ۰٫۵ میلی‌متری فعال شد' : 'چفت شبکه خاموش شد (دقت ۰٫۱ میلی‌متر)');
+  });
+  $id('#lsd-grid').addEventListener('click', (e) => {
+    ed.grid = !ed.grid;
+    e.currentTarget.classList.toggle('active', ed.grid);
+    renderCanvas();
+  });
+  $id('#lsd-save').addEventListener('click', () => saveNow(true));
+  $id('#lsd-sample').addEventListener('change', (e) => { ed.sampleProductId = e.target.value; renderCanvas(); });
+
+  /* ---------- هدر سند: نام/ابعاد ---------- */
   $id('#lsd-name').addEventListener('input', (e) => {
     if (!e.target._histPushed) { pushHistory(); e.target._histPushed = true; }
     tpl.name = e.target.value; autosave();
@@ -338,31 +552,50 @@ function initLabelDesigner(rootEl, tplIn) {
     });
     $id(sel).addEventListener('change', (e) => { e.target._histPushed = false; });
   });
-  $id('#lsd-sample').addEventListener('change', (e) => { ed.sampleProductId = e.target.value; renderCanvas(); });
-  $id('#lsd-fit').addEventListener('click', () => { fitScale(); renderCanvas(); });
-  $id('#lsd-save').addEventListener('click', async () => {
-    tpl.name = $id('#lsd-name').value.trim() || 'قالب بدون نام';
-    await LabelDB.templateSave(tpl);
-    toast('قالب «' + tpl.name + '» ذخیره شد');
-  });
+
+  /* ---------- Undo/Redo و میانبرهای محیط ---------- */
   const doUndo = () => { if (!ed.undoStack.length) return; ed.redoStack.push(snapshot()); restore(ed.undoStack.pop()); autosave(); };
   const doRedo = () => { if (!ed.redoStack.length) return; ed.undoStack.push(snapshot()); restore(ed.redoStack.pop()); autosave(); };
   $id('#lsd-undo').addEventListener('click', doUndo);
   $id('#lsd-redo').addEventListener('click', doRedo);
-  rootEl.addEventListener('keydown', (e) => {
-    const tag = (e.target.tagName || '').toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
-    else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); doRedo(); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && tag !== 'input' && tag !== 'textarea' && tag !== 'select' && ed.sel) {
-      pushHistory();
-      tpl.elements = tpl.elements.filter((x) => x.id !== ed.sel);
-      ed.sel = null;
-      changed(false); renderProps();
+  const inField = (e) => {
+    const t = e.target;
+    return !!(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable));
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!rootEl.isConnected) return;
+    if (e.target !== document.body && !rootEl.contains(e.target)) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault(); e.stopPropagation();
+      saveNow(true);
+      return;
     }
-  });
+    if (inField(e)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
+    else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); doRedo(); }
+    else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && ed.sel) { e.preventDefault(); deleteSelected(); }
+    else if (e.key === 'Escape' && ed.sel) { ed.sel = null; renderCanvas(); renderProps(); renderLayers(); syncSelInfo(); }
+    else if (ed.sel && e.key.indexOf('Arrow') === 0) {
+      const step = (ed.snap ? 0.5 : 0.1) * (e.shiftKey ? 10 : 1);
+      const el = byId(ed.sel);
+      if (!el || el.locked) return;
+      e.preventDefault();
+      pushHistory();
+      if (e.key === 'ArrowLeft') el.x = snap(clamp(el.x - step, 0, Math.max(0, tpl.widthMm - el.w)));
+      else if (e.key === 'ArrowRight') el.x = snap(clamp(el.x + step, 0, Math.max(0, tpl.widthMm - el.w)));
+      else if (e.key === 'ArrowUp') el.y = snap(clamp(el.y - step, 0, Math.max(0, tpl.heightMm - el.h)));
+      else if (e.key === 'ArrowDown') el.y = snap(clamp(el.y + step, 0, Math.max(0, tpl.heightMm - el.h)));
+      changed(false); renderProps(); syncSelInfo();
+    }
+  }, true);
 
   fitScale();
   renderCanvas();
   renderProps();
+  renderLayers();
+  syncHistBtns();
+  syncSelInfo();
   return ed;
 }
