@@ -232,6 +232,23 @@ async function pdfInfo(page, sizeCss, marginMm) {
   ok('purchase print: shop shown as buyer side', pur.text.indexOf('شرکت پخش نهاده‌های کشاورزی سارن') >= 0, pur.text.slice(0, 120));
   ok('purchase print: title is رسید خرید', pur.title.indexOf('خرید') >= 0, pur.title);
 
+  // --- استقلال قالب چاپ از تم برنامه: زیر Apple White هم رنگ سازمانی فاکتور ثابت می‌ماند ---
+  await page.evaluate(() => { state.appearance.theme = 'apple-white'; saveState(); });
+  await nav(page, '#/dashboard');
+  await nav(page, '#/sales/' + ids.sale3Id + '/print');
+  const indep = await page.evaluate(() => {
+    applyTheme();
+    const sheet = document.querySelector('#invpMount .invp-sheet');
+    const pill = document.querySelector('.invp-title-pill');
+    return {
+      theme: document.documentElement.dataset.theme,
+      ip: sheet ? getComputedStyle(sheet).getPropertyValue('--ip').trim() : '',
+      pillBg: pill ? getComputedStyle(pill).backgroundColor : '',
+    };
+  });
+  console.log('print under apple-white:', JSON.stringify(indep));
+  ok('print independent of app theme (apple-white active, invoice colors unchanged)', indep.theme === 'apple-white' && indep.ip === '#153F32' && indep.pillBg === 'rgb(21, 63, 50)', JSON.stringify(indep));
+
   console.log('\nPAGE ERRORS:', pageErrors.length ? pageErrors.join(' | ') : 'none');
   ok('zero page errors', pageErrors.length === 0);
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

@@ -81,6 +81,18 @@
   --shadow-lg: 14px 14px 30px rgba(163, 177, 198, .5), -14px -14px 30px rgba(255, 255, 255, .95);
   color-scheme: light;
 }
+/* تم سفید اپل (Apple White Neumorphism) — فقط روشن، بدون حالت تیره */
+[data-theme="apple-white"] {
+  --bg: #EEF2F9; --surface: #F8FAFF; --surface2: #E9EFF8; --surface-2: #E9EFF8;
+  --text: #17243A; --text-2: #42536B; --muted: #64748B;
+  --border: #DFE6F0; --primary: #159B62; --primary2: #1BB473; --primary-dark: #0C7A4C;
+  --accent: #F5A33A; --danger: #E5484D; --warn: #C47F17; --success: #159B62;
+  --cat-fertilizer: #159B62; --cat-pesticide: #F5A33A; --cat-seed: #3995F5;
+  --radius: 20px; --radius-sm: 14px;
+  --shadow: 10px 10px 24px rgba(163, 177, 205, .38), -10px -10px 24px rgba(255, 255, 255, .85);
+  --shadow-lg: 18px 18px 40px rgba(163, 177, 205, .42), -18px -18px 40px rgba(255, 255, 255, .9);
+  color-scheme: light;
+}
 /* تم تیره لوکس (زغال + طلا) */
 [data-theme="dark-premium"] {
   --bg: #0A0A0C; --surface: #151518; --surface2: #1E1E22; --surface-2: #1E1E22;
@@ -1642,6 +1654,66 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 [data-theme="neumorphism"] #sidebar .side-nav a.active, [data-theme="neumorphism"] #sidebar .nav-acc-toggle.active { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
 [data-theme="swiss-modern"] #sidebar .side-nav a.active, [data-theme="swiss-modern"] #sidebar .nav-acc-toggle.active { background: #FFFFFF; color: #111111; }
 [data-theme="botanical"] #sidebar .side-nav a.active, [data-theme="botanical"] #sidebar .nav-acc-toggle.active { background: linear-gradient(120deg, #6B9080, #52796F); }
+
+/* ===== تم سفید اپل: سایدبار سفید نئومورفیک + لهجه‌های نرم ===== */
+[data-theme="apple-white"] #sidebar { background: linear-gradient(180deg, rgba(255, 255, 255, .94), rgba(240, 244, 250, .94)); box-shadow: -8px 0 28px rgba(163, 177, 205, .22); }
+[data-theme="apple-white"] #sidebar .side-brand-tx strong { color: var(--text); }
+[data-theme="apple-white"] #sidebar .side-brand-tx small { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .side-brand { border-bottom-color: var(--border); }
+[data-theme="apple-white"] #sidebar .nav-label { color: #8CA0B8; }
+[data-theme="apple-white"] #sidebar .nav-label::after { background: linear-gradient(to left, var(--border), transparent); }
+[data-theme="apple-white"] #sidebar .side-nav a { color: var(--text-2); }
+[data-theme="apple-white"] #sidebar .side-nav a .ic { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .side-nav a:hover { background: rgba(21, 155, 98, .08); }
+[data-theme="apple-white"] #sidebar .side-nav a:hover .ic { color: var(--primary); }
+[data-theme="apple-white"] #sidebar .side-nav a.active, [data-theme="apple-white"] #sidebar .nav-acc-toggle.active { background: #E9EFF8; color: var(--primary-dark); box-shadow: inset 3px 3px 8px rgba(163, 177, 205, .35), inset -3px -3px 8px rgba(255, 255, 255, .9); }
+[data-theme="apple-white"] #sidebar .side-nav a.active .ic, [data-theme="apple-white"] #sidebar .nav-acc-toggle.active .ic { color: var(--primary); }
+[data-theme="apple-white"] #sidebar .nav-acc-toggle { color: var(--text-2); }
+[data-theme="apple-white"] #sidebar .nav-acc-toggle .ic:first-child { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .nav-acc-toggle:hover { background: rgba(21, 155, 98, .08); }
+[data-theme="apple-white"] #sidebar .nav-acc-toggle:hover .ic:first-child { color: var(--primary); }
+[data-theme="apple-white"] #sidebar .nav-acc-sub a { color: var(--text-2); }
+[data-theme="apple-white"] #sidebar .nav-acc-sub a.active { background: #DDF5E8; color: var(--primary-dark); }
+[data-theme="apple-white"] #sidebar .menu-search { background: #FFFFFF; border-color: var(--border); box-shadow: inset 3px 3px 8px rgba(163, 177, 205, .18), inset -3px -3px 8px rgba(255, 255, 255, .8); }
+[data-theme="apple-white"] #sidebar .menu-search input { color: var(--text); }
+[data-theme="apple-white"] #sidebar .menu-search input::placeholder { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .menu-search .ic { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .menu-kbd { background: #EEF2F9; border-color: var(--border); color: var(--muted); }
+[data-theme="apple-white"] #sidebar .side-logout { color: #D64545; border-color: rgba(229, 72, 77, .35); background: rgba(229, 72, 77, .07); }
+[data-theme="apple-white"] #sidebar .side-logout:hover { background: rgba(229, 72, 77, .13); }
+[data-theme="apple-white"] #sidebar .side-logout.side-install { color: var(--primary-dark); border-color: rgba(21, 155, 98, .35); background: rgba(21, 155, 98, .07); }
+[data-theme="apple-white"] #sidebar .side-logout.side-install:hover { background: rgba(21, 155, 98, .13); }
+[data-theme="apple-white"] #sidebar .side-user { background: rgba(255, 255, 255, .65); border-color: var(--border); color: var(--text); }
+[data-theme="apple-white"] #sidebar .side-user-tx small { color: var(--muted); }
+[data-theme="apple-white"] #sidebar .side-user:hover { background: rgba(255, 255, 255, .92); }
+[data-theme="apple-white"] #sidebar .side-collapse-fab { background: #FFFFFF; color: var(--primary-dark); border-color: var(--border); box-shadow: 5px 5px 14px rgba(163, 177, 205, .35), -5px -5px 14px rgba(255, 255, 255, .9); }
+[data-theme="apple-white"] #sidebar .nav-dot { box-shadow: 0 0 0 2px #F8FAFF; }
+/* لهجه‌های نرم کامپوننت‌ها در تم سفید اپل */
+[data-theme="apple-white"] .inp { box-shadow: inset 3px 3px 8px rgba(163, 177, 205, .22), inset -3px -3px 8px rgba(255, 255, 255, .75); }
+[data-theme="apple-white"] .inp:focus { box-shadow: inset 3px 3px 8px rgba(163, 177, 205, .16), 0 0 0 3px color-mix(in srgb, var(--primary2) 22%, transparent); }
+[data-theme="apple-white"] .chip.active, [data-theme="apple-white"] .seg-btn.active, [data-theme="apple-white"] .acc-tab.active { background: #DDF5E8; border-color: #BFE9D2; color: var(--primary-dark); box-shadow: inset 2px 2px 6px rgba(21, 155, 98, .13), inset -2px -2px 6px rgba(255, 255, 255, .8); }
+[data-theme="apple-white"] .icon-btn { border-color: transparent; box-shadow: 5px 5px 12px rgba(163, 177, 205, .3), -5px -5px 12px rgba(255, 255, 255, .85); }
+[data-theme="apple-white"] .tone-green { --tbg: #DDF5E8; --tfg: #0C7A4C; }
+[data-theme="apple-white"] .tone-blue { --tbg: #E2EFFF; --tfg: #1E6FD9; }
+[data-theme="apple-white"] .tone-purple { --tbg: #EFE9FE; --tfg: #7A5CDB; }
+[data-theme="apple-white"] .tone-amber { --tbg: #FDF0DC; --tfg: #B9791F; }
+[data-theme="apple-white"] .tone-yellow { --tbg: #FBF3CF; --tfg: #9A7B14; }
+[data-theme="apple-white"] .tone-red { --tbg: #FFE3E6; --tfg: #C81E3A; }
+[data-theme="apple-white"] .tone-gray { --tbg: #EDF1F7; --tfg: #5B6B82; }
+[data-theme="apple-white"] .bento-kpi.tone-green, [data-theme="apple-white"] .quick-item.tone-green { background: linear-gradient(135deg, #E4F8EE, #C9F2DE); }
+[data-theme="apple-white"] .bento-kpi.tone-blue, [data-theme="apple-white"] .quick-item.tone-blue { background: linear-gradient(135deg, #EAF3FF, #CFE4FD); }
+[data-theme="apple-white"] .bento-kpi.tone-purple, [data-theme="apple-white"] .quick-item.tone-purple { background: linear-gradient(135deg, #F3EFFF, #E4DAFE); }
+[data-theme="apple-white"] .bento-kpi.tone-amber, [data-theme="apple-white"] .quick-item.tone-amber { background: linear-gradient(135deg, #FEF4E2, #FDEBD0); }
+[data-theme="apple-white"] .bento-kpi.tone-red { background: linear-gradient(135deg, #FFE9EC, #FFD3DA); }
+[data-theme="apple-white"] .bento-kpi.tone-gray { background: linear-gradient(135deg, #F2F6FA, #E2EAF2); }
+[data-theme="apple-white"] .bento-kpi.tone-yellow { background: linear-gradient(135deg, #FCF6DC, #F8EBC0); }
+[data-theme="apple-white"] .bento-kpi.tone-green .bento-ic { background: #159B62; }
+[data-theme="apple-white"] .bento-kpi.tone-blue .bento-ic { background: #3995F5; }
+[data-theme="apple-white"] .bento-kpi.tone-purple .bento-ic { background: #9876ED; }
+[data-theme="apple-white"] .bento-kpi.tone-amber .bento-ic { background: #F5A33A; }
+[data-theme="apple-white"] .bento-kpi.tone-red .bento-ic { background: #E5484D; }
+[data-theme="apple-white"] .bento-kpi.tone-gray .bento-ic { background: #64748B; }
+[data-theme="apple-white"] .bento-kpi.tone-yellow .bento-ic { background: #E7B93C; }
 
 /* ===== کارت‌های انتخاب تم برنامه ===== */
 .ap-theme-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
