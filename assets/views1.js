@@ -1151,6 +1151,8 @@ function viewProductForm(id) {
   h += '<label class="fld"><span>قیمت خرید (تومان)</span><input id="pf-buy" class="inp" type="text" inputmode="numeric" value="' + (p ? faNum(p.purchasePrice) : '') + '"></label>';
   h += '<label class="fld"><span>قیمت فروش (تومان)</span><input id="pf-sale" class="inp" type="text" inputmode="numeric" value="' + (p ? faNum(p.salePrice) : '') + '"></label>';
   h += '<label class="fld"><span>حداقل موجودی (هشدار)</span><input id="pf-min" class="inp" type="number" min="0" value="' + (p ? p.minStock : 0) + '"></label>';
+  h += '<label class="fld"><span>مکان قفسه / انبار</span><input id="pf-shelf" class="inp" value="' + esc(p ? (p.shelf || '') : '') + '" placeholder="مثلاً راهرو ۲، قفسه ۵"></label>';
+  h += '<label class="fld"><span>وزن هر واحد (کیلوگرم)</span><input id="pf-weight" class="inp" type="number" min="0" step="0.01" value="' + (p && p.weight ? p.weight : '') + '" placeholder="0"></label>';
   h += '<label class="fld"><span>تأمین‌کننده پیش‌فرض</span><select id="pf-sup" class="inp"><option value="">— بدون تأمین‌کننده —</option>' + state.suppliers.map((s) => '<option value="' + s.id + '"' + (p && p.supplierId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>';
   h += '<label class="fld"><span>شماره ثبت سموم (فقط سم)</span><input id="pf-reg" class="inp" value="' + esc(p ? (p.registrationNo || '') : '') + '" placeholder="مثلاً 32145"></label>';
   h += '<label class="fld"><span>زمان تأمین (روز)</span><input id="pf-lead" class="inp" type="number" min="0" placeholder="پیش‌فرض تنظیمات انبار" value="' + (p && p.leadDays ? p.leadDays : '') + '"></label>';
@@ -1192,7 +1194,7 @@ function bindProductForm() {
       name, code, category: $('#pf-cat').value, unit: $('#pf-unit').value,
       purchasePrice: parseNum($('#pf-buy').value), salePrice: parseNum($('#pf-sale').value),
       minStock: parseInt($('#pf-min').value, 10) || 0, supplierId: $('#pf-sup').value,
-      registrationNo: $('#pf-reg').value.trim(), leadDays: parseInt($('#pf-lead').value, 10) || 0,
+      registrationNo: $('#pf-reg').value.trim(), shelf: $('#pf-shelf').value.trim(), weight: parseFloat($('#pf-weight').value) || 0, leadDays: parseInt($('#pf-lead').value, 10) || 0,
       reorderMode: mode, manualReorder: parseInt($('#pf-manual-point').value, 10) || 0, manualQty: parseInt($('#pf-manual-qty').value, 10) || 0,
       desc: $('#pf-desc').value.trim(),
     };
