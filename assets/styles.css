@@ -1398,7 +1398,7 @@ body.side-collapsed .side-promo { display: none; }
 @media (prefers-reduced-motion: reduce) { #sarenLoader, #sarenLoader * { animation: none !important; transition: none !important; } }
 
 /* ===== سیستم چاپ فاکتور (طرح مرجع) — بلوک استایل در ادامه ===== */
-/* ---------- سیستم چاپ فاکتور (طرح مرجع؛ A4/A5 چندصفحه‌ای) ---------- */
+/* ---------- سیستم چاپ فاکتور (فاکتور فروش رسمی؛ A4/A5 چندصفحه‌ای — مدل Resturant) ---------- */
 .invp-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
 .invp-mount { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 4px 2px; min-width: min-content; }
 .invp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
@@ -1406,42 +1406,37 @@ body.side-collapsed .side-promo { display: none; }
 .invp-ctl-lbl { font-size: 12.5px; font-weight: 700; color: var(--text-2); }
 .invp-pageinfo { font-size: 12.5px; font-weight: 800; color: var(--primary); background: var(--surface2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 14px; }
 .invp-controls .btn-primary { margin-inline-start: auto; }
-.invp-sheet { --ip: #153F32; --is: #27845D; background: #fff; color: #1e2b22; display: flex; flex-direction: column; overflow: hidden; font-size: 12.5px; line-height: 1.65; box-shadow: 0 10px 34px rgba(21,63,50,.16); border: 1px solid #d9e6dd; flex: none; }
+.invp-sheet { --ip: #153F32; --is: #27845D; background: #fff; color: #14231d; display: flex; flex-direction: column; overflow: hidden; font-family: Vazirmatn, Tahoma, sans-serif; font-size: 13px; line-height: 1.7; box-shadow: 0 10px 40px rgba(15, 61, 46, .12); border: 1px solid #e2dccb; flex: none; }
 .invp--a4 { width: 193mm; height: 279mm; }
 .invp--a5 { width: 139mm; height: 200mm; }
 .invp--a4l { width: 280mm; height: 192mm; }
 .invp--a5l { width: 201mm; height: 138mm; }
 .invp-probe { height: auto !important; overflow: visible !important; box-shadow: none !important; border: none !important; position: fixed; top: 0; left: -99999px; visibility: hidden; pointer-events: none; }
-.invp-banner { height: 76px; flex: none; position: relative; background: linear-gradient(270deg, color-mix(in srgb, var(--ip) 92%, transparent) 0%, color-mix(in srgb, var(--ip) 78%, transparent) 45%, color-mix(in srgb, var(--ip) 28%, transparent) 78%, transparent 100%), url('hero-farm.jpg') center/cover no-repeat #0B3D2E; }
-.invp-banner-txt { display: flex; align-items: center; gap: 12px; height: 100%; padding: 8px 20px 14px; color: #fff; position: relative; z-index: 1; }
-.invp-logo { width: 50px; height: 50px; border-radius: 14px; object-fit: cover; background: #fff; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
-.invp-brandtx { display: flex; flex-direction: column; line-height: 1.5; min-width: 0; }
-.invp-brandtx small { font-size: 11px; opacity: .88; font-weight: 700; }
-.invp-brandtx strong { font-size: 21px; font-weight: 800; text-shadow: 0 1px 6px rgba(0,0,0,.35); overflow-wrap: anywhere; }
-.invp-brandtx span { font-size: 12px; opacity: .94; }
-.invp-ribbon { font-style: normal; align-self: flex-start; margin-top: 5px; background: var(--is); color: #fff; font-size: 11px; font-weight: 700; padding: 2.5px 14px; border-radius: 999px; }
-.invp-wave { position: absolute; bottom: -1px; inset-inline: 0; width: 100%; height: 11px; display: block; }
-.invp-wave path { fill: #ffffff; }
-.invp-pad { padding: 10px 18px 12px; display: flex; flex-direction: column; }
-.invp-titlewrap { display: flex; align-items: center; gap: 14px; margin: 2px 0 10px; }
-.invp-titlewrap::before, .invp-titlewrap::after { content: ''; flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--is), transparent); }
-.invp-title-pill { background: var(--ip); color: #fff; font-size: 15px; font-weight: 800; padding: 4px 34px; border-radius: 999px; }
-.invp-refbox { display: flex; align-items: center; gap: 10px; background: #fdf3e3; border: 1.5px solid #E9A23B; border-radius: 12px; padding: 8px 14px; margin-bottom: 12px; color: #7c4a12; font-size: 12px; }
-.invp-refbox .ic { color: #b97a1d; flex: none; }
-.invp-partners { display: flex; gap: 12px; align-items: stretch; margin-bottom: 10px; }
-.invp-sidecol { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.invp-partners > .invp-box { flex: 1.45; min-width: 0; }
-.invp-box { border: 1.5px solid #b8d8bf; border-radius: 12px; padding: 8px 12px; background: #f2f8ee; }
-.invp-box h4 { margin: 0 0 5px; font-size: 12.5px; font-weight: 800; color: var(--ip); display: flex; align-items: center; gap: 7px; }
-.invp-box h4 .ic { color: var(--is); width: 17px; height: 17px; }
-.invp-box--meta { background: #fff; border-color: var(--is); }
-.invp-box--pay { background: #f3f4f6; border-color: #d1d5db; }
-.invp-box--words { background: #e9f5e1; border-color: #b8d8bf; }
-.invp-row { display: flex; justify-content: space-between; gap: 10px; padding: 1.5px 0; border-bottom: 1px dashed #dcebe0; font-size: 12px; }
-.invp-row:last-child { border-bottom: none; }
-.invp-row span { color: #5b6b60; flex: none; }
-.invp-row b { font-weight: 700; text-align: left; min-width: 0; overflow-wrap: anywhere; }
-.invp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.invp-pad { padding: 26px 30px 18px; display: flex; flex-direction: column; }
+/* سربرگ رسمی: برند در راست، بلوک عنوان در چپ، خط دولایه زیر سربرگ */
+.invp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 12px; border-bottom: 3px double var(--ip); }
+.invp-brand { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.invp-logo { width: 58px; height: 58px; border-radius: 14px; object-fit: cover; background: #fff; box-shadow: 0 2px 10px rgba(15, 61, 46, .22); flex: none; }
+.invp-brandtx { min-width: 0; }
+.invp-brand-name { font-size: 19px; font-weight: 800; color: var(--ip); letter-spacing: -.3px; line-height: 1.4; overflow-wrap: anywhere; }
+.invp-meta { font-size: 11.5px; color: #5b6b64; line-height: 1.75; overflow-wrap: anywhere; }
+.invp-title-block { text-align: left; flex: none; }
+.invp-title-pill { display: inline-block; background: var(--ip); color: #f2d98c; font-size: 15px; font-weight: 800; padding: 5px 18px; border-radius: 8px; letter-spacing: -.2px; margin-bottom: 6px; }
+.invp-no { font-size: 13px; color: #14231d; }
+.invp-no b { font-size: 15px; font-weight: 800; color: var(--ip); }
+/* جعبهٔ مرجع برگشت */
+.invp-refbox { display: flex; align-items: center; gap: 10px; background: #fcf6e9; border: 1px solid #ecd9a8; border-radius: 8px; padding: 8px 12px; margin: 12px 0 0; color: #7c5a12; font-size: 12px; line-height: 1.7; }
+.invp-refbox .ic { color: #b97a1f; flex: none; }
+/* طرفین معامله */
+.invp-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.invp-party { border: 1px solid #d9d2c2; border-radius: 8px; overflow: hidden; min-width: 0; }
+.invp-party-title { background: #efe8d8; color: var(--ip); font-size: 12px; font-weight: 800; padding: 5px 12px; border-bottom: 1px solid #d9d2c2; }
+.invp-party-rows { margin: 0; padding: 8px 12px 10px; }
+.invp-pr { display: flex; gap: 8px; font-size: 12px; line-height: 1.9; }
+.invp-pr dt { color: #5b6b64; font-weight: 600; min-width: 74px; flex: none; margin: 0; }
+.invp-pr dd { margin: 0; font-weight: 700; color: #14231d; min-width: 0; overflow-wrap: anywhere; }
+/* جدول اقلام */
+.invp-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 14px; font-size: 12.5px; }
 .invp-table col.c1 { width: 38px; }
 .invp-table col.c3 { width: 128px; }
 .invp-table col.c4 { width: 54px; }
@@ -1454,81 +1449,90 @@ body.side-collapsed .side-promo { display: none; }
 .invp--a5 .invp-table col.c5 { width: 48px; }
 .invp--a5 .invp-table col.c6 { width: 90px; }
 .invp--a5 .invp-table col.c7 { width: 100px; }
-.invp-table th { background: var(--ip); color: #fff; font-weight: 800; padding: 6px 9px; text-align: right; font-size: 11.5px; }
+.invp-table th { background: var(--ip); color: #fff; font-weight: 700; padding: 8px 10px; border: 1px solid var(--ip); text-align: right; line-height: 1.6; font-size: 12px; }
 .invp-table th.c { text-align: center; }
 .invp-table th.num { text-align: left; }
-.invp-table td { padding: 4.5px 9px; border-bottom: 1px solid #e4efe6; vertical-align: top; overflow-wrap: anywhere; }
-.invp-table tbody tr:nth-child(even) td { background: #f7fbf6; }
-.invp-table td.c { text-align: center; }
-.invp-table td.num { text-align: left; font-variant-numeric: tabular-nums; }
-.invp-table td small { color: #7a8a7d; font-size: 10px; }
+.invp-table td { border: 1px solid #d9d2c2; padding: 6px 10px; line-height: 1.7; vertical-align: top; overflow-wrap: anywhere; }
+.invp-table tbody tr:nth-child(even) td { background: #faf8f3; }
+.invp-table td.c { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invp-table td.num { text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invp-table td strong { font-weight: 600; }
+.invp-table td small { color: #8a938e; font-size: 10.5px; }
 .invp-table td small::before { content: ' · '; }
-.invp-table .invp-empty { color: #94a3b8; padding: 14px; }
-.invp-bottom { display: flex; gap: 12px; align-items: flex-start; margin-top: 10px; }
-.invp-bside { flex: 1.12; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-.invp-bmain { flex: 1.3; min-width: 0; }
-.invp-words { margin: 0; font-weight: 800; color: var(--ip); font-size: 12.5px; line-height: 1.6; }
-.invp-terms { margin: 0; padding-right: 18px; font-size: 11px; line-height: 1.55; color: #3f5145; }
-.invp-note { margin: 0; font-size: 12px; }
+.invp-table .invp-empty { text-align: center; color: #98a49e; padding: 16px; }
+/* جمع‌ها و مبلغ به حروف */
+.invp-bottom { margin-top: 14px; }
+.invp-bottomrow { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+.invp-wordswrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.invp-wordsbox { border: 1px dashed #c9c0aa; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 2; background: #fcfbf7; }
+.invp-wordsbox b { color: var(--ip); }
+.invp-wordsbox .invp-words { font-weight: 700; }
 .invp-barcode { text-align: center; }
-.invp-bmain .invp-barcode { margin-top: 10px; }
 .invp-barcode svg { width: 160px; height: 34px; }
 .invp-barcode small { display: block; font-size: 11px; color: #334155; letter-spacing: 2px; }
-.invp-totals { border: 1.5px solid #b8d8bf; border-radius: 12px; overflow: hidden; background: #fff; }
-.invp-totals > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 12px; font-size: 12px; border-bottom: 1px solid #e8f2ea; }
-.invp-totals > div:last-child { border-bottom: none; }
-.invp-totals b { font-variant-numeric: tabular-nums; }
-.invp-grand { background: var(--ip) !important; color: #fff; font-weight: 800; font-size: 13px; }
-.invp-signs { display: flex; gap: 12px; margin-top: 10px; }
-.invp-sign { flex: 1; border: 1.5px solid #b8d8bf; border-radius: 12px; min-height: 56px; display: flex; align-items: flex-start; justify-content: center; padding: 9px 12px; position: relative; background: #fff; min-width: 0; }
-.invp-sign > span { color: #47565f; font-size: 12px; font-weight: 700; }
-.invp-stamp { position: absolute; bottom: 8px; inset-inline-start: 12px; width: 66px; height: 66px; border: 2px dashed var(--is); border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ip); font-size: 9.5px; font-weight: 800; padding: 8px; opacity: .75; transform: rotate(-12deg); }
-.invp-foot { margin-top: auto; flex: none; background: linear-gradient(90deg, var(--ip), var(--is)); color: #fff; padding: 7px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 11px; }
-.invp-foot-slogan { font-weight: 800; font-size: 12.5px; }
-.invp-foot-con { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-.invp-foot-con .ic { width: 14px; height: 14px; vertical-align: -2.5px; margin-left: 4px; }
-.invp-foot-addr { max-width: 340px; }
-.invp-conthead { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid var(--is); padding-bottom: 9px; margin-bottom: 11px; }
-.invp-contlogo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; background: #fff; flex: none; }
+.invp-totals { width: 300px; flex: none; }
+.invp-t-row { display: flex; justify-content: space-between; gap: 10px; padding: 5px 4px; font-size: 12.5px; border-bottom: 1px solid #eee; }
+.invp-t-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invp-neg { color: #b3261e; }
+.invp-t-row.invp-grand { margin-top: 6px; background: var(--ip); color: #fff; border: none; border-radius: 8px; padding: 9px 12px; font-size: 15px; font-weight: 800; }
+/* نوار پرداخت */
+.invp-paystrip { margin-top: 12px; font-size: 12px; color: #3c4a44; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; background: #f7f4ec; border-radius: 8px; line-height: 1.8; }
+.invp-paystrip b { font-variant-numeric: tabular-nums; }
+/* شرایط و توضیحات */
+.invp-termsblock { margin-top: 10px; }
+.invp-terms-title { font-size: 11.5px; font-weight: 800; color: var(--ip); margin-bottom: 2px; }
+.invp-terms { margin: 0; padding-right: 18px; font-size: 11px; line-height: 1.7; color: #5b6b64; }
+.invp-note { margin-top: 8px; font-size: 11.5px; color: #3c4a44; line-height: 1.7; }
+/* امضاها */
+.invp-signs { display: flex; justify-content: space-between; gap: 40px; margin-top: 34px; }
+.invp-sign { flex: 1; text-align: center; font-size: 12px; color: #5b6b64; position: relative; min-width: 0; }
+.invp-sign-line { border-top: 1.5px solid #8d9a93; height: 32px; }
+.invp-stamp { position: absolute; bottom: 24px; inset-inline-start: 6px; width: 62px; height: 62px; border: 2px dashed var(--ip); border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--ip); font-size: 9.5px; font-weight: 800; padding: 8px; opacity: .7; transform: rotate(-10deg); background: rgba(255, 255, 255, .6); }
+/* پانویس وسط‌چین */
+.invp-foot { margin-top: auto; flex: none; padding: 9px 30px 13px; text-align: center; font-size: 10.5px; color: #8d9a93; border-top: 1px solid #ece7d8; line-height: 1.8; }
+/* سربرگ ادامهٔ صفحات بعد */
+.invp-conthead { display: flex; align-items: center; gap: 10px; padding-bottom: 9px; margin-bottom: 12px; border-bottom: 2px solid var(--ip); }
+.invp-contlogo { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; background: #fff; box-shadow: 0 2px 8px rgba(15, 61, 46, .2); flex: none; }
 .invp-conttx { display: flex; flex-direction: column; line-height: 1.55; min-width: 0; }
 .invp-conttx strong { font-size: 14px; font-weight: 800; color: var(--ip); }
-.invp-conttx small { font-size: 11px; color: #64748b; overflow-wrap: anywhere; }
-.invp-pagebadge { margin-inline-start: auto; flex: none; background: var(--ip); color: #fff; font-size: 11.5px; font-weight: 800; padding: 4px 14px; border-radius: 999px; }
-.invp-contnote { text-align: center; color: var(--is); font-size: 11.5px; font-weight: 800; margin-top: 10px; }
-/* حالت افقی: بنر کوتاه‌تر */
-.invp--a4l .invp-banner, .invp--a5l .invp-banner { height: 60px; }
-.invp--a4l .invp-logo, .invp--a5l .invp-logo { width: 42px; height: 42px; border-radius: 11px; }
-.invp--a4l .invp-brandtx strong, .invp--a5l .invp-brandtx strong { font-size: 18px; }
+.invp-conttx small { font-size: 11px; color: #5b6b64; overflow-wrap: anywhere; }
+.invp-pagebadge { margin-inline-start: auto; flex: none; background: var(--ip); color: #f2d98c; font-size: 11.5px; font-weight: 800; padding: 4px 14px; border-radius: 999px; }
+.invp-contnote { text-align: center; color: #5b6b64; font-size: 11.5px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed #d9d2c2; }
+/* حالت افقی: پد فشرده‌تر */
+.invp--a4l .invp-pad, .invp--a5l .invp-pad { padding: 18px 24px 12px; }
+.invp--a4l .invp-logo, .invp--a5l .invp-logo { width: 48px; height: 48px; border-radius: 12px; }
 /* فشرده‌سازی A5 (عمودی و افقی) */
 .invp--a5, .invp--a5l { font-size: 11px; line-height: 1.55; }
-.invp--a5 .invp-banner { height: 44px; }
-.invp--a5 .invp-bottom { margin-top: 8px; }
-.invp--a5 .invp-bside { gap: 6px; }
-.invp--a5 .invp-words { font-size: 11.5px; }
-.invp--a5 .invp-titlewrap { margin: 0 0 7px; }
-.invp--a5 .invp-partners { margin-bottom: 8px; }
-.invp--a5 .invp-logo { width: 36px; height: 36px; border-radius: 11px; }
-.invp--a5 .invp-brandtx strong { font-size: 16px; }
-.invp--a5 .invp-brandtx small { font-size: 10px; }
-.invp--a5 .invp-brandtx span { font-size: 11px; }
-.invp--a5 .invp-ribbon { font-size: 10px; padding: 2px 10px; }
-.invp--a5 .invp-pad, .invp--a5l .invp-pad { padding: 9px 12px 11px; }
-.invp--a5 .invp-title-pill, .invp--a5l .invp-title-pill { font-size: 12.5px; padding: 3px 22px; }
-.invp--a5 .invp-box, .invp--a5l .invp-box { padding: 6px 9px; }
-.invp--a5 .invp-box h4, .invp--a5l .invp-box h4 { font-size: 12px; margin-bottom: 4px; }
-.invp--a5 .invp-row, .invp--a5l .invp-row { font-size: 10.5px; padding: 0.5px 0; }
-.invp--a5 .invp-table, .invp--a5l .invp-table { font-size: 11px; }
-.invp--a5 .invp-table th, .invp--a5l .invp-table th { padding: 4px 6px; font-size: 10px; }
-.invp--a5 .invp-table td, .invp--a5l .invp-table td { padding: 2.5px 6px; }
+.invp--a5 .invp-pad, .invp--a5l .invp-pad { padding: 16px 14px 12px; }
+.invp--a5 .invp-logo, .invp--a5l .invp-logo { width: 44px; height: 44px; border-radius: 11px; }
+.invp--a5 .invp-brand-name, .invp--a5l .invp-brand-name { font-size: 15px; }
+.invp--a5 .invp-meta, .invp--a5l .invp-meta { font-size: 10px; line-height: 1.65; }
+.invp--a5 .invp-title-pill, .invp--a5l .invp-title-pill { font-size: 12.5px; padding: 4px 14px; }
+.invp--a5 .invp-no, .invp--a5l .invp-no { font-size: 11.5px; }
+.invp--a5 .invp-no b, .invp--a5l .invp-no b { font-size: 13px; }
+.invp--a5 .invp-parties, .invp--a5l .invp-parties { gap: 8px; margin-top: 10px; }
+.invp--a5 .invp-party-title, .invp--a5l .invp-party-title { font-size: 11px; padding: 4px 9px; }
+.invp--a5 .invp-party-rows, .invp--a5l .invp-party-rows { padding: 6px 9px 8px; }
+.invp--a5 .invp-pr, .invp--a5l .invp-pr { font-size: 10.5px; line-height: 1.75; }
+.invp--a5 .invp-pr dt, .invp--a5l .invp-pr dt { min-width: 58px; }
+.invp--a5 .invp-table, .invp--a5l .invp-table { margin-top: 10px; font-size: 11px; }
+.invp--a5 .invp-table th, .invp--a5l .invp-table th { padding: 5px 6px; font-size: 10px; }
+.invp--a5 .invp-table td, .invp--a5l .invp-table td { padding: 4px 6px; }
 .invp--a5 .invp-table td small, .invp--a5l .invp-table td small { font-size: 9.5px; }
-.invp--a5 .invp-totals > div, .invp--a5l .invp-totals > div { padding: 3px 9px; font-size: 10.5px; }
-.invp--a5 .invp-grand, .invp--a5l .invp-grand { font-size: 12px; }
-.invp--a5 .invp-sign, .invp--a5l .invp-sign { min-height: 44px; padding: 7px 10px; }
-.invp--a5 .invp-stamp, .invp--a5l .invp-stamp { width: 54px; height: 54px; font-size: 8.5px; }
-.invp--a5 .invp-foot, .invp--a5l .invp-foot { padding: 5px 12px; font-size: 10px; }
-.invp--a5 .invp-foot-addr { max-width: 210px; }
-.invp--a5 .invp-terms, .invp--a5l .invp-terms { font-size: 9.5px; line-height: 1.5; }
-.invp--a5 .invp-barcode svg, .invp--a5l .invp-barcode svg { height: 32px; }
+.invp--a5 .invp-bottom, .invp--a5l .invp-bottom { margin-top: 10px; }
+.invp--a5 .invp-bottomrow, .invp--a5l .invp-bottomrow { gap: 10px; }
+.invp--a5 .invp-wordsbox, .invp--a5l .invp-wordsbox { font-size: 11px; padding: 7px 9px; line-height: 1.8; }
+.invp--a5 .invp-totals, .invp--a5l .invp-totals { width: 205px; }
+.invp--a5 .invp-t-row, .invp--a5l .invp-t-row { font-size: 11px; padding: 3.5px 2px; }
+.invp--a5 .invp-t-row.invp-grand, .invp--a5l .invp-t-row.invp-grand { font-size: 12.5px; padding: 7px 9px; }
+.invp--a5 .invp-paystrip, .invp--a5l .invp-paystrip { font-size: 10.5px; padding: 6px 9px; margin-top: 9px; }
+.invp--a5 .invp-terms, .invp--a5l .invp-terms { font-size: 9.5px; line-height: 1.6; }
+.invp--a5 .invp-signs, .invp--a5l .invp-signs { margin-top: 20px; gap: 20px; }
+.invp--a5 .invp-sign, .invp--a5l .invp-sign { font-size: 10.5px; }
+.invp--a5 .invp-sign-line, .invp--a5l .invp-sign-line { height: 24px; }
+.invp--a5 .invp-stamp, .invp--a5l .invp-stamp { width: 52px; height: 52px; font-size: 8.5px; }
+.invp--a5 .invp-foot, .invp--a5l .invp-foot { padding: 7px 14px 10px; font-size: 9.5px; }
+.invp--a5 .invp-barcode svg, .invp--a5l .invp-barcode svg { height: 30px; }
 @media screen and (max-width: 880px) { .invp-mount { zoom: .82; } }
 @media screen and (max-width: 640px) { .invp-mount { zoom: .58; } }
 @media print {
@@ -1536,6 +1540,7 @@ body.side-collapsed .side-promo { display: none; }
   .invp-scroll { overflow: visible !important; padding-bottom: 0; }
   .invp-sheet { box-shadow: none; border: none; break-after: page; page-break-after: always; }
   .invp-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .invp-table thead { display: table-header-group; }
   .invp-table tr { break-inside: avoid; page-break-inside: avoid; }
   .invp-sheet, .invp-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

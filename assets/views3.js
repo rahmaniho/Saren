@@ -427,7 +427,7 @@ function viewInvoiceTemplate() {
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('save') + ' ذخیره قالب</button><button type="button" class="btn btn-ghost" id="tplFactory">' + icon('refresh') + ' بازنشانی به پیش‌فرض سامانه</button></div>';
   h += '<div class="dirty-bar" id="tplDirtyBar"><span id="tplDirtyText">همه تغییرات ذخیره شده است</span><span class="dirty-actions"><button type="button" class="btn btn-ghost btn-sm" id="tplRevert">' + icon('refresh') + ' بازگشت به حالت پیش‌فرض</button><button type="submit" class="btn btn-primary btn-sm">' + icon('save') + ' ذخیره تغییرات</button></span></div>';
   h += '</form>';
-  h += '<p class="muted tiny center">طرح مرجع — چاپ خودکار چندصفحه‌ای A4/A5 با سربرگ ادامه در صفحات بعد</p>';
+  h += '<p class="muted tiny center">فاکتور فروش رسمی — چاپ خودکار چندصفحه‌ای A4/A5 با سربرگ ادامه در صفحات بعد</p>';
   return h;
 }
 function tplFromForm() {
