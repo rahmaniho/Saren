@@ -432,6 +432,7 @@ function reportTabHTML() {
 function viewReports() {
   const presets = [['today', 'امروز'], ['7d', '۷ روز اخیر'], ['30d', '۳۰ روز اخیر'], ['thisMonth', 'این ماه'], ['3m', 'سه ماه اخیر'], ['thisYear', 'سال جاری'], ['all', 'همه']];
   let h = pageHead('گزارش‌ها', 'تحلیل تفصیلی عملکرد کسب‌وکار: ' + rangeLabel(ui.reportPreset), '<button type="button" class="btn btn-ghost" data-action="print-page">' + icon('printer') + ' چاپ گزارش</button>');
+  if (typeof rsStudioHTML === 'function') h += rsStudioHTML();
   h += '<div class="chips scroll-chips">' + presets.map((p) => '<button type="button" class="chip' + (ui.reportPreset === p[0] ? ' active' : '') + '" data-action="preset" data-value="' + p[0] + '">' + p[1] + '</button>').join('') + '<button type="button" class="chip' + (ui.reportPreset === 'custom' ? ' active' : '') + '" data-action="preset" data-value="custom">بازه دلخواه</button></div>';
   if (ui.reportPreset === 'custom') {
     h += '<form id="customRangeForm" class="card inline-form"><label class="fld"><span>از تاریخ</span><input id="cr-from" class="inp" type="date" value="' + esc(ui.customFrom) + '"></label><label class="fld"><span>تا تاریخ</span><input id="cr-to" class="inp" type="date" value="' + esc(ui.customTo) + '"></label><button class="btn btn-primary" type="submit">اعمال بازه</button></form>';
@@ -467,6 +468,7 @@ function viewReports() {
   return h;
 }
 function bindReports() {
+  if (typeof rsBindStudio === 'function') rsBindStudio();
   const f = $('#customRangeForm');
   if (f) f.addEventListener('submit', (e) => { e.preventDefault(); ui.customFrom = $('#cr-from').value; ui.customTo = $('#cr-to').value; render(); });
   const cf = $('#customReportForm');
