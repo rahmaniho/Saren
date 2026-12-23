@@ -1257,7 +1257,7 @@ function viewProductForm(id) {
   h += '<label class="fld"><span>نام کالا *</span><input id="pf-name" class="inp" required value="' + esc(p ? p.name : '') + '" placeholder="مثلاً کود اوره ۴۶٪"></label>';
   h += '<label class="fld"><span>کد کالا *</span><input id="pf-code" class="inp" required dir="ltr" value="' + esc(p ? p.code : '') + '" placeholder="KD-005"></label>';
   h += '<label class="fld"><span>دسته *</span><select id="pf-cat" class="inp">' + ['کود', 'سم', 'بذر', 'سایر نهاده'].map((c) => '<option' + (p && p.category === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>';
-  h += '<label class="fld"><span>واحد سنجش *</span><select id="pf-unit" class="inp">' + ['کیسه', 'کیلوگرم', 'تن', 'لیتر', 'بسته', 'عدد'].map((u) => '<option' + (p && p.unit === u ? ' selected' : '') + '>' + u + '</option>').join('') + '</select></label>';
+  h += '<label class="fld"><span>واحد سنجش *</span><select id="pf-unit" class="inp">' + ['کیسه', 'کیلوگرم', 'تن', 'لیتر', 'بسته', 'عدد', 'قوطی', 'پاکت'].map((u) => '<option' + (p && p.unit === u ? ' selected' : '') + '>' + u + '</option>').join('') + '</select></label>';
   h += '<label class="fld"><span>قیمت خرید (تومان)</span><input id="pf-buy" class="inp" type="text" inputmode="numeric" value="' + (p ? faNum(p.purchasePrice) : '') + '"></label>';
   h += '<label class="fld"><span>قیمت فروش (تومان)</span><input id="pf-sale" class="inp" type="text" inputmode="numeric" value="' + (p ? faNum(p.salePrice) : '') + '"></label>';
   h += '<label class="fld"><span>حداقل موجودی (هشدار)</span><input id="pf-min" class="inp" type="number" min="0" value="' + (p ? p.minStock : 0) + '"></label>';
