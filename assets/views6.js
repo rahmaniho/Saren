@@ -182,33 +182,209 @@ function viewHelp() {
 }
 
 /* ================= قفل صفحه (خروج) ================= */
+/* ================= قفل صفحه: الگوی ۳×۳ + رمز عددی ================= */
+function patternPadHTML(p) {
+  let dots = '';
+  for (let i = 0; i < 9; i++) {
+    const x = (16.667 + (i % 3) * 33.333).toFixed(2);
+    const y = (16.667 + Math.floor(i / 3) * 33.333).toFixed(2);
+    dots += '<span class="lock-dot" data-idx="' + i + '" style="left:' + x + '%;top:' + y + '%"></span>';
+  }
+  return '<div class="lock-pattern" id="' + p + 'Pattern" role="application" aria-label="شبکه الگوی قفل ۳ در ۳"><svg class="lock-pattern-svg" id="' + p + 'PatternSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline id="' + p + 'PatternLine" points="" fill="none"/></svg>' + dots + '</div>';
+}
+function lockFooterHTML() {
+  return '<footer class="lock-footer">' +
+    '<a class="lock-dev" href="https://karen-soft.ir" target="_blank" rel="noopener noreferrer" aria-label="کارن سافت — karen-soft.ir">' +
+      '<img class="lock-dev-logo" src="assets/karen-soft-logo.png" alt="لوگوی کارن سافت" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'https://karen-soft.ir/images/logo-karensoft.png\';}else{this.style.display=\'none\';}">' +
+      '<span class="lock-dev-tx"><strong>کارن سافت</strong><small>طراحی و توسعه نرم‌افزار</small></span>' +
+      '<span class="lock-dev-url" dir="ltr">karen-soft.ir</span>' +
+    '</a></footer>';
+}
+function bindPatternPad(prefix, onDone) {
+  const root = document.getElementById(prefix + 'Pattern');
+  if (!root) return null;
+  const lineEl = document.getElementById(prefix + 'PatternLine');
+  const dots = Array.from(root.querySelectorAll('.lock-dot'));
+  const centerOf = (i) => ({ x: 16.667 + (i % 3) * 33.333, y: 16.667 + Math.floor(i / 3) * 33.333 });
+  let seq = [];
+  let drawing = false;
+  function relPt(e) {
+    const r = root.getBoundingClientRect();
+    if (!r.width || !r.height) return { x: 0, y: 0 };
+    return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
+  }
+  function draw(cur) {
+    if (!lineEl) return;
+    const pts = seq.map((i) => { const c = centerOf(i); return c.x.toFixed(1) + ',' + c.y.toFixed(1); });
+    if (cur) pts.push(cur.x.toFixed(1) + ',' + cur.y.toFixed(1));
+    lineEl.setAttribute('points', pts.join(' '));
+  }
+  function mark() { dots.forEach((d, i) => d.classList.toggle('on', seq.indexOf(i) > -1)); }
+  function tryAdd(i) {
+    if (seq.indexOf(i) > -1) return;
+    if (seq.length) {
+      const last = seq[seq.length - 1];
+      const ax = last % 3, ay = Math.floor(last / 3), bx = i % 3, by = Math.floor(i / 3);
+      const dx = bx - ax, dy = by - ay;
+      if ((Math.abs(dx) === 2 && dy === 0) || (Math.abs(dy) === 2 && dx === 0) || (Math.abs(dx) === 2 && Math.abs(dy) === 2)) {
+        const mid = ((ay + by) / 2) * 3 + ((ax + bx) / 2);
+        if (seq.indexOf(mid) === -1) seq.push(mid);
+      }
+    }
+    seq.push(i);
+    mark();
+  }
+  function nearDot(p) {
+    for (let i = 0; i < 9; i++) {
+      if (seq.indexOf(i) > -1) continue;
+      const c = centerOf(i);
+      if (Math.hypot(p.x - c.x, p.y - c.y) <= 15) return i;
+    }
+    return -1;
+  }
+  root.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { if (e.pointerId !== undefined) root.setPointerCapture(e.pointerId); } catch (err) { void err; }
+    drawing = true;
+    seq = [];
+    root.classList.remove('error');
+    root.classList.add('drawing');
+    const p = relPt(e);
+    const i = nearDot(p);
+    if (i > -1) tryAdd(i);
+    draw(p);
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const p = relPt(e);
+    const i = nearDot(p);
+    if (i > -1) tryAdd(i);
+    draw(p);
+  });
+  const finish = () => {
+    if (!drawing) return;
+    drawing = false;
+    root.classList.remove('drawing');
+    draw(null);
+    const done = seq.slice();
+    seq = [];
+    mark();
+    onDone(done, root);
+  };
+  root.addEventListener('pointerup', finish);
+  root.addEventListener('pointercancel', finish);
+  return { reset: () => { seq = []; draw(null); mark(); root.classList.remove('error'); } };
+}
+async function unlockApp(v, stored) {
+  if (!isHashedSecret(stored)) { state.lockPin = await hashSecret(v); saveState(); }
+  ui.locked = false;
+  try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
+  toast('خوش برگشتید، ' + ((state.user && state.user.name) || ''));
+  render();
+}
+function openLockPatternSetter() {
+  let first = null;
+  openModal('<h3>' + icon('lock') + ' تنظیم الگوی قفل</h3>' +
+    '<p class="muted small" id="spHint">الگوی دلخواه را روی شبکه بکشید (دست‌کم ۴ نقطه).</p>' +
+    patternPadHTML('sp') +
+    '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-modal-result="false">انصراف</button></div>');
+  bindPatternPad('sp', async (seq, root) => {
+    const h = $('#spHint');
+    if (seq.length < 4) {
+      root.classList.add('error');
+      if (h) h.textContent = 'الگو باید دست‌کم ۴ نقطه داشته باشد؛ دوباره بکشید.';
+      setTimeout(() => root.classList.remove('error'), 600);
+      return;
+    }
+    const v = seq.map((i) => i + 1).join('');
+    if (!first) {
+      first = v;
+      if (h) h.textContent = 'حالا همان الگو را دوباره بکشید تا تأیید شود.';
+      return;
+    }
+    if (v === first) {
+      state.lockPin = await hashSecret(v);
+      saveState();
+      toast('الگوی قفل تنظیم شد؛ از این پس با همین الگو قفل باز می‌شود');
+      closeModal(true);
+    } else {
+      first = null;
+      root.classList.add('error');
+      if (h) h.textContent = 'دو الگو یکی نیستند؛ از اول بکشید.';
+      setTimeout(() => root.classList.remove('error'), 600);
+    }
+  });
+}
 function viewLock() {
-  return '<div class="lock-wrap"><div class="card lock-card">' +
-    '<img class="lock-logo" src="assets/logo-saren.jpg" alt="لوگوی سارن">' +
-    '<h2>صفحه قفل شد</h2><p class="muted small">برای ورود دوباره رمز را وارد کنید.<br>رمز پیش‌فرض: <b dir="ltr">1234</b> (از بخش امنیت قابل تغییر است)</p>' +
-    '<form id="lockForm"><label class="fld"><span>رمز ورود</span><input id="lock-pin" class="inp" type="password" inputmode="numeric" autocomplete="off" placeholder="رمز را وارد کنید"></label>' +
-    '<button class="btn btn-primary wide-btn" type="submit">' + icon('key') + ' ورود به سامانه</button></form>' +
-    '<p class="muted tiny">خروج از حساب در منوی کناری (پایین سایدبار) انجام می‌شود.</p>' +
+  const shopName = (state.shop && state.shop.name) || 'سارن';
+  const userName = (state.user && state.user.name) || '';
+  return '<div class="lock-screen">' +
+    '<div class="lock-bg" aria-hidden="true"></div>' +
+    '<div class="lock-main">' +
+      '<div class="lock-brand">' +
+        '<img class="lock-logo" src="assets/logo-saren.jpg" alt="لوگوی سارن">' +
+        '<h1>' + esc(shopName) + '</h1>' +
+        '<p>نرم‌افزار حسابداری شرکت پخش نهاده‌های کشاورزی</p>' +
+      '</div>' +
+      '<section class="lock-card">' +
+        '<div class="lock-ic">' + icon('lock') + '</div>' +
+        '<h2>صفحه قفل شد</h2>' +
+        '<p class="lock-sub">برای ورود دوباره الگو را بکشید' + (userName ? '، ' + esc(userName) : '') + '</p>' +
+        '<div id="lockPadWrap">' + patternPadHTML('lp') + '</div>' +
+        '<p class="lock-hint" id="lockHint">نقاط را به ترتیب به هم وصل کنید</p>' +
+        '<form id="lockForm" hidden>' +
+          '<label class="fld"><span>رمز ورود</span><input id="lock-pin" class="inp" type="password" inputmode="numeric" autocomplete="off" placeholder="رمز را وارد کنید"></label>' +
+          '<button class="btn btn-primary wide-btn" type="submit">' + icon('key') + ' ورود به سامانه</button>' +
+        '</form>' +
+        '<button type="button" class="btn btn-ghost btn-sm lock-toggle" id="lockUsePin">ورود با رمز عددی</button>' +
+        '<p class="muted tiny lock-default">رمز عددی پیش‌فرض: <b dir="ltr">1234</b> (معادل الگوی ردیف اول از چپ به راست) · از بخش امنیت قابل تغییر است</p>' +
+      '</section>' +
+      lockFooterHTML() +
     '</div></div>';
 }
 function bindLock() {
-  const f = $('#lockForm'); if (!f) return;
-  f.addEventListener('submit', async (e) => {
+  const hintEl = $('#lockHint');
+  const setHint = (t) => { if (hintEl) hintEl.textContent = t; };
+  bindPatternPad('lp', async (seq, root) => {
+    if (seq.length < 4) {
+      root.classList.add('error');
+      setHint('الگو باید دست‌کم ۴ نقطه داشته باشد');
+      setTimeout(() => root.classList.remove('error'), 600);
+      return;
+    }
+    const v = seq.map((i) => i + 1).join('');
+    const stored = String(state.lockPin || '1234');
+    if (await verifySecret(v, stored)) { await unlockApp(v, stored); return; }
+    root.classList.add('error');
+    setHint('الگو اشتباه است؛ دوباره تلاش کنید');
+    toast('الگو اشتباه است', 'error');
+    setTimeout(() => { root.classList.remove('error'); setHint('نقاط را به ترتیب به هم وصل کنید'); }, 1000);
+  });
+  const pinBtn = $('#lockUsePin');
+  const form = $('#lockForm');
+  const padWrap = $('#lockPadWrap');
+  if (pinBtn && form) {
+    pinBtn.addEventListener('click', () => {
+      const showForm = form.hidden;
+      form.hidden = !showForm;
+      if (padWrap) padWrap.hidden = showForm;
+      pinBtn.textContent = showForm ? 'بازگشت به الگو' : 'ورود با رمز عددی';
+      setHint(showForm ? 'رمز عددی قفل صفحه را وارد کنید' : 'نقاط را به ترتیب به هم وصل کنید');
+      if (showForm) { const inp = $('#lock-pin'); if (inp) inp.focus(); }
+    });
+  }
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = $('#lock-pin').value.trim();
     const stored = String(state.lockPin || '1234');
     if (await verifySecret(v, stored)) {
-      if (!isHashedSecret(stored)) { state.lockPin = await hashSecret(v); saveState(); }
-      ui.locked = false;
-      try { sessionStorage.removeItem('saren-locked'); } catch (e) { void e; }
-      toast('خوش برگشتید، ' + (state.user.name || ''));
-      render();
+      await unlockApp(v, stored);
     } else {
       toast('رمز اشتباه است', 'error');
       const inp = $('#lock-pin'); if (inp) inp.focus();
     }
   });
-  const inp = $('#lock-pin'); if (inp) inp.focus();
 }
 
 function bindWarehouse() {
