@@ -82,6 +82,7 @@ function viewCheques() {
       '<td class="row-actions">' +
       (editable ? '<button type="button" class="icon-btn" data-action="cheque-edit" data-id="' + c2.id + '" aria-label="ویرایش">' + icon('pencil') + '</button>' : '') +
       (deletable ? '<button type="button" class="icon-btn danger-ghost" data-action="cheque-del" data-id="' + c2.id + '" aria-label="حذف">' + icon('trash') + '</button>' : '') +
+      (c2._src === 'receipt' ? '<button type="button" class="icon-btn danger-ghost" data-action="receipt-del" data-id="' + c2.id + '" aria-label="حذف پرداخت">' + icon('trash') + '</button>' : '') +
       (c2._src === 'cheque' && (c2.status === 'در انتظار' || c2.status === 'برگشت-خورده') ? '<button type="button" class="btn btn-ghost btn-sm" data-action="cheque-set" data-id="' + c2.id + '" data-value="در جریان">در جریان</button>' : '') +
       (c2._src === 'receipt' && !c2.cleared ? '<button type="button" class="btn btn-primary btn-sm" data-action="clear-cheque" data-id="' + c2.id + '">وصول</button>' : '') +
       '</td></tr>';

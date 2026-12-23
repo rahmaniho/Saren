@@ -438,15 +438,35 @@ document.addEventListener('click', async (e) => {
       location.hash = '#/purchases/new';
       break;
     }
+    case 'receipt-del': {
+      const r = state.receipts.find((x) => x.id === id);
+      if (!r || r.fromChequeId) break;
+      const party = r.type === 'customer' ? findCustomer(r.partyId) : findSupplier(r.partyId);
+      const extra = r.type === 'supplier' ? ' مبلغ به بدهی تأمین‌کننده برمی‌گردد.' : ' مبلغ از دریافتِ مشتری کسر می‌شود.';
+      const ok = await confirmDialog('حذف پرداخت', 'پرداخت ' + money(r.amount) + (party ? (r.type === 'supplier' ? ' به ' : ' از ') + party.name : '') + ' حذف می‌شود.' + (r.cleared && r.method === 'چک' ? ' سند وصول و سند ثبت آن خنثی می‌شود؛' : ' سند ثبت آن خنثی می‌شود؛') + extra, 'حذف پرداخت');
+      if (!ok) break;
+      try { deleteReceipt(id); toast('پرداخت حذف شد'); render(); }
+      catch (err) { toast(err.message, 'error'); }
+      break;
+    }
     case 'clear-cheque': {
       const r = state.receipts.find((x) => x.id === id);
       if (!r || r.cleared || r.fromChequeId) break;
-      const cust = findCustomer(r.partyId);
-      postJournal(todayISO(), 'وصول چک مشتری' + (cust ? ' — ' + cust.name : ''), [
-        { code: '1101', debit: r.amount }, { code: '1104', credit: r.amount },
-      ], 'وصول چک');
-      r.cleared = true; r.clearedDate = todayISO();
-      saveState(); toast('چک وصول و به صندوق اضافه شد');
+      if (r.type === 'supplier') {
+        const sup = findSupplier(r.partyId);
+        postJournal(todayISO(), 'وصول چک پرداختی' + (sup ? ' — ' + sup.name : ''), [
+          { code: '2102', debit: r.amount }, { code: '1102', credit: r.amount },
+        ], 'وصول چک');
+        r.cleared = true; r.clearedDate = todayISO();
+        saveState(); toast('چک پرداخت و از بانک کسر شد');
+      } else {
+        const cust = findCustomer(r.partyId);
+        postJournal(todayISO(), 'وصول چک مشتری' + (cust ? ' — ' + cust.name : ''), [
+          { code: '1101', debit: r.amount }, { code: '1104', credit: r.amount },
+        ], 'وصول چک');
+        r.cleared = true; r.clearedDate = todayISO();
+        saveState(); toast('چک وصول و به صندوق اضافه شد');
+      }
       render();
       break;
     }
