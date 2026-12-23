@@ -874,7 +874,6 @@ body.is-locked .main { padding: 0 !important; max-width: none !important; }
 .lock-card .fld { text-align: right; margin: 14px 0 12px; }
 .lock-hint { min-height: 20px; margin: 4px 0 2px; font-size: 12.5px; color: var(--muted); }
 .lock-toggle { margin-top: 2px; }
-.lock-default { margin: 10px 0 0; }
 .lock-pattern { position: relative; width: min(256px, 70vw); aspect-ratio: 1; margin: 12px auto 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .lock-pattern-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .lock-pattern-svg polyline { stroke: #159B62; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 4px rgba(21,155,98,.35)); }

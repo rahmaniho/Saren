@@ -337,7 +337,6 @@ function viewLock() {
           '<button class="btn btn-primary wide-btn" type="submit">' + icon('key') + ' ورود به سامانه</button>' +
         '</form>' +
         '<button type="button" class="btn btn-ghost btn-sm lock-toggle" id="lockUsePin">ورود با رمز عددی</button>' +
-        '<p class="muted tiny lock-default">رمز عددی پیش‌فرض: <b dir="ltr">1234</b> (معادل الگوی ردیف اول از چپ به راست) · از بخش امنیت قابل تغییر است</p>' +
       '</section>' +
       lockFooterHTML() +
     '</div></div>';
