@@ -513,6 +513,7 @@ function viewSaleNew() {
   h += '<label class="fld"><span>تخفیف (تومان)</span><input id="sf-discount" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>امتیاز باشگاه برای تخفیف</span><input id="sf-clubpoints" class="inp" type="number" min="0" step="1" value="0"><small class="cell-sub" id="sf-clubhint"></small></label>';
   h += '<label class="fld"><span>هزینه حمل (تومان)</span><input id="sf-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
+  h += '<label class="fld"><span>هزینه تخلیه (تومان)</span><input id="sf-unloading" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>نرخ ارزش افزوده (٪)</span><input id="sf-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
   h += '<label class="check-row"><input id="sf-vat" type="checkbox" checked> مشمول مالیات ارزش افزوده</label>';
   h += '</div>';
@@ -552,17 +553,19 @@ function updateSaleTotals() {
   if (hint) hint.textContent = custIdNow ? ('قابل استفاده: ' + faNum(clubAvailablePoints(custIdNow)) + ' امتیاز — هر امتیاز ' + faNum(cs.pointValueToman) + ' تومان تخفیف') : '';
   const effDisc = baseDisc + clubToman;
   const ship = parseNum($('#sf-shipping').value);
+  const unl = parseNum($('#sf-unloading').value);
   const vatRate = parseNum($('#sf-vatrate').value) || 10;
   const vat = $('#sf-vat').checked ? Math.round(Math.max(sub - effDisc, 0) * vatRate / 100) : 0;
-  const total = sub - effDisc + vat + ship;
+  const total = sub - effDisc + vat + ship + unl;
   box.innerHTML = '<div class="t-row"><span>جمع اقلام</span><strong>' + money(sub) + '</strong></div>' +
     '<div class="t-row"><span>تخفیف' + (clubDisc ? ' باشگاه (' + esc(lvlNow.name) + ' ' + faNum(lvlNow.discountPercent) + '٪)' : '') + '</span><strong class="text-danger">− ' + money(baseDisc) + '</strong></div>' +
     (pointsBurned ? '<div class="t-row"><span>امتیاز باشگاه (' + faNum(pointsBurned) + ' امتیاز)</span><strong class="text-danger">− ' + money(clubToman) + '</strong></div>' : '') +
-    '<div class="t-row"><span>ارزش افزوده (' + faNum(vatRate) + '٪)</span><strong>' + money(vat) + '</strong></div>' +
+    ($('#sf-vat').checked ? '<div class="t-row"><span>ارزش افزوده (' + faNum(vatRate) + '٪)</span><strong>' + money(vat) + '</strong></div>' : '') +
     '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div>' +
+    '<div class="t-row"><span>تخلیه</span><strong>' + money(unl) + '</strong></div>' +
     '<div class="t-row total"><span>مبلغ قابل پرداخت</span><strong>' + money(total) + '</strong></div>' +
     '<div class="t-words">' + esc(amountWords(total)) + '</div>';
-  return { items: items, sub: sub, disc: baseDisc, clubPoints: pointsBurned, clubReq: clubReq, clubToman: clubToman, ship: ship, vat: vat, total: total };
+  return { items: items, sub: sub, disc: baseDisc, clubPoints: pointsBurned, clubReq: clubReq, clubToman: clubToman, ship: ship, unl: unl, vat: vat, total: total };
 }
 
 function bindSaleForm() {
@@ -614,7 +617,7 @@ function bindSaleForm() {
         customerId: cid, date: $('#sf-date').value || todayISO(),
         dueDate: addDaysISO(parseInt($('#sf-term').value, 10) || 0, $('#sf-date').value || todayISO()),
         installmentsCount: parseInt($('#sf-instcount').value, 10) || 1, termDays: parseInt($('#sf-term').value, 10) || 30,
-        items: t.items, discountAmount: t.disc, clubPoints: t.clubReq, shipping: t.ship, vatRate: parseNum($('#sf-vatrate').value) || 10,
+        items: t.items, discountAmount: t.disc, clubPoints: t.clubReq, shipping: t.ship, unloading: t.unl, vatRate: parseNum($('#sf-vatrate').value) || 10,
         vatApplies: $('#sf-vat').checked, note: $('#sf-note').value.trim(),
       }, confirmed);
       toast(confirmed ? 'فاکتور ' + s.number + ' ثبت و موجودی کم شد' : 'پیش‌فاکتور ' + s.number + ' ذخیره شد');
@@ -669,7 +672,7 @@ function invoiceDocData(sale, tpl, shop) {
     buyerName: cust ? cust.name : '',
     meta: [['شماره فاکتور', sale.number], ['تاریخ صدور', fmtDate(sale.date)], sale.dueDate && !isReturn ? ['تاریخ اعتبار / سررسید', fmtDate(sale.dueDate)] : null].filter(Boolean),
     rows: rows,
-    calc: { sub: c.sub, discount: c.discount, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, total: c.total },
+    calc: { sub: c.sub, discount: c.discount, clubDiscount: sale.clubDiscount || 0, vat: c.vat, vatRate: sale.vatRate == null ? 10 : sale.vatRate, vatApplies: sale.vatApplies !== false, shipping: c.shipping, unloading: c.unloading, total: c.total },
     paymentRows: paymentRows,
     paidRows: paid > 0 ? [['پرداخت‌شده', money(paid)]].concat(c.total - paid > 0 && !isReturn ? [['مانده قابل پرداخت', money(c.total - paid)]] : []) : [],
     status: sale.status || '',
@@ -701,7 +704,7 @@ function purchaseDocData(pur, tpl, shop) {
     buyerName: sup ? sup.name : '',
     meta: [['شماره خرید', pur.number], ['شماره فاکتور تأمین‌کننده', pur.supplierInvoice], ['تاریخ خرید', fmtDate(pur.date)]].filter((r) => r[1]),
     rows: rows,
-    calc: { sub: c.goods, discount: 0, clubDiscount: 0, vat: c.vat, vatRate: pur.vatRate == null ? 10 : pur.vatRate, vatApplies: true, shipping: c.shipping, total: c.total },
+    calc: { sub: c.goods, discount: 0, clubDiscount: 0, vat: c.vat, vatRate: pur.vatRate == null ? 10 : pur.vatRate, vatApplies: pur.vatApplies !== false, shipping: c.shipping, unloading: c.unloading, total: c.total },
     paymentRows: [], paidRows: [],
     status: pur.status || '',
     note: pur.note || '',
@@ -766,8 +769,9 @@ function invpBottomHTML(o, tpl, shop) {
   totals += '<div class="invp-t-row"><span>جمع کل اقلام</span><b>' + faNum(c.sub) + ' تومان</b></div>';
   if (c.discount > 0) totals += '<div class="invp-t-row invp-neg"><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + ' تومان</b></div>';
   totals += '<div class="invp-t-row"><span>مبلغ خالص</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + ' تومان</b></div>';
-  totals += '<div class="invp-t-row"><span>ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪) — افزوده به مبلغ') + '</span><b>' + (c.vatApplies === false ? '۰' : '+' + faNum(c.vat)) + ' تومان</b></div>';
+  if (c.vatApplies !== false) totals += '<div class="invp-t-row"><span>ارزش افزوده (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪) — افزوده به مبلغ</span><b>+' + faNum(c.vat) + ' تومان</b></div>';
   if (c.shipping > 0) totals += '<div class="invp-t-row"><span>هزینه حمل</span><b>' + faNum(c.shipping) + ' تومان</b></div>';
+  if (c.unloading > 0) totals += '<div class="invp-t-row"><span>هزینه تخلیه</span><b>' + faNum(c.unloading) + ' تومان</b></div>';
   totals += '<div class="invp-t-row invp-grand"><span>مبلغ قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
   totals += '</div>';
   let h = '<section class="invp-bottom"><div class="invp-bottomrow"><div class="invp-wordswrap">' + words + '</div>' + totals + '</div>';
@@ -966,7 +970,7 @@ function viewSaleDetail(id) {
   const receipts = state.receipts.filter((r) => r.saleId === s.id);
   let h = backLink('#/sales', 'بازگشت به فروش‌ها');
   h += pageHead((s.kind === 'return' ? 'برگشت از فروش ' : 'فاکتور فروش ') + s.number, 'تاریخ ' + fmtDate(s.date) + (s.dueDate ? ' · سررسید ' + fmtDate(s.dueDate) : ''), '<a class="btn btn-ghost" href="#/sales/' + s.id + '/print">' + icon('printer') + ' چاپ فاکتور</a>');
-  h += '<div class="badges-row">' + toneBadgeForStatus(s) + (s.kind === 'return' ? badge('مرجع: فاکتور ' + ((findSale(s.refSaleId) || {}).number || s.refSaleId), 'b-gray') : '') + badge('ارزش افزوده ' + faNum(s.vatRate ?? 10) + '٪', 'b-blue') + doveDateBadge(s) + '</div>';
+  h += '<div class="badges-row">' + toneBadgeForStatus(s) + (s.kind === 'return' ? badge('مرجع: فاکتور ' + ((findSale(s.refSaleId) || {}).number || s.refSaleId), 'b-gray') : '') + (s.vatApplies === false ? badge('معاف از ارزش افزوده', 'b-gray') : badge('ارزش افزوده ' + faNum(s.vatRate ?? 10) + '٪', 'b-blue')) + doveDateBadge(s) + '</div>';
   if (s.kind === 'return') {
     const origR = findSale(s.refSaleId);
     const extraNoteR = s.note && !(origR && s.note === 'برگشت از فروش فاکتور ' + origR.number) ? ' — ' + esc(s.note) : '';
@@ -986,8 +990,9 @@ function viewSaleDetail(id) {
   h += '</tbody></table></div>';
   h += '<div class="totals-box flat"><div class="t-row"><span>جمع اقلام</span><strong>' + money(c.sub) + '</strong></div>';
   if (c.discount) h += '<div class="t-row"><span>تخفیف</span><strong>− ' + money(c.discount) + '</strong></div>';
-  h += '<div class="t-row"><span>ارزش افزوده</span><strong>' + money(c.vat) + '</strong></div>';
+  if (s.vatApplies !== false) h += '<div class="t-row"><span>ارزش افزوده</span><strong>' + money(c.vat) + '</strong></div>';
   if (c.shipping) h += '<div class="t-row"><span>حمل</span><strong>' + money(c.shipping) + '</strong></div>';
+  if (c.unloading) h += '<div class="t-row"><span>تخلیه</span><strong>' + money(c.unloading) + '</strong></div>';
   h += '<div class="t-row total"><span>مبلغ قابل پرداخت</span><strong>' + money(c.total) + '</strong></div>';
   h += '<div class="t-row"><span>پرداخت‌شده</span><strong class="text-green">' + money(paid) + '</strong></div>';
   if (s.kind === 'sale' && s.status === 'تأییدشده') h += '<div class="t-row"><span>مانده</span><strong class="' + (rem > 0 ? 'text-danger' : 'text-green') + '">' + money(rem) + '</strong></div>';
@@ -1552,7 +1557,9 @@ function viewPurchaseNew() {
   h += '<label class="fld"><span>شماره فاکتور تأمین‌کننده</span><input id="pf2-supinv" class="inp" placeholder="مثلاً INV-1405-2214"></label>';
   h += '<label class="fld"><span>تاریخ رسید کالا</span><input id="pf2-date" class="inp" type="date" value="' + todayISO() + '"></label>';
   h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
+  h += '<label class="fld"><span>هزینه تخلیه خرید (تومان)</span><input id="pf2-unloading" class="inp" type="text" inputmode="numeric" value="۰"></label>';
   h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="10"></label>';
+  h += '<label class="check-row"><input id="pf2-vat" type="checkbox" checked> مشمول مالیات ارزش افزوده</label>';
   h += '</div>';
   h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + (preItems.length ? preItems.map((it) => purchaseItemRowHTML(it.productId, it.qty)).join('') : purchaseItemRowHTML()) + '</div>';
   if (preProd) h += '<script>/* preselect از طریق bind */</script>';
@@ -1596,9 +1603,10 @@ function bindPurchaseForm() {
     let goods = 0;
     $$('#purchaseItems [data-row]').forEach((row) => { goods += (parseInt($('.item-qty', row).value, 10) || 0) * parseNum($('.item-price', row).value); });
     const ship = parseNum($('#pf2-shipping').value);
+    const unl = parseNum($('#pf2-unloading').value);
     const vatRate = parseNum($('#pf2-vatrate').value) || 10;
-    const vat = Math.round(goods * vatRate / 100);
-    box.innerHTML = '<div class="t-row"><span>جمع خرید</span><strong>' + money(goods) + '</strong></div><div class="t-row"><span>مالیات خرید (' + faNum(vatRate) + '٪) — کد 1107</span><strong>' + money(vat) + '</strong></div><div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div><div class="t-row total"><span>قابل پرداخت به تأمین‌کننده</span><strong>' + money(goods + vat + ship) + '</strong></div>';
+    const vat = $('#pf2-vat').checked ? Math.round(goods * vatRate / 100) : 0;
+    box.innerHTML = '<div class="t-row"><span>جمع خرید</span><strong>' + money(goods) + '</strong></div>' + ($('#pf2-vat').checked ? '<div class="t-row"><span>مالیات خرید (' + faNum(vatRate) + '٪) — کد 1107</span><strong>' + money(vat) + '</strong></div>' : '') + '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div><div class="t-row"><span>تخلیه</span><strong>' + money(unl) + '</strong></div><div class="t-row total"><span>قابل پرداخت به تأمین‌کننده</span><strong>' + money(goods + vat + ship + unl) + '</strong></div>';
   };
   form.addEventListener('input', (e) => {
     if (e.target.classList.contains('item-product')) {
@@ -1626,7 +1634,7 @@ function bindPurchaseForm() {
     });
     if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
     const paidAmt = parseNum($('#pf2-paid').value);
-    const p = receivePurchase({ supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || todayISO(), shipping: parseNum($('#pf2-shipping').value), vatRate: parseNum($('#pf2-vatrate').value) || 10, items }, paidAmt > 0 ? { amount: paidAmt, method: $('#pf2-method').value } : null);
+    const p = receivePurchase({ supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || todayISO(), shipping: parseNum($('#pf2-shipping').value), unloading: parseNum($('#pf2-unloading').value), vatApplies: $('#pf2-vat').checked, vatRate: parseNum($('#pf2-vatrate').value) || 10, items }, paidAmt > 0 ? { amount: paidAmt, method: $('#pf2-method').value } : null);
     toast('خرید ' + p.number + ' ثبت شد و بچ‌ها وارد انبار شدند');
     location.hash = '#/purchases/' + p.id;
   });
@@ -1658,7 +1666,9 @@ function viewPurchaseEdit(id) {
   h += '<label class="fld"><span>شماره فاکتور تأمین‌کننده</span><input id="pf2-supinv" class="inp" dir="ltr" value="' + esc(p.supplierInvoice || '') + '"></label>';
   h += '<label class="fld"><span>تاریخ رسید کالا</span><input id="pf2-date" class="inp" type="date" value="' + esc(p.date || todayISO()) + '"></label>';
   h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="' + faNum(p.shipping || 0) + '"></label>';
+  h += '<label class="fld"><span>هزینه تخلیه خرید (تومان)</span><input id="pf2-unloading" class="inp" type="text" inputmode="numeric" value="' + faNum(p.unloading || 0) + '"></label>';
   h += '<label class="fld"><span>نرخ مالیات خرید (٪)</span><input id="pf2-vatrate" class="inp" type="number" min="0" max="30" value="' + (p.vatRate == null ? 10 : p.vatRate) + '"></label>';
+  h += '<label class="check-row"><input id="pf2-vat" type="checkbox"' + (p.vatApplies === false ? '' : ' checked') + '> مشمول مالیات ارزش افزوده</label>';
   h += '</div>';
   h += '<div class="form-sec"><h3>اقلام خرید</h3><div id="purchaseItems">' + (p.items || []).map((it, i) => purchaseItemRowHTML(it.productId, it.qty, i)).join('') + '</div>';
   h += '<button type="button" class="btn btn-ghost" id="addPurchaseItem">' + icon('plus') + ' افزودن قلم</button></div>';
@@ -1677,9 +1687,10 @@ function bindPurchaseEdit(id) {
     let goods = 0;
     $$('#purchaseItems [data-row]').forEach((row) => { goods += (parseInt($('.item-qty', row).value, 10) || 0) * parseNum($('.item-price', row).value); });
     const ship = parseNum($('#pf2-shipping').value);
+    const unl = parseNum($('#pf2-unloading').value);
     const vatRate = parseNum($('#pf2-vatrate').value) || 10;
-    const vat = Math.round(goods * vatRate / 100);
-    box.innerHTML = '<div class="t-row"><span>جمع خرید</span><strong>' + money(goods) + '</strong></div><div class="t-row"><span>مالیات خرید (' + faNum(vatRate) + '٪) — کد 1107</span><strong>' + money(vat) + '</strong></div><div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div><div class="t-row total"><span>قابل پرداخت به تأمین‌کننده</span><strong>' + money(goods + vat + ship) + '</strong></div>';
+    const vat = $('#pf2-vat').checked ? Math.round(goods * vatRate / 100) : 0;
+    box.innerHTML = '<div class="t-row"><span>جمع خرید</span><strong>' + money(goods) + '</strong></div>' + ($('#pf2-vat').checked ? '<div class="t-row"><span>مالیات خرید (' + faNum(vatRate) + '٪) — کد 1107</span><strong>' + money(vat) + '</strong></div>' : '') + '<div class="t-row"><span>حمل</span><strong>' + money(ship) + '</strong></div><div class="t-row"><span>تخلیه</span><strong>' + money(unl) + '</strong></div><div class="t-row total"><span>قابل پرداخت به تأمین‌کننده</span><strong>' + money(goods + vat + ship + unl) + '</strong></div>';
   };
   form.addEventListener('input', (e) => {
     if (e.target.classList.contains('item-product')) {
@@ -1716,7 +1727,7 @@ function bindPurchaseEdit(id) {
     if (!ok || !items.length || items.some((i) => i.unitPrice <= 0)) { toast('کالا و قیمت خرید همه اقلام را وارد کنید', 'error'); return; }
     const vr = $('#pf2-vatrate').value;
     try {
-      editPurchase(p, { supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || p.date, shipping: parseNum($('#pf2-shipping').value), vatRate: vr === '' ? 10 : parseNum(vr), items });
+      editPurchase(p, { supplierId: supId, supplierInvoice: ($('#pf2-supinv') || {}).value || '', date: $('#pf2-date').value || p.date, shipping: parseNum($('#pf2-shipping').value), unloading: parseNum($('#pf2-unloading').value), vatApplies: $('#pf2-vat').checked, vatRate: vr === '' ? 10 : parseNum(vr), items });
     } catch (err) { toast(err.message, 'error'); return; }
     toast('ویرایش خرید ' + p.number + ' ثبت شد');
     location.hash = '#/purchases/' + p.id;
@@ -1735,7 +1746,7 @@ function viewPurchaseDetail(id) {
   h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ / انقضاء</th><th>تعداد</th><th>قیمت خرید</th><th>مبلغ</th></tr></thead><tbody>';
   p.items.forEach((i) => { h += '<tr><td><strong>' + esc(i.name) + '</strong><small class="cell-sub">' + esc(i.unit || '') + '</small></td><td class="small" dir="ltr">' + esc(i.batchNo || '—') + (i.expiryDate ? '<br>انقضاء: ' + fmtDate(i.expiryDate) : '') + '</td><td>' + faNum(i.qty) + '</td><td>' + money(i.unitPrice) + '</td><td>' + money(i.qty * i.unitPrice) + '</td></tr>'; });
   h += '</tbody></table></div>';
-  h += '<div class="totals-box flat"><div class="t-row"><span>جمع خرید</span><strong>' + money(c.goods) + '</strong></div><div class="t-row"><span>مالیات خرید (1107)</span><strong>' + money(c.vat) + '</strong></div><div class="t-row"><span>حمل</span><strong>' + money(c.shipping) + '</strong></div><div class="t-row total"><span>قابل پرداخت</span><strong>' + money(c.total) + '</strong></div><div class="t-row"><span>پرداخت‌شده</span><strong class="text-green">' + money(paid) + '</strong></div><div class="t-row"><span>مانده بدهی</span><strong class="' + (c.total - paid > 0 ? 'text-danger' : 'text-green') + '">' + money(c.total - paid) + '</strong></div></div>';
+  h += '<div class="totals-box flat"><div class="t-row"><span>جمع خرید</span><strong>' + money(c.goods) + '</strong></div>' + (p.vatApplies === false ? '' : '<div class="t-row"><span>مالیات خرید (1107)</span><strong>' + money(c.vat) + '</strong></div>') + '<div class="t-row"><span>حمل</span><strong>' + money(c.shipping) + '</strong></div>' + (c.unloading ? '<div class="t-row"><span>تخلیه</span><strong>' + money(c.unloading) + '</strong></div>' : '') + '<div class="t-row total"><span>قابل پرداخت</span><strong>' + money(c.total) + '</strong></div><div class="t-row"><span>پرداخت‌شده</span><strong class="text-green">' + money(paid) + '</strong></div><div class="t-row"><span>مانده بدهی</span><strong class="' + (c.total - paid > 0 ? 'text-danger' : 'text-green') + '">' + money(c.total - paid) + '</strong></div></div>';
   h += '</section>';
   if (recs.length) {
     h += '<section class="card"><div class="card-head"><h3>' + icon('wallet') + ' پرداخت‌ها</h3></div><ul class="mini-list">';

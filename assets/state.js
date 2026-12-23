@@ -45,6 +45,7 @@ const ACCOUNTS = {
   '4103': { name: 'تخفیفات فروش', type: 'contra-income', group: '41' },
   '4201': { name: 'سایر درآمدها', type: 'income', group: '42' },
   '4202': { name: 'درآمد مشاوره و بازدید', type: 'income', group: '42' },
+  '4203': { name: 'درآمد تخلیه و بارگیری', type: 'income', group: '42' },
   '5101': { name: 'بهای تمام‌شده کالای فروش‌رفته', type: 'cogs', group: '51' },
   '5102': { name: 'برگشت از خرید', type: 'contra-cogs', group: '51' },
   '5201': { name: 'اجاره', type: 'expense', group: '52' },
@@ -53,6 +54,7 @@ const ACCOUNTS = {
   '5204': { name: 'حمل‌ونقل', type: 'expense', group: '52' },
   '5205': { name: 'تبلیغات', type: 'expense', group: '52' },
   '5206': { name: 'لوازم اداری', type: 'expense', group: '52' },
+  '5207': { name: 'هزینه تخلیه و بارگیری', type: 'expense', group: '52' },
   '5301': { name: 'کارمزد بانکی', type: 'expense', group: '53' },
   '5302': { name: 'بهره وام', type: 'expense', group: '53' },
   '5303': { name: 'چک برگشتی', type: 'expense', group: '53' },
@@ -283,13 +285,15 @@ function saleCalc(s) {
   const disc = Math.min(Math.max(s.discountAmount || 0, 0), sub);
   const vat = s.vatApplies === false ? 0 : Math.round(Math.max(sub - disc, 0) * (s.vatRate ?? 10) / 100);
   const shipping = Math.max(s.shipping || 0, 0);
-  return { sub, discount: disc, vat, shipping, total: sub - disc + vat + shipping, revenue: sub - disc };
+  const unloading = Math.max(s.unloading || 0, 0);
+  return { sub, discount: disc, vat, shipping, unloading, total: sub - disc + vat + shipping + unloading, revenue: sub - disc };
 }
 function purchaseCalc(p) {
   const goods = (p.items || []).reduce((a, i) => a + i.qty * i.unitPrice, 0);
-  const vat = Math.round(goods * (p.vatRate ?? 10) / 100);
+  const vat = p.vatApplies === false ? 0 : Math.round(goods * (p.vatRate ?? 10) / 100);
   const shipping = Math.max(p.shipping || 0, 0);
-  return { goods, vat, shipping, total: goods + vat + shipping };
+  const unloading = Math.max(p.unloading || 0, 0);
+  return { goods, vat, shipping, unloading, total: goods + vat + shipping + unloading };
 }
 const saleCogs = (s) => (s.items || []).reduce((a, i) => a + (i.allocations || []).reduce((x, al) => x + al.qty * al.unitCost, 0), 0);
 const salePaid = (saleId) => state.receipts.filter((r) => r.type === 'customer' && r.saleId === saleId).reduce((a, r) => a + r.amount, 0);
@@ -393,6 +397,7 @@ function postSaleJournal(s) {
     const lines = [{ code: '1103', debit: c.total }, { code: '4101', credit: c.revenue + c.discount }, { code: '2103', credit: c.vat }];
     if (c.discount) lines.push({ code: '4103', debit: c.discount });
     if (c.shipping) lines.push({ code: '4201', credit: c.shipping });
+    if (c.unloading) lines.push({ code: '4203', credit: c.unloading });
     postJournal(s.date, 'فاکتور فروش ' + s.number + ' — ' + cust, lines, 'فروش ' + s.number);
     postJournal(s.date, 'بهای تمام‌شده فاکتور ' + s.number, [
       { code: '5101', debit: saleCogs(s) }, { code: '1105', credit: saleCogs(s) },
@@ -400,7 +405,7 @@ function postSaleJournal(s) {
   }
 }
 function createSale(data, confirmed) {
-  const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
+  const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, shipping: 0, unloading: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
   if (!(s.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
   s.items.forEach((i) => { if (!(i.qty > 0)) throw new Error('تعداد هر قلم باید بیشتر از صفر باشد'); if ((i.unitPrice || 0) < 0) throw new Error('قیمت واحد نمی‌تواند منفی باشد'); });
   // امتیاز باشگاه: تبدیل امتیاز درخواستی به تخفیف (منبع حقیقت موتور است، نه فرم)
@@ -503,7 +508,7 @@ function createReturn(orig, returnItems, opts) {
 
 /* ================= عملیات خرید ================= */
 function receivePurchase(data, initialPayment) {
-  const p = Object.assign({ id: uid('PU'), number: String(state.counters.purchase++), date: todayISO(), shipping: 0, vatRate: 10, items: [] }, data);
+  const p = Object.assign({ id: uid('PU'), number: String(state.counters.purchase++), date: todayISO(), shipping: 0, unloading: 0, vatRate: 10, vatApplies: true, items: [] }, data);
   if (!(p.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
   p.items.forEach((i) => {
     const prod = findProduct(i.productId);
@@ -520,6 +525,7 @@ function receivePurchase(data, initialPayment) {
   const sup = (findSupplier(p.supplierId) || {}).name || '';
   const lines = [{ code: '1105', debit: c.goods }, { code: '1107', debit: c.vat }];
   if (c.shipping) lines.push({ code: '5204', debit: c.shipping });
+  if (c.unloading) lines.push({ code: '5207', debit: c.unloading });
   lines.push({ code: '2101', credit: c.total });
   postJournal(p.date, 'خرید از ' + sup + ' — فاکتور خرید ' + p.number, lines, 'خرید ' + p.number);
   saveState();
@@ -617,15 +623,18 @@ function editPurchase(purchase, data) {
   purchase.supplierInvoice = data.supplierInvoice || '';
   purchase.date = data.date || purchase.date;
   purchase.shipping = Math.max(parseNum(data.shipping) || 0, 0);
+  purchase.unloading = Math.max(parseNum(data.unloading) || 0, 0);
+  if (data.vatApplies !== undefined) purchase.vatApplies = data.vatApplies !== false;
   purchase.vatRate = data.vatRate == null ? (purchase.vatRate ?? 10) : data.vatRate;
   purchase.items = newItems;
   const newCalc = purchaseCalc(purchase);
-  const dG = newCalc.goods - oldCalc.goods, dV = newCalc.vat - oldCalc.vat, dS = newCalc.shipping - oldCalc.shipping, dT = newCalc.total - oldCalc.total;
-  if (dG || dV || dS || dT) {
+  const dG = newCalc.goods - oldCalc.goods, dV = newCalc.vat - oldCalc.vat, dS = newCalc.shipping - oldCalc.shipping, dU = newCalc.unloading - oldCalc.unloading, dT = newCalc.total - oldCalc.total;
+  if (dG || dV || dS || dU || dT) {
     const lines = [];
     if (dG > 0) lines.push({ code: '1105', debit: dG }); else if (dG < 0) lines.push({ code: '1105', credit: -dG });
     if (dV > 0) lines.push({ code: '1107', debit: dV }); else if (dV < 0) lines.push({ code: '1107', credit: -dV });
     if (dS > 0) lines.push({ code: '5204', debit: dS }); else if (dS < 0) lines.push({ code: '5204', credit: -dS });
+    if (dU > 0) lines.push({ code: '5207', debit: dU }); else if (dU < 0) lines.push({ code: '5207', credit: -dU });
     if (dT > 0) lines.push({ code: '2101', credit: dT }); else if (dT < 0) lines.push({ code: '2101', debit: -dT });
     postJournal(purchase.date, 'اصلاح خرید ' + purchase.number + ' — ' + sup.name, lines, 'اصلاح خرید ' + purchase.number);
   }
@@ -811,13 +820,13 @@ function addPartner(data) {
 function getExpenseCategories(kind) {
   const expense = [
     { name: 'سایر هزینه‌ها', code: '5904' }, { name: 'اجاره', code: '5201' }, { name: 'حقوق و دستمزد', code: '5202' },
-    { name: 'آب، برق، گاز', code: '5203' }, { name: 'حمل‌ونقل', code: '5204' }, { name: 'تبلیغات', code: '5205' },
+    { name: 'آب، برق، گاز', code: '5203' }, { name: 'حمل‌ونقل', code: '5204' }, { name: 'هزینه تخلیه و بارگیری', code: '5207' }, { name: 'تبلیغات', code: '5205' },
     { name: 'لوازم اداری', code: '5206' }, { name: 'کارمزد بانکی', code: '5301' }, { name: 'بهره وام', code: '5302' },
     { name: 'چک برگشتی', code: '5303' }, { name: 'استهلاک', code: '5901' }, { name: 'ضایعات انبار', code: '5902' },
     { name: 'اختلافات موجودی', code: '5903' },
   ];
   const income = [
-    { name: 'سایر درآمدها', code: '4201' }, { name: 'درآمد حمل و خدمات', code: '4201' }, { name: 'درآمد مشاوره و بازدید', code: '4202' },
+    { name: 'سایر درآمدها', code: '4201' }, { name: 'درآمد حمل و خدمات', code: '4201' }, { name: 'درآمد مشاوره و بازدید', code: '4202' }, { name: 'درآمد تخلیه و بارگیری', code: '4203' },
   ];
   const base = kind === 'income' ? income : expense;
   return base.concat((state.customCategories || []).filter((c) => c.kind === kind));
