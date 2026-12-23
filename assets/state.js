@@ -156,6 +156,17 @@ function ensureStateDefaults() {
     state.schemaVersion = 3;
     try { saveState(); } catch (e) { void e; }
   }
+  // مهاجرت یک‌بارهٔ نسخهٔ دادهٔ ۴: خام‌سازی مقادیر پیش‌فرض بذری (نام فروشگاه/کاربر و آخرین ورود).
+  // فقط وقتی دقیقاً همان پیش‌فرض قدیمی باشد خالی می‌شود؛ نام سفارشی کاربر دست‌نخورده می‌ماند.
+  if ((+state.schemaVersion || 3) < 4) {
+    if (state.shop && state.shop.name === 'سارن') state.shop.name = '';
+    if (state.user && state.user.name === 'مدیر سارن') { state.user.name = ''; state.user.avatar = ''; }
+    if (Array.isArray(state.users)) state.users.forEach((u) => {
+      if (u && u.id === 'u1' && u.name === 'مدیر سارن') { u.name = ''; u.lastLogin = null; }
+    });
+    state.schemaVersion = 4;
+    try { saveState(); } catch (e) { void e; }
+  }
 }
 function migrateV1(old) {
   const map = { '1112': '1103', '1106': '1104', '2104': '2102', '3011': '3101', '4102': '4201', '6101': '5904', '6102': '5204', '6103': '5201', '6104': '5205' };
@@ -236,10 +247,10 @@ function resetState() {
    کدینگ حساب‌ها در ACCOUNTS) وجود دارد و همه مجموعه‌های عملیاتی خالی‌اند. */
 function seedState() {
   return {
-    shop: { name: 'سارن', phone: '', email: '', address: '', econCode: '', nationalId: '', logoData: null },
-    user: { name: 'مدیر سارن', mobile: '', email: '', avatar: 'flower', password: DEFAULT_USER_PASS_HASH },
+    shop: { name: '', phone: '', email: '', address: '', econCode: '', nationalId: '', logoData: null },
+    user: { name: '', mobile: '', email: '', avatar: '', password: DEFAULT_USER_PASS_HASH },
     users: [
-      { id: 'u1', name: 'مدیر سارن', mobile: '', role: 'مدیر', active: true, lastLogin: addDaysISO(0), access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
+      { id: 'u1', name: '', mobile: '', role: 'مدیر', active: true, lastLogin: null, access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
     ],
     appearance: { theme: 'light', currency: 'تومان', persianDigits: true },
     dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },
@@ -250,7 +261,7 @@ function seedState() {
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: [], visits: [], stockEvents: [], stockCounts: [], assets: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(), clubSettings: { pointValueToman: 1000, referralBonusPoints: 50 },
-    schemaVersion: 3, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
+    schemaVersion: 4, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
     counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 },
   };
 }
@@ -614,7 +625,9 @@ function alertsList() {
       out.push({ type: 'cheque', title: (d < 0 ? 'چک سررسید گذشته' : 'چک در راه: ') + money(r.amount), desc: cust + ' — سررسید ' + fmtDate(r.chequeDue), link: '#/cash' });
     }
   });
-  if (backupOverdue()) {
+  // هشدار پشتیبان فقط وقتی داده‌ای برای از دست دادن هست؛ در حالت خام (بدون هیچ رکوردی) نمایش داده نمی‌شود
+  const hasAnyData = ['products', 'customers', 'suppliers', 'sales', 'purchases', 'receipts', 'expenses', 'journal', 'banks', 'cheques', 'assets', 'visits'].some((k) => Array.isArray(state[k]) && state[k].length > 0);
+  if (backupOverdue() && hasAnyData) {
     const lastB = lastBackupISO();
     out.push({ type: 'backup', title: 'پشتیبان‌گیری انجام نشده است', desc: lastB ? ('آخرین پشتیبان ' + fmtDate(lastB.slice(0, 10)) + ' بوده و بیش از ۷ روز گذشته است') : 'هنوز هیچ پشتیبانی تهیه نشده است؛ برای حفظ اطلاعات همین حالا نسخه پشتیبان بگیرید', link: '#/settings/backup' });
   }

@@ -636,7 +636,7 @@ function shopRows(shop) {
   shop = shop || state.shop || {};
   return [['نام شرکت', shop.name], ['شناسه ملی', shop.nationalId], ['شماره اقتصادی', shop.econCode], ['نشانی', shop.address], ['تلفن', shop.phone]];
 }
-function invpRow(label, value) { return value ? '<div class="invp-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>' : ''; }
+function invpRow(label, value) { return value ? '<div class="invp-pr"><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>' : ''; }
 function invoiceDocData(sale, tpl, shop) {
   tpl = tpl || state.invoiceTemplate;
   shop = shop || state.shop;
@@ -722,23 +722,29 @@ function invpDims(paperIn, orientIn) {
   const mar = paper === 'A5' ? 4 : 8;
   return { paper: paper, land: land, key: paper.toLowerCase() + (land ? 'l' : ''), mar: mar, wMm: pw - mar * 2 - 1, hMm: ph - mar * 2 - 2, sizeCss: paper + (land ? ' landscape' : ' portrait') };
 }
-function invpBannerHTML(o, tpl, shop, logo) {
-  const slogan = (tpl.headerText && String(tpl.headerText).trim()) || 'کشاورزی موفق، آینده‌ای سبزتر';
-  let h = '<div class="invp-banner"><div class="invp-banner-txt">';
+function invpHeadHTML(o, tpl, shop, logo) {
+  let h = '<header class="invp-head"><div class="invp-brand">';
   if (tpl.showLogo !== false) h += '<img class="invp-logo" src="' + esc(logo) + '" alt="">';
-  h += '<div class="invp-brandtx"><small>شرکت پخش نهاده‌های کشاورزی</small><strong>' + esc(shop.name || 'فروشگاه') + '</strong><span>عرضه کننده انواع کود، سم و بذر</span><em class="invp-ribbon">' + esc(slogan) + '</em></div>';
-  h += '</div><svg class="invp-wave" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0,12 C28,1 72,1 100,12 L100,12 L0,12 Z"></path></svg></div>';
+  h += '<div class="invp-brandtx"><div class="invp-brand-name">' + esc(shop.name || 'فروشگاه') + '</div>';
+  const slogan = tpl.headerText && String(tpl.headerText).trim();
+  if (slogan) h += '<div class="invp-meta">' + esc(slogan) + '</div>';
+  if (shop.address) h += '<div class="invp-meta">' + esc(shop.address) + '</div>';
+  if (shop.phone) h += '<div class="invp-meta" dir="ltr">' + esc(shop.phone) + '</div>';
+  if (shop.nationalId) h += '<div class="invp-meta">شناسه ملی: <span dir="ltr">' + esc(shop.nationalId) + '</span></div>';
+  if (shop.econCode) h += '<div class="invp-meta">کد اقتصادی: <span dir="ltr">' + esc(shop.econCode) + '</span></div>';
+  h += '</div></div>';
+  h += '<div class="invp-title-block"><div class="invp-title-pill">' + esc(o.kindTitle) + '</div>';
+  (o.meta || []).forEach((r, i) => {
+    if (i === 0) h += '<div class="invp-no">' + esc(r[0]) + ': <b dir="ltr">' + esc(r[1]) + '</b></div>';
+    else h += '<div class="invp-meta">' + esc(r[0]) + ': ' + esc(r[1]) + '</div>';
+  });
+  if (o.status) h += '<div class="invp-meta">وضعیت: ' + esc(o.status) + '</div>';
+  h += '</div></header>';
   return h;
 }
-function invpTitleHTML(o) { return '<div class="invp-titlewrap"><span class="invp-title-pill">' + esc(o.kindTitle) + '</span></div>'; }
 function invpPartnersHTML(o) {
-  let h = '<div class="invp-partners">';
-  h += '<div class="invp-box invp-box--party"><h4>' + icon('store') + ' ' + esc(o.sellerTitle) + '</h4>' + o.sellerRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
-  h += '<div class="invp-sidecol">';
-  h += '<div class="invp-box invp-box--meta">' + o.meta.map((r) => invpRow(r[0], r[1])).join('') + (o.status ? invpRow('وضعیت', o.status) : '') + '</div>';
-  h += '<div class="invp-box invp-box--party"><h4>' + icon('user') + ' ' + esc(o.buyerTitle) + '</h4>' + o.buyerRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
-  h += '</div></div>';
-  return h;
+  const box = (title, rows) => '<div class="invp-party"><div class="invp-party-title">' + esc(title) + '</div><dl class="invp-party-rows">' + (rows || []).map((r) => invpRow(r[0], r[1])).join('') + '</dl></div>';
+  return '<section class="invp-parties">' + box(o.sellerTitle, o.sellerRows) + box(o.buyerTitle, o.buyerRows) + '</section>';
 }
 function invpTableHTML(o, idxs) {
   let h = '<table class="invp-table"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"></colgroup>';
@@ -753,38 +759,42 @@ function invpTableHTML(o, idxs) {
 }
 function invpBottomHTML(o, tpl, shop) {
   const c = o.calc;
-  let side = '';
-  if (tpl.amountInWords !== false) side += '<div class="invp-box invp-box--words"><h4>مبلغ به حروف</h4><p class="invp-words">' + esc(amountWords(c.total)) + '</p></div>';
-  if (o.paymentRows && o.paymentRows.length) side += '<div class="invp-box invp-box--pay"><h4>' + icon('card') + ' اطلاعات پرداخت</h4>' + o.paymentRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
-  if (o.paidRows && o.paidRows.length) side += '<div class="invp-box"><h4>' + icon('banknote') + ' وضعیت پرداخت</h4>' + o.paidRows.map((r) => invpRow(r[0], r[1])).join('') + '</div>';
+  let words = '';
+  if (tpl.amountInWords !== false) words += '<div class="invp-box--words invp-wordsbox"><b>مبلغ قابل پرداخت به حروف:</b> <span class="invp-words">' + esc(amountWords(c.total)) + '</span></div>';
+  if (tpl.showBarcode) words += '<div class="invp-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
+  let totals = '<div class="invp-totals">';
+  totals += '<div class="invp-t-row"><span>جمع کل اقلام</span><b>' + faNum(c.sub) + ' تومان</b></div>';
+  if (c.discount > 0) totals += '<div class="invp-t-row invp-neg"><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + ' تومان</b></div>';
+  totals += '<div class="invp-t-row"><span>مبلغ خالص</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + ' تومان</b></div>';
+  totals += '<div class="invp-t-row"><span>ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪) — افزوده به مبلغ') + '</span><b>' + (c.vatApplies === false ? '۰' : '+' + faNum(c.vat)) + ' تومان</b></div>';
+  if (c.shipping > 0) totals += '<div class="invp-t-row"><span>هزینه حمل</span><b>' + faNum(c.shipping) + ' تومان</b></div>';
+  totals += '<div class="invp-t-row invp-grand"><span>مبلغ قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
+  totals += '</div>';
+  let h = '<section class="invp-bottom"><div class="invp-bottomrow"><div class="invp-wordswrap">' + words + '</div>' + totals + '</div>';
+  const payItems = [];
+  (o.paymentRows || []).forEach((r) => { if (r[1]) payItems.push('<span>' + esc(r[0]) + ': <b>' + esc(r[1]) + '</b></span>'); });
+  (o.paidRows || []).forEach((r) => { if (r[1]) payItems.push('<span' + (String(r[0]).indexOf('مانده') === 0 ? ' class="invp-neg"' : '') + '>' + esc(r[0]) + ': <b>' + esc(r[1]) + '</b></span>'); });
+  if (payItems.length) h += '<div class="invp-paystrip"><b>اطلاعات پرداخت:</b>' + payItems.join('') + '</div>';
   const termsList = (o.validityText ? [o.validityText] : []).concat(o.terms || []);
-  if (termsList.length) side += '<div class="invp-box"><h4>' + icon('doc') + ' ' + esc(o.termsTitle || 'توضیحات و شرایط فروش') + '</h4><ol class="invp-terms">' + termsList.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>';
-  if (o.note) side += '<div class="invp-box"><h4>' + icon('doc') + ' توضیحات</h4><p class="invp-note">' + esc(o.note) + '</p></div>';
-  let main = '<div class="invp-totals">';
-  main += '<div><span>جمع کالا و خدمات</span><b>' + faNum(c.sub) + '</b></div>';
-  if (c.discount > 0) main += '<div><span>تخفیف' + (c.clubDiscount > 0 ? ' (شامل امتیاز باشگاه)' : '') + '</span><b>− ' + faNum(c.discount) + '</b></div>';
-  main += '<div><span>مبلغ مشمول مالیات</span><b>' + faNum(Math.max(c.sub - c.discount, 0)) + '</b></div>';
-  main += '<div><span>مالیات بر ارزش افزوده' + (c.vatApplies === false ? ' (معاف)' : ' (' + faNum(c.vatRate == null ? 10 : c.vatRate) + '٪)') + '</span><b>' + faNum(c.vat) + '</b></div>';
-  if (c.shipping > 0) main += '<div><span>هزینه حمل</span><b>' + faNum(c.shipping) + '</b></div>';
-  main += '<div class="invp-grand"><span>مبلغ نهایی قابل پرداخت</span><b>' + faNum(c.total) + ' تومان</b></div>';
-  main += '</div>';
+  if (termsList.length) h += '<div class="invp-termsblock"><div class="invp-terms-title">' + esc(o.termsTitle || 'توضیحات و شرایط فروش') + '</div><ol class="invp-terms">' + termsList.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></div>';
+  if (o.note) h += '<div class="invp-note">توضیحات: ' + esc(o.note) + '</div>';
   if (tpl.showSignature !== false || tpl.showStamp) {
-    main += '<div class="invp-signs">';
-    main += '<div class="invp-sign"><span>مهر و امضای ' + esc(o.signSeller) + '</span>' + (tpl.showStamp ? '<div class="invp-stamp"><span>' + esc(shop.name || '') + '</span></div>' : '') + '</div>';
-    main += '<div class="invp-sign"><span>مهر و امضای ' + esc(o.signBuyer) + '</span></div>';
-    main += '</div>';
+    h += '<div class="invp-signs">';
+    h += '<div class="invp-sign"><div class="invp-sign-line"></div><span>امضا و مهر ' + esc(o.signSeller) + '</span>' + (tpl.showStamp ? '<div class="invp-stamp">' + esc(shop.name || '') + '</div>' : '') + '</div>';
+    h += '<div class="invp-sign"><div class="invp-sign-line"></div><span>امضا و مهر ' + esc(o.signBuyer) + '</span></div>';
+    h += '</div>';
   }
-  if (tpl.showBarcode) main += '<div class="invp-barcode">' + barcodeHTML(o.barcodeNo || '') + '<small dir="ltr">' + esc(o.barcodeNo || '') + '</small></div>';
-  return '<div class="invp-bottom"><div class="invp-bside">' + side + '</div><div class="invp-bmain">' + main + '</div></div>';
+  h += '</section>';
+  return h;
 }
 function invpFootHTML(o, tpl, shop) {
   const ft = tpl.footerText ? String(tpl.footerText).trim() : '';
-  const slogan = ft && ft !== 'با تشکر از خرید شما' ? ft : 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
-  let h = '<div class="invp-foot"><div class="invp-foot-slogan">' + esc(slogan) + '</div><div class="invp-foot-con">';
-  if (shop.phone) h += '<span>' + icon('phone') + ' ' + esc(shop.phone) + '</span>';
-  if (shop.address) h += '<span class="invp-foot-addr">' + icon('pin') + ' ' + esc(shop.address) + '</span>';
-  if (shop.email) h += '<span dir="ltr">' + icon('mail') + ' ' + esc(shop.email) + '</span>';
-  h += '</div></div>';
+  const num = (o.meta && o.meta[0] && o.meta[0][1]) || '';
+  const custom = ft && ft !== 'با تشکر از خرید شما' && ft !== 'با ما، کشاورزی را حرفه‌ای تجربه کنید…';
+  const line = custom ? ft : ('این فاکتور مطابق صورتحساب معاملات تجاری صادر شده است — ' + (shop.name || '') + (num ? ' — شماره ' + num : ''));
+  let h = '<footer class="invp-foot">' + esc(line);
+  if (shop.email) h += ' — <span dir="ltr">' + esc(shop.email) + '</span>';
+  h += '</footer>';
   return h;
 }
 function invpContHeadHTML(o, tpl, shop, logo, pageIdx, pageCount) {
@@ -820,14 +830,15 @@ function buildInvoiceSheets(mount, o, tpl, shop, override) {
   const setProbe = (html) => { probe.innerHTML = html; };
   const q = (sel) => probe.querySelector(sel);
   /* اندازه‌گیری بلوک‌های ثابت صفحه اول */
-  setProbe(invpBannerHTML(o, tpl, shop, logo) + '<div class="invp-pad">' + invpTitleHTML(o) + (o.refHTML || '') + invpPartnersHTML(o) + '</div>' + invpFootHTML(o, tpl, shop));
+  setProbe('<div class="invp-pad">' + invpHeadHTML(o, tpl, shop, logo) + (o.refHTML || '') + invpPartnersHTML(o) + '</div>' + invpFootHTML(o, tpl, shop));
   const padCs = getComputedStyle(q('.invp-pad'));
   const padExtra = parseFloat(padCs.paddingTop || 0) + parseFloat(padCs.paddingBottom || 0);
-  const firstFixed = mb(q('.invp-banner')) + (mb(q('.invp-titlewrap')) + mb(q('.invp-refbox')) + mb(q('.invp-partners'))) + padExtra;
+  const firstFixed = mb(q('.invp-head')) + (mb(q('.invp-refbox')) + mb(q('.invp-partners'))) + padExtra;
   const footH = mb(q('.invp-foot'));
   /* اندازه‌گیری جدول و ارتفاع هر ردیف */
   setProbe('<div class="invp-pad">' + invpTableHTML(o, allIdx) + '</div>');
-  const theadH = mb(q('.invp-table thead'));
+  const tableEl = q('.invp-table');
+  const theadH = mb(q('.invp-table thead')) + (tableEl ? parseFloat(getComputedStyle(tableEl).marginTop || 0) : 0);
   const rowHs = [...probe.querySelectorAll('.invp-table tbody tr')].map((tr) => tr.offsetHeight);
   /* اندازه‌گیری سربرگ ادامه و یادداشت ادامه */
   setProbe('<div class="invp-pad">' + invpContHeadHTML(o, tpl, shop, logo, 1, 2) + '<div class="invp-contnote">ادامه اقلام در صفحه بعد …</div></div>');
@@ -846,7 +857,9 @@ function buildInvoiceSheets(mount, o, tpl, shop, override) {
      ولی بلوک پایانی جا نشد، ردیف‌های انتهایی به صفحه بعد برگردانده می‌شوند. */
   let pages = [];
   let idx = 0;
+  let guard = 0;
   while (idx < allIdx.length) {
+    if (++guard > 1000) { pages.push(allIdx.slice(idx)); idx = allIdx.length; break; }
     const pi = pages.length;
     const capFull = pi === 0 ? capFirst : capCont;
     let remH = 0;
@@ -861,7 +874,9 @@ function buildInvoiceSheets(mount, o, tpl, shop, override) {
       th += rH(ri);
       idx++;
     }
-    while (take.length && idx >= allIdx.length && th + bottomH > capFull && (take.length > 1 || pi > 0)) {
+    // صفحه هرگز خالی نمی‌شود: حتی اگر یک ردیف + بلوک پایانی از ظرفیت بیشتر شود،
+    // همان یک ردیف با بلوک پایانی روی صفحه می‌ماند (به‌جای حلقهٔ بی‌نهایت)
+    while (take.length > 1 && idx >= allIdx.length && th + bottomH > capFull) {
       const m = take.pop();
       th -= rH(m);
       idx--;
@@ -874,7 +889,7 @@ function buildInvoiceSheets(mount, o, tpl, shop, override) {
   pages.forEach((idxs, pi) => {
     const isLast = pi === total - 1;
     html += invpSheetOpen(tpl, dims);
-    if (pi === 0) html += invpBannerHTML(o, tpl, shop, logo) + '<div class="invp-pad">' + invpTitleHTML(o) + (o.refHTML || '') + invpPartnersHTML(o);
+    if (pi === 0) html += '<div class="invp-pad">' + invpHeadHTML(o, tpl, shop, logo) + (o.refHTML || '') + invpPartnersHTML(o);
     else html += '<div class="invp-pad">' + invpContHeadHTML(o, tpl, shop, logo, pi, total);
     html += invpTableHTML(o, idxs);
     if (isLast) html += invpBottomHTML(o, tpl, shop);
