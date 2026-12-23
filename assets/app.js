@@ -255,6 +255,46 @@ function applyTheme(previewKey) {
   const btn = $('#themeBtn');
   if (btn) btn.innerHTML = icon(def.mode === 'dark' ? 'sun' : 'moon');
 }
+/* گروه‌های تاشوی منوی کناری (آکاردئونی): وضعیت باز/بسته ذخیره می‌شود و گروه صفحه فعلی خودکار باز می‌گردد */
+const NAV_GROUPS_KEY = 'saren-menu-groups';
+let _navOpenGroups = null;
+let _lastSideNav = null;
+function navOpenGroups() {
+  if (_navOpenGroups) return _navOpenGroups;
+  _navOpenGroups = new Set();
+  try {
+    const v = JSON.parse(localStorage.getItem(NAV_GROUPS_KEY) || '[]');
+    if (Array.isArray(v)) v.forEach((g) => _navOpenGroups.add(String(g)));
+  } catch (e) { void e; }
+  return _navOpenGroups;
+}
+function saveNavGroups() {
+  try { localStorage.setItem(NAV_GROUPS_KEY, JSON.stringify(Array.from(navOpenGroups()))); } catch (e) { void e; }
+}
+function applyNavGroups() {
+  const open = navOpenGroups();
+  $$('.nav-group-body').forEach((b) => b.classList.toggle('open', open.has(b.dataset.group)));
+  $$('.nav-group-toggle').forEach((t) => {
+    const on = open.has(t.dataset.group);
+    t.classList.toggle('open', on);
+    t.setAttribute('aria-expanded', on ? 'true' : 'false');
+  });
+}
+function syncNavGroups(activeNav) {
+  applyNavGroups();
+  if (activeNav && activeNav !== _lastSideNav) {
+    const h = (location.hash || '').split('?')[0];
+    let act = h ? document.querySelector('#sidebar .side-nav a[href="' + h + '"]') : null;
+    if (!act) act = document.querySelector('#sidebar .side-nav a.active');
+    const body = act ? act.closest('.nav-group-body') : null;
+    if (body && body.dataset.group && !navOpenGroups().has(body.dataset.group)) {
+      navOpenGroups().add(body.dataset.group);
+      saveNavGroups();
+      applyNavGroups();
+    }
+  }
+  if (activeNav) _lastSideNav = activeNav;
+}
 function renderShell(activeNav) {
   // نام فروشگاه و کاربر
   $$('.js-shop-name').forEach((el) => { el.textContent = state.shop.name; });
@@ -275,6 +315,7 @@ function renderShell(activeNav) {
   const aur = $('#appbarUserRole'); if (aur) aur.textContent = state.user.role || 'مدیر';
   $$('.js-shop-phone').forEach((el) => { el.textContent = state.shop.phone || ''; el.style.display = state.shop.phone ? '' : 'none'; });
   $$('[data-nav]').forEach((el) => { el.classList.toggle('active', el.dataset.nav === activeNav); });
+  try { syncNavGroups(activeNav); } catch (err) { void err; }
   applyTheme();
 }
 window.addEventListener('hashchange', render);
@@ -613,6 +654,13 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'ledger-clear-range': ui.ledgerFrom = ''; ui.ledgerTo = ''; render(); break;
+    case 'nav-group-toggle': {
+      const set = navOpenGroups();
+      if (set.has(el.dataset.group)) set.delete(el.dataset.group); else set.add(el.dataset.group);
+      saveNavGroups();
+      applyNavGroups();
+      break;
+    }
     case 'acc-drawer-toggle': {
       const sub = el.nextElementSibling;
       if (sub) sub.classList.toggle('open');
@@ -729,6 +777,7 @@ document.addEventListener('input', (e) => {
     el.style.display = !q || txt.includes(q) ? '' : 'none';
   });
   $$('#sidebar .nav-label').forEach((el) => { el.style.display = q ? 'none' : ''; });
+  const sb = $('#sidebar'); if (sb) sb.classList.toggle('menu-searching', !!q);
 });
 
 /* جست‌وجوی سراسری هدر */
