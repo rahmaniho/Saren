@@ -65,6 +65,8 @@ function viewSettingsHub() {
     settingsRow('upload', 'green', 'ورود داده از فایل', 'کالاها و مشتریان با CSV یا Excel', '#/settings/import') +
     settingsRow('save', 'green', 'پشتیبان‌گیری و بازیابی', 'خروجی امن اطلاعات و بازیابی', '#/settings/backup') +
     settingsRow('card', 'purple', 'پلن و اشتراک', 'وضعیت پلن فعلی و کاربران', '#/settings/plan'));
+  h += settingsGroup('alert', 'منطقه خطر', 'حذف کامل داده‌ها و شروع از صفر', 'هشدار',
+    '<div class="danger-zone"><p>با حذف تمام اطلاعات برنامه، همهٔ کالاها، مشتریان، تأمین‌کنندگان، فاکتورها، خریدها، اسناد حسابداری و تنظیمات ذخیره‌شده پاک می‌شود و برنامه کاملاً خام و خالی شروع می‌کند. پیش از حذف، یک نقطهٔ بازگردانی در صفحهٔ «پشتیبان‌گیری» ذخیره می‌شود تا در صورت نیاز بتوانید برگردید.</p><button type="button" class="btn btn-danger wide-btn" data-action="factory-reset">' + icon('trash') + ' حذف تمام اطلاعات برنامه</button></div>');
   return h;
 }
 
