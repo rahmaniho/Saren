@@ -695,6 +695,7 @@ document.addEventListener('click', async (e) => {
       saveState(); toast('قانون امتیازدهی افزوده شد'); render();
       break;
     }
+    case 'warehouse-section': ui.warehouseSection = el.dataset.value || ''; render(); break;
     case 'warehouse-tab': ui.warehouseTab = el.dataset.value; render(); break;
     case 'help-toggle': ui.helpOpen = ui.helpOpen === el.dataset.value ? '' : el.dataset.value; render(); break;
     case 'logout': {

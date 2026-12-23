@@ -4,6 +4,7 @@
 Object.assign(ui, {
   helpOpen: '',
   warehouseTab: 'بچ‌ها',
+  warehouseSection: '',
   adjustProduct: '',
   adjustBatch: '',
 });
@@ -11,24 +12,38 @@ Object.assign(ui, {
 /* ================= انبار (موجودی به تفکیک بچ) ================= */
 function viewWarehouse() {
   const tab = ui.warehouseTab || 'بچ‌ها';
-  const rows = [];
+  const allRows = [];
   state.products.forEach((p) => {
     (p.batches || []).filter((b) => b.qty > 0).forEach((b) => {
       const dExp = b.expiryDate ? daysDiff(todayISO(), b.expiryDate) : null;
-      rows.push({ p, b, dExp, value: b.qty * b.cost });
+      allRows.push({ p, b, dExp, value: b.qty * b.cost, wh: batchWarehouseId(b) });
     });
   });
-  rows.sort((a, b2) => (a.b.expiryDate || '9999').localeCompare(b2.b.expiryDate || '9999'));
+  const section = (ui.warehouseSection && warehouseList().some((w) => w.id === ui.warehouseSection)) ? ui.warehouseSection : '';
+  const rows = section ? allRows.filter((r) => r.wh === section) : allRows.slice();
+  rows.sort((a, b2) => {
+    if (!section) { const c = warehouseName(a.wh).localeCompare(warehouseName(b2.wh), 'fa'); if (c) return c; }
+    return (a.b.expiryDate || '9999').localeCompare(b2.b.expiryDate || '9999');
+  });
   const totalValue = rows.reduce((a, r) => a + r.value, 0);
   const expSoon = rows.filter((r) => r.dExp !== null && r.dExp <= 30);
-  let h = pageHead('انبار', 'موجودی به تفکیک بچ و سری ساخت؛ نزدیک‌ترین انقضاء اول دیده می‌شود',
+  let h = pageHead('انبار', 'موجودی به تفکیک بچ و بخش انبار (فروشگاه/انبار/امانی)؛ نزدیک‌ترین انقضاء اول دیده می‌شود',
     '<a class="btn btn-ghost" href="#/warehouse-ai">هوش انبار</a><a class="btn btn-primary" href="#/purchases/new">' + icon('plus') + ' ورود کالا</a>');
   h += '<section class="grid-kpi small-kpis">';
-  h += statCard('box', 'ارزش کل موجودی', money(totalValue), 'purple', faNum(state.products.length) + ' کالا · ' + faNum(rows.length) + ' بچ فعال');
+  h += statCard('box', section ? 'ارزش «' + esc(warehouseName(section)) + '»' : 'ارزش کل موجودی', money(totalValue), 'purple', faNum(state.products.length) + ' کالا · ' + faNum(rows.length) + ' بچ فعال');
   h += statCard('clock', 'انقضاء زیر ۳۰ روز', faNum(expSoon.length) + ' بچ', 'red', expSoon.length ? 'ارزش ' + money(expSoon.reduce((a, r) => a + r.value, 0)) : 'موردی نیست');
   h += statCard('layers', 'کالای ناموجود', faNum(state.products.filter((p) => productStock(p) <= 0).length) + ' قلم', 'amber', 'صفر موجودی');
   h += statCard('cart', 'پیشنهاد خرید باز', faNum(reorderCalculations().filter((r) => r.suggested > 0).length) + ' قلم', 'blue');
   h += '</section>';
+  if (tab !== 'رویدادهای اخیر') {
+    h += '<div class="chips scroll-chips wh-section-chips">';
+    h += '<button type="button" class="chip' + (!section ? ' active' : '') + '" data-action="warehouse-section" data-value="">همه بخش‌ها</button>';
+    warehouseList().forEach((w) => {
+      const n = allRows.filter((r) => r.wh === w.id).length;
+      h += '<button type="button" class="chip' + (section === w.id ? ' active' : '') + '" data-action="warehouse-section" data-value="' + w.id + '">' + esc(w.name) + ' (' + faNum(n) + ')</button>';
+    });
+    h += '</div>';
+  }
   h += '<div class="tabs">';
   [['بچ‌ها', 'layers'], ['رویدادهای اخیر', 'history'], ['دسته‌بندی', 'tag']].forEach((t) => {
     h += '<button type="button" class="tab' + (tab === t[0] ? ' active' : '') + '" data-action="warehouse-tab" data-value="' + t[0] + '">' + icon(t[1]) + ' ' + t[0] + '</button>';
@@ -39,17 +54,17 @@ function viewWarehouse() {
       const riskVal = expSoon.reduce((a, r) => a + r.value, 0);
       h += '<section class="card"><div class="card-head"><h3>' + icon('alert') + ' بچ‌های در آستانه انقضاء</h3>' + badge('ارزش در معرض خطر: ' + money(riskVal), 'b-red') + '</div><ul class="mini-list">';
       expSoon.slice().sort((a, b) => (a.dExp === null ? 9999 : a.dExp) - (b.dExp === null ? 9999 : b.dExp)).slice(0, 5).forEach((r) => {
-        h += '<li><a href="#/products/' + r.p.id + '"><span class="mini-ic tone-red">' + icon('alert') + '</span><span><strong>' + esc(r.p.name) + '</strong><small>بچ ' + esc(r.b.batchNo) + ' · ' + (r.dExp === null ? 'بدون تاریخ انقضاء' : r.dExp < 0 ? 'منقضی شده' : faNum(r.dExp) + ' روز مانده') + ' · موجودی ' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</small></span><strong>' + money(r.value) + '</strong></a></li>';
+        h += '<li><a href="#/products/' + r.p.id + '"><span class="mini-ic tone-red">' + icon('alert') + '</span><span><strong>' + esc(r.p.name) + '</strong><small>بچ ' + esc(r.b.batchNo) + ' · ' + esc(warehouseName(r.wh)) + ' · ' + (r.dExp === null ? 'بدون تاریخ انقضاء' : r.dExp < 0 ? 'منقضی شده' : faNum(r.dExp) + ' روز مانده') + ' · موجودی ' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</small></span><strong>' + money(r.value) + '</strong></a></li>';
       });
       h += '</ul><p class="muted tiny pad">فروش FEFO خودکار اول همین بچ‌ها را خارج می‌کند؛ برای بچ منقضی فروش سریع یا برگشت به تأمین‌کننده را در نظر بگیرید.</p></section>';
     }
-    h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ</th><th>موجودی بچ</th><th>بهای واحد</th><th>ارزش بچ</th><th>انقضاء</th><th></th></tr></thead><tbody>';
-    if (!rows.length) h += '<tr><td colspan="7">' + emptyStatePlain('بچ فعالی در انبار نیست') + '</td></tr>';
+    h += '<section class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>کالا</th><th>بچ</th><th>انبار</th><th>موجودی بچ</th><th>بهای واحد</th><th>ارزش بچ</th><th>انقضاء</th><th></th></tr></thead><tbody>';
+    if (!rows.length) h += '<tr><td colspan="8">' + emptyStatePlain(section ? 'در بخش «' + esc(warehouseName(section)) + '» بچ فعالی نیست' : 'بچ فعالی در انبار نیست') + '</td></tr>';
     rows.forEach((r) => {
       const soon = r.dExp !== null && r.dExp <= 30;
       const expired = r.dExp !== null && r.dExp < 0;
       h += '<tr><td><a href="#/products/' + r.p.id + '"><strong>' + esc(r.p.name) + '</strong></a><small class="cell-sub">' + esc(r.p.category) + ' · ' + esc(r.p.code) + '</small></td>' +
-        '<td dir="ltr">' + esc(r.b.batchNo) + '</td><td>' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</td>' +
+        '<td dir="ltr">' + esc(r.b.batchNo) + '</td><td>' + esc(warehouseName(r.wh)) + '</td><td>' + faNum(r.b.qty) + ' ' + esc(r.p.unit) + '</td>' +
         '<td>' + money(r.b.cost) + '</td><td class="num">' + money(r.value) + '</td>' +
         '<td>' + (r.b.expiryDate ? fmtDate(r.b.expiryDate) + ' ' + (expired ? badge('منقضی', 'b-red') : soon ? badge(faNum(r.dExp) + ' روز مانده', 'b-amber') : '') : '—') + '</td>' +
         '<td><a class="btn btn-ghost btn-sm" href="#" data-action="adjust-batch" data-id="' + r.p.id + '" data-batch="' + esc(r.b.batchNo) + '">تعدیل</a></td></tr>';
@@ -74,12 +89,21 @@ function viewWarehouse() {
     h += '</section>';
   } else {
     const byCat = {};
-    state.products.forEach((p) => {
-      byCat[p.category] = byCat[p.category] || { count: 0, value: 0, qty: 0 };
-      byCat[p.category].count += 1;
-      byCat[p.category].value += batchCostValue(p);
-      byCat[p.category].qty += productStock(p);
-    });
+    if (section) {
+      rows.forEach((r) => {
+        const c = r.p.category;
+        byCat[c] = byCat[c] || { count: 0, value: 0, qty: 0, prods: {} };
+        byCat[c].value += r.value; byCat[c].qty += r.b.qty; byCat[c].prods[r.p.id] = 1;
+      });
+      Object.values(byCat).forEach((v) => { v.count = Object.keys(v.prods).length; });
+    } else {
+      state.products.forEach((p) => {
+        byCat[p.category] = byCat[p.category] || { count: 0, value: 0, qty: 0 };
+        byCat[p.category].count += 1;
+        byCat[p.category].value += batchCostValue(p);
+        byCat[p.category].qty += productStock(p);
+      });
+    }
     h += '<div class="list-stack">' + Object.entries(byCat).map(([cat, v]) =>
       '<a class="list-card" href="#/products"><span class="list-ic tone-' + categoryTone(cat) + '">' + icon(categoryIcon(cat)) + '</span><span class="list-main"><span class="list-title">' + esc(cat) + '</span><span class="list-sub">' + faNum(v.count) + ' کالا · ' + faNum(v.qty) + ' واحد موجود</span></span><span class="list-side"><strong>' + money(v.value) + '</strong></span>' + icon('chevL') + '</a>').join('') + '</div>';
   }
@@ -188,7 +212,9 @@ function bindWarehouse() {
   function fillBatches() {
     const p = findProduct(ps.value);
     const batches = p ? (p.batches || []) : [];
-    bs.innerHTML = batches.map((b) => '<option value="' + esc(b.batchNo) + '"' + (ui.adjustBatch === b.batchNo ? ' selected' : '') + '>بچ ' + esc(b.batchNo) + ' — موجودی ' + faNum(b.qty) + ' ' + esc(p.unit) + ' — انقضاء ' + (b.expiryDate ? fmtDate(b.expiryDate) : '—') + '</option>').join('') || '<option value="">بچ ندارد</option>';
+    const secF = ui.warehouseSection || '';
+    const blist = secF ? batches.filter((b) => batchWarehouseId(b) === secF) : batches;
+    bs.innerHTML = blist.map((b) => '<option value="' + esc(b.batchNo) + '"' + (ui.adjustBatch === b.batchNo ? ' selected' : '') + '>بچ ' + esc(b.batchNo) + ' — ' + esc(warehouseName(batchWarehouseId(b))) + ' — موجودی ' + faNum(b.qty) + ' ' + esc(p.unit) + ' — انقضاء ' + (b.expiryDate ? fmtDate(b.expiryDate) : '—') + '</option>').join('') || '<option value="">بچ ندارد</option>';
   }
   if (ui.adjustProduct) ps.value = ui.adjustProduct;
   fillBatches();
