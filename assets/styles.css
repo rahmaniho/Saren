@@ -719,6 +719,15 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 .nav-acc-sub a { padding: 8px 10px; font-size: 13px; }
 .nav-acc-sub a.active { color: var(--primary-dark); font-weight: 800; }
 
+/* گروه‌های تاشوی منو (آکاردئون دسکتاپ و موبایل) */
+.nav-group-toggle { width: 100%; background: none; border: none; font: inherit; cursor: pointer; text-align: right; }
+.nav-group-toggle .nav-group-chev { width: 14px; height: 14px; flex: none; transition: transform .2s ease; }
+.nav-group-toggle.open .nav-group-chev { transform: rotate(180deg); }
+.nav-group-toggle:hover { color: var(--text); }
+.nav-group-body { display: none; flex-direction: column; gap: 3px; }
+.nav-group-body.open { display: flex; }
+#sidebar.menu-searching .nav-group-body, #sidebar.menu-searching .nav-acc-sub { display: flex !important; }
+
 @media (max-width: 640px) {
   .voucher-row { grid-template-columns: 1fr 1fr; }
   .jv-tools { flex-direction: column; }
@@ -948,6 +957,7 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
   body.side-collapsed .side-brand { justify-content: center; padding-inline: 0; }
   body.side-collapsed .side-user { justify-content: center; padding-inline: 0; }
   body.side-collapsed .nav-acc-chev { display: none; }
+  body.side-collapsed .nav-group-body { display: flex !important; }
 }
 
 /* ===== جدول‌ها در موبایل به شکل کارت ===== */
@@ -1008,7 +1018,7 @@ body.pwa-standalone .side-install { display: none !important; }
   .icon-btn { width: 44px; height: 44px; }
   .chip { min-height: 38px; }
   .seg-btn { min-height: 40px; }
-  .side-nav a, .nav-acc-toggle { min-height: 46px; }
+  .side-nav a, .nav-acc-toggle, .nav-group-toggle { min-height: 46px; }
   .bottom-nav a { min-height: 58px; justify-content: center; }
   .page-head h1 { font-size: 21px; }
   .card { padding: 15px; }
