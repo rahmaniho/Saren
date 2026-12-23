@@ -1536,7 +1536,16 @@ function viewPurchaseNew() {
   h += pageHead('ثبت خرید از تأمین‌کننده', 'ورود کالا همراه بچ، تاریخ تولید و انقضاء به انبار');
   h += '<form id="purchaseForm" class="card form-card" data-preproduct="' + esc(preProd) + '">';
   h += '<div class="form-grid">';
-  h += '<label class="fld"><span>تأمین‌کننده *</span><select id="pf2-supplier" class="inp" required><option value="">انتخاب تأمین‌کننده…</option>' + state.suppliers.map((s) => '<option value="' + s.id + '"' + (s.id === preSup ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>';
+  h += '<div class="fld"><span>تأمین‌کننده *</span><select id="pf2-supplier" class="inp" required><option value="">انتخاب تأمین‌کننده…</option>' + state.suppliers.map((s) => '<option value="' + s.id + '"' + (s.id === preSup ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select>';
+  h += '<button type="button" class="btn btn-ghost btn-sm quick-add-sup-btn" id="quickAddSupBtn">' + icon('plus') + ' افزودن تأمین‌کننده جدید</button>';
+  h += '<div class="quick-add-sup" id="quickAddSupBox" hidden>';
+  h += '<label class="fld"><span>نام شرکت / شخص *</span><input id="qa-name" class="inp"></label>';
+  h += '<label class="fld"><span>موبایل / تلفن</span><input id="qa-mobile" class="inp" dir="ltr" inputmode="tel"></label>';
+  h += '<label class="fld"><span>شخص تماس</span><input id="qa-contact" class="inp"></label>';
+  h += '<label class="fld"><span>مهلت پرداخت (روز)</span><input id="qa-term" class="inp" type="number" min="0" value="30"></label>';
+  h += '<label class="fld"><span>آدرس</span><input id="qa-address" class="inp"></label>';
+  h += '<div class="quick-add-sup-actions"><button type="button" class="btn btn-primary btn-sm" id="qa-save">' + icon('check') + ' ثبت و انتخاب تأمین‌کننده</button><button type="button" class="btn btn-ghost btn-sm" id="qa-cancel">انصراف</button></div>';
+  h += '</div></div>';
   h += '<label class="fld"><span>شماره فاکتور تأمین‌کننده</span><input id="pf2-supinv" class="inp" placeholder="مثلاً INV-1405-2214"></label>';
   h += '<label class="fld"><span>تاریخ رسید کالا</span><input id="pf2-date" class="inp" type="date" value="' + todayISO() + '"></label>';
   h += '<label class="fld"><span>هزینه حمل خرید (تومان)</span><input id="pf2-shipping" class="inp" type="text" inputmode="numeric" value="۰"></label>';
@@ -1557,6 +1566,25 @@ function viewPurchaseNew() {
 }
 function bindPurchaseForm() {
   const form = $('#purchaseForm'); if (!form) return;
+  // افزودن سریع تأمین‌کننده داخل فرم خرید: ثبت، درج در فهرست انتخاب و انتخاب خودکار — بدون ترک فرم و از دست رفتن اقلام
+  const qaBtn = $('#quickAddSupBtn'), qaBox = $('#quickAddSupBox');
+  if (qaBtn && qaBox) {
+    const closeQa = () => { qaBox.hidden = true; qaBtn.style.display = ''; };
+    qaBtn.addEventListener('click', () => { qaBox.hidden = false; qaBtn.style.display = 'none'; const n = $('#qa-name'); if (n) n.focus(); });
+    $('#qa-cancel').addEventListener('click', closeQa);
+    qaBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); $('#qa-save').click(); } });
+    $('#qa-save').addEventListener('click', () => {
+      const name = $('#qa-name').value.trim();
+      if (!name) { toast('نام تأمین‌کننده الزامی است', 'error'); $('#qa-name').focus(); return; }
+      const s = { id: uid('s'), name, mobile: toEnDigits($('#qa-mobile').value.trim()), contact: $('#qa-contact').value.trim(), termDays: parseInt($('#qa-term').value, 10) || 30, address: $('#qa-address').value.trim() };
+      state.suppliers.push(s); saveState();
+      const sel = $('#pf2-supplier');
+      const opt = document.createElement('option'); opt.value = s.id; opt.textContent = s.name; sel.appendChild(opt); sel.value = s.id;
+      $('#qa-name').value = ''; $('#qa-mobile').value = ''; $('#qa-contact').value = ''; $('#qa-term').value = '30'; $('#qa-address').value = '';
+      closeQa();
+      toast('تأمین‌کننده «' + s.name + '» ثبت و انتخاب شد');
+    });
+  }
   const upd = () => {
     const box = $('#purchaseTotals'); if (!box) return;
     let goods = 0;
