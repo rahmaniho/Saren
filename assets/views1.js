@@ -1602,7 +1602,8 @@ function viewSupplierDetail(id) {
     else {
       h += '<ul class="mini-list">';
       supCheques.forEach((c2) => {
-        h += '<li><a href="#/cheques/' + c2.id + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک ' + esc(c2.number || '—') + (c2.bank ? ' · ' + esc(c2.bank) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (c2.sayadId ? ' · صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span>' : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
+        const purchB = c2.refId ? state.purchases.find((x) => x.id === c2.refId) : null;
+        h += '<li><a href="#/cheques/' + c2.id + '"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>چک ' + esc(c2.number || '—') + (c2.bank ? ' · ' + esc(c2.bank) : '') + ' — ' + money(c2.amount) + '</strong><small>سررسید: ' + (c2.dueDate ? fmtDate(c2.dueDate) : '—') + (purchB ? ' · بابت فاکتور خرید: ' + esc(purchB.number) : '') + (c2.sayadId ? ' · صیاد: <span dir="ltr">' + esc(c2.sayadId) + '</span>' : '') + '</small></span>' + chequeStatusBadge(c2.status) + '</a></li>';
       });
       h += '</ul>';
     }

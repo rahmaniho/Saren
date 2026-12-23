@@ -420,13 +420,14 @@ function rsBuildCheques(F) {
   list = list.slice().sort(rsDateDesc);
   const rows = list.map((c) => {
     const party = c.partyType === 'supplier' ? findSupplier(c.partyId) : c.partyType === 'customer' ? findCustomer(c.partyId) : null;
-    return { kind: c.kind, party: party ? party.name : (c.partyName || 'بدون طرف مشخص'), number: c.number || '—', sayadId: c.sayadId || '—', amount: c.amount || 0, date: c.date, dueDate: c.dueDate || '', status: c.status, issuer: ((c.issuerFirst || '') + ' ' + (c.issuerLast || '')).trim() || '—' };
+    const purchB = c.refId ? state.purchases.find((x) => x.id === c.refId) : null;
+    return { kind: c.kind, party: party ? party.name : (c.partyName || 'بدون طرف مشخص'), number: c.number || '—', sayadId: c.sayadId || '—', purchase: purchB ? purchB.number : '—', amount: c.amount || 0, date: c.date, dueDate: c.dueDate || '', status: c.status, issuer: ((c.issuerFirst || '') + ' ' + (c.issuerLast || '')).trim() || '—' };
   });
   return {
     intro: 'چک‌های دریافتی و پرداختی ثبت‌شده در بازهٔ گزارش (بر اساس تاریخ ثبت چک).',
     sections: [
-      rsSec('چک‌های دریافتی', [rsCol('party', 'طرف', 'text', 1.4), rsCol('number', 'شماره چک', 'text', 0.9), rsCol('sayadId', 'شناسه صیاد', 'text', 1.1), rsCol('amount', 'مبلغ', 'money', 1.1), rsCol('date', 'تاریخ ثبت', 'date', 0.9), rsCol('dueDate', 'سررسید', 'date', 0.9), rsCol('issuer', 'صادرکننده', 'text', 1.2), rsCol('status', 'وضعیت', 'text', 1)], rows.filter((r) => r.kind === 'دریافتی'), null),
-      rsSec('چک‌های پرداختی', [rsCol('party', 'طرف', 'text', 1.4), rsCol('number', 'شماره چک', 'text', 0.9), rsCol('sayadId', 'شناسه صیاد', 'text', 1.1), rsCol('amount', 'مبلغ', 'money', 1.1), rsCol('date', 'تاریخ ثبت', 'date', 0.9), rsCol('dueDate', 'سررسید', 'date', 0.9), rsCol('issuer', 'صادرکننده', 'text', 1.2), rsCol('status', 'وضعیت', 'text', 1)], rows.filter((r) => r.kind === 'پرداختی'), null),
+      rsSec('چک‌های دریافتی', [rsCol('party', 'طرف', 'text', 1.4), rsCol('number', 'شماره چک', 'text', 0.9), rsCol('sayadId', 'شناسه صیاد', 'text', 1.1), rsCol('amount', 'مبلغ', 'money', 1.1), rsCol('date', 'تاریخ ثبت', 'date', 0.9), rsCol('dueDate', 'سررسید', 'date', 0.9), rsCol('purchase', 'بابت فاکتور خرید', 'text', 1), rsCol('issuer', 'صادرکننده', 'text', 1.2), rsCol('status', 'وضعیت', 'text', 1)], rows.filter((r) => r.kind === 'دریافتی'), null),
+      rsSec('چک‌های پرداختی', [rsCol('party', 'طرف', 'text', 1.4), rsCol('number', 'شماره چک', 'text', 0.9), rsCol('sayadId', 'شناسه صیاد', 'text', 1.1), rsCol('amount', 'مبلغ', 'money', 1.1), rsCol('date', 'تاریخ ثبت', 'date', 0.9), rsCol('dueDate', 'سررسید', 'date', 0.9), rsCol('purchase', 'بابت فاکتور خرید', 'text', 1), rsCol('issuer', 'صادرکننده', 'text', 1.2), rsCol('status', 'وضعیت', 'text', 1)], rows.filter((r) => r.kind === 'پرداختی'), null),
     ],
     notes: ['وضعیت چک‌ها لحظه‌ای است؛ اگر چکی پس از تولید گزارش وصول یا برگشت بخورد، نسخهٔ ذخیره‌شدهٔ آرشیو همان وضعیت زمان تولید را نشان می‌دهد.'],
   };

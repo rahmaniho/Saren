@@ -978,6 +978,10 @@ function setChequeStatus(id, status) {
     }
     removeChequeSupplierReceipt(ch);
     ch.status = 'ابطال'; ch.settledDate = todayISO();
+  } else if (status === 'در جریان' || status === 'در انتظار') {
+    // در جریان: چک صادر و در گردش است؛ برای پرداختیِ متصل به تأمین‌کننده مبلغ از بدهی کم می‌شود (رسید همگام می‌شود، سند GL تازه‌ای نیست)
+    ch.status = status;
+    chequeSupplierReceipt(ch);
   } else {
     ch.status = status;
   }
