@@ -206,12 +206,14 @@ function render() {
   if (!state) return;
   syncCurrency();
   if (ui.locked) {
+    document.body.classList.add('is-locked');
     const app = $('#app');
-    if (app) app.innerHTML = '<div class="page">' + viewLock() + '</div>';
+    if (app) app.innerHTML = viewLock();
     document.body.classList.remove('drawer-open');
     bindLock();
     return;
   }
+  document.body.classList.remove('is-locked');
   const seg = parseRoute();
   const r = resolveView(seg);
   const app = $('#app');

@@ -853,12 +853,50 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 .help-chev { margin-inline-start: auto; color: var(--muted, #94a3b8); }
 .help-chev .ic { width: 18px; height: 18px; }
 .help-body { padding: 0 16px 16px; font-size: 13.5px; line-height: 2; color: var(--text-2, #334155); }
-.lock-wrap { min-height: 70vh; display: grid; place-items: center; padding: 20px 0; }
-.lock-card { max-width: 380px; width: 100%; text-align: center; padding: 28px 22px; }
-.lock-ic { width: 58px; height: 58px; border-radius: 18px; background: var(--surface2); color: var(--primary-dark); display: grid; place-items: center; margin: 0 auto 12px; }
-.lock-ic .ic { width: 28px; height: 28px; }
-.lock-card h2 { margin: 0 0 6px; font-size: 20px; }
-.lock-card .fld { text-align: right; margin: 16px 0 12px; }
+/* ---------- صفحه قفل: پس‌زمینه مزارع + الگوی ۳×۳ + فوتر کارن سافت ---------- */
+body.is-locked #sidebar, body.is-locked .appbar, body.is-locked .bottom-nav, body.is-locked .version { display: none !important; }
+body.is-locked .shell { margin: 0 !important; }
+body.is-locked .main { padding: 0 !important; max-width: none !important; }
+.lock-screen { position: relative; min-height: 100dvh; display: grid; place-items: center; padding: 22px 14px 34px; overflow: hidden; }
+.lock-bg { position: absolute; inset: 0; background: #0a2e16 url('hero-farm.jpg') center/cover no-repeat; animation: lockKenBurns 26s ease-in-out infinite alternate; }
+.lock-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,42,20,.52) 0%, rgba(6,36,18,.62) 45%, rgba(4,26,12,.86) 100%), radial-gradient(ellipse at 50% 30%, transparent 30%, rgba(3,20,9,.45) 100%); }
+@keyframes lockKenBurns { from { transform: scale(1); } to { transform: scale(1.08); } }
+.lock-main { position: relative; z-index: 1; width: 100%; max-width: 402px; display: flex; flex-direction: column; gap: 16px; }
+.lock-brand { text-align: center; color: #fff; }
+.lock-brand .lock-logo { margin-bottom: 10px; }
+.lock-brand h1 { margin: 0; font-size: 27px; font-weight: 800; text-shadow: 0 2px 14px rgba(0,0,0,.45); }
+.lock-brand p { margin: 6px 0 0; font-size: 13px; color: rgba(255,255,255,.88); text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+.lock-card { text-align: center; padding: 24px 22px 18px; border-radius: 26px; background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); border: 1px solid rgba(255,255,255,.55); box-shadow: 0 24px 60px rgba(2,18,8,.5); }
+.lock-ic { width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 18px; background: linear-gradient(140deg, #159B62, #0d6e43); color: #fff; display: grid; place-items: center; box-shadow: 0 10px 22px rgba(21,155,98,.35); }
+.lock-ic .ic { width: 27px; height: 27px; }
+.lock-card h2 { margin: 0 0 5px; font-size: 20px; }
+.lock-sub { margin: 0; font-size: 13px; color: var(--muted); }
+.lock-card .fld { text-align: right; margin: 14px 0 12px; }
+.lock-hint { min-height: 20px; margin: 4px 0 2px; font-size: 12.5px; color: var(--muted); }
+.lock-toggle { margin-top: 2px; }
+.lock-default { margin: 10px 0 0; }
+.lock-pattern { position: relative; width: min(256px, 70vw); aspect-ratio: 1; margin: 12px auto 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lock-pattern-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lock-pattern-svg polyline { stroke: #159B62; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 4px rgba(21,155,98,.35)); }
+.lock-pattern.error polyline { stroke: #dc2626; filter: drop-shadow(0 2px 4px rgba(220,38,38,.35)); }
+.lock-pattern.error { animation: lockShake .4s ease; }
+@keyframes lockShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.lock-dot { position: absolute; width: 27px; height: 27px; transform: translate(-50%,-50%); border-radius: 50%; border: 3px solid #159B62; background: var(--surface); transition: background .15s, box-shadow .15s, border-color .15s; pointer-events: none; }
+.lock-dot.on { background: #159B62; box-shadow: 0 0 0 7px rgba(21,155,98,.18); }
+.lock-pattern.error .lock-dot.on { background: #dc2626; border-color: #dc2626; box-shadow: 0 0 0 7px rgba(220,38,38,.16); }
+.lock-footer { display: flex; justify-content: center; }
+.lock-dev { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; background: rgba(255,255,255,.92); border: 1px solid rgba(255,255,255,.6); border-radius: 16px; padding: 8px 16px 8px 10px; box-shadow: 0 10px 26px rgba(2,18,8,.35); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: transform .15s; }
+.lock-dev:hover { transform: translateY(-1px); }
+.lock-dev-logo { height: 36px; width: auto; max-width: 52px; object-fit: contain; border-radius: 8px; }
+.lock-dev-tx { display: flex; flex-direction: column; line-height: 1.35; text-align: right; }
+.lock-dev-tx strong { font-size: 14px; color: #14532d; }
+.lock-dev-tx small { font-size: 10.5px; color: #54705f; }
+.lock-dev-url { font-size: 11px; font-weight: 700; color: #159B62; border-inline-start: 1px solid rgba(20,83,45,.18); padding-inline-start: 10px; }
+@media (max-width: 480px) {
+  .lock-brand h1 { font-size: 23px; }
+  .lock-card { padding: 20px 16px 14px; border-radius: 22px; }
+  .lock-pattern { width: min(236px, 66vw); }
+}
 
 /* ===== فاز ۵: لوگوی ساران و نمودار روند مشتری ===== */
 .brand-badge { border-radius: 26%; border: 2px solid #e7f5ec; background: #fff; }

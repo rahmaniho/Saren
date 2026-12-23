@@ -302,8 +302,9 @@ function viewSecurity() {
   h += '<label class="fld"><span>رمز عبور جدید *</span><input id="sec-new" class="inp" type="password" required autocomplete="new-password"></label>';
   h += '<label class="fld"><span>تکرار رمز عبور جدید *</span><input id="sec-new2" class="inp" type="password" required autocomplete="new-password"></label>';
   h += '<label class="fld"><span>رمز قفل صفحه (۴ رقم)</span><input id="sec-pin" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr" placeholder="برای تغییر وارد کنید؛ خالی = بدون تغییر"></label>';
-  h += '</div><p class="muted tiny">رمز قوی دست‌کم ۶ نویسه انتخاب کنید.' + (ui.defaultPassWarn ? ' رمز پیش‌فرض ورود شما <strong>۱۲۳۴۵۶</strong> است؛ برای امنیت حتماً عوضش کنید.' : '') + ' رمز قفل صفحه (۴ رقمی) هم از همین فرم تغییر می‌کند؛ پس از «خروج / قفل صفحه» با همان رمز وارد می‌شوید.</p>';
+  h += '</div><p class="muted tiny">رمز قوی دست‌کم ۶ نویسه انتخاب کنید.' + (ui.defaultPassWarn ? ' رمز پیش‌فرض ورود شما <strong>۱۲۳۴۵۶</strong> است؛ برای امنیت حتماً عوضش کنید.' : '') + ' رمز قفل صفحه (۴ رقمی) هم از همین فرم تغییر می‌کند؛ یا از کارت «الگوی قفل» زیر الگو بسازید. پس از «خروج / قفل صفحه» با همان رمز/الگو وارد می‌شوید.</p>';
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary">' + icon('shield') + ' تغییر رمز عبور</button></div></form>';
+  h += '<section class="card"><div class="card-head"><h3>' + icon('lock') + ' الگوی قفل صفحه (Pattern)</h3></div><p class="muted small pad">به‌جای رمز عددی می‌توانید قفل صفحه را با کشیدن یک الگو روی شبکه ۳×۳ باز کنید. پس از تنظیم، همان الگو رمز قفل می‌شود و با «خروج / قفل صفحه» از شما خواسته می‌شود.</p><div class="form-actions" style="padding:0 16px 16px"><button type="button" class="btn btn-ghost" id="sec-pattern-btn">' + icon('lock') + ' تنظیم / تغییر الگوی قفل</button></div></section>';
   h += '<section class="card"><div class="card-head"><h3>' + icon('history') + ' نشست‌های فعال</h3></div><ul class="mini-list" id="sessionsList">';
   h += '<li><span class="mini-ic tone-green">' + icon('phone') + '</span><span><strong>این دستگاه (مرورگر جاری)</strong><small>فعال · ورود امروز ' + fmtDate(todayISO()) + '</small></span>' + badge('فعلی', 'b-green') + '</li>';
   h += '<li><span class="mini-ic tone-blue">' + icon('phone') + '</span><span><strong>موبایل مدیر انبار</strong><small>آخرین فعالیت امروز · تهران</small></span><button class="btn btn-ghost btn-sm" data-action="destroy-session">خروج از نشست</button></li>';
@@ -312,6 +313,7 @@ function viewSecurity() {
   return h;
 }
 function bindSecurity() {
+  const pb = $('#sec-pattern-btn'); if (pb) pb.addEventListener('click', openLockPatternSetter);
   const form = $('#securityForm'); if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
