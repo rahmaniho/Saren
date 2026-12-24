@@ -1198,9 +1198,42 @@ function viewFarmSettings() {
     '<li><strong>بازاریاب:</strong> مشاهده باغ‌ها و نسخه‌های تأییدشده، ایجاد فروش از نسخه و ثبت علت عدم خرید؛ بدون امکان صدور نسخه یا تشخیص.</li>' +
     '</ul><p class="muted tiny">نقش هر کاربر از بخش کاربران و تنظیمات سارن تعیین می‌شود؛ کاربر فعلی: ' + esc(perm.role) + '.</p></div>' +
     '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ذخیره تنظیمات کشاورزی</button></div></form>';
+  h += '<div class="card"><h3>همگام‌سازی چند دستگاه (بسته تبادل داده)</h3>' +
+    '<p class="small">نسخه فعلی کاملاً آفلاین است. برای انتقال یا ادغام داده‌های باغ بین دستگاه‌ها، از این دستگاه یک «بسته همگام‌سازی» بگیرید و فایل آن را روی دستگاه دیگر (از همین بخش) وارد کنید. ادغام امن است: رکوردهای جدیدتر جایگزین می‌شوند، نسخه تأییدشده هرگز بازنویسی نمی‌شود و هیچ داده‌ای خودکار حذف نمی‌گردد. تصاویر بازدید (فشرده) داخل بسته قرار می‌گیرند.</p>' +
+    '<div class="head-actions"><button type="button" class="btn btn-primary btn-sm" data-farm-action="farm-sync-export">' + icon('download') + ' دریافت بسته همگام‌سازی از این دستگاه</button></div>' +
+    '<label class="fld" style="margin-top:12px"><span>واردکردن بسته همگام‌سازی دستگاه دیگر</span><input type="file" id="fzSyncFile" class="inp" accept=".json,application/json"></label>' +
+    '<div id="fzSyncPreview" class="fz-sync-preview"></div></div>';
   return h;
 }
+function fzSyncPreviewHTML(prev) {
+    const colNames = { farms: 'باغ‌ها', farmPlots: 'قطعات', farmCrops: 'محصولات قطعات', visits: 'بازدیدها', visitObservations: 'مشاهدات', visitMedia: 'فراداده تصاویر', visitDiagnoses: 'تشخیص‌ها', visitFindings: 'توصیه‌ها', prescriptions: 'نسخه‌ها', prescriptionItems: 'اقلام نسخه', farmTasks: 'عملیات‌ها', visitFollowups: 'پیگیری‌ها', farmLocations: 'موقعیت‌ها', pestCatalog: 'بانک آفات' };
+    const rows = Object.keys(prev.cols).filter((c) => prev.cols[c].added + prev.cols[c].updated + prev.cols[c].conflicts > 0).map((c) => {
+      const x = prev.cols[c];
+      return '<tr><td>' + esc(colNames[c] || c) + '</td><td>' + faNum(x.added) + '</td><td>' + faNum(x.updated) + '</td><td>' + faNum(x.skipped) + '</td><td>' + (x.conflicts ? faNum(x.conflicts) : '۰') + '</td></tr>';
+    }).join('');
+    return '<div class="fz-record"><strong>پیش‌نمایش ادغام بسته همگام‌سازی</strong>' +
+      '<p class="small">صادرکننده: ' + esc(prev.exportedBy || '—') + ' · تاریخ صدور: ' + (prev.exportedAt ? fmtDate(prev.exportedAt.slice(0, 10)) : '—') + ' · تصویر همراه: ' + faNum(prev.mediaCount) + '</p>' +
+      (rows ? '<div class="table-wrap"><table class="tbl"><thead><tr><th>مجموعه</th><th>افزوده</th><th>به‌روزرسانی</th><th>بدون تغییر/ردشده</th><th>تعارض</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="muted small">این بسته رکورد جدید یا به‌روزرسانی مهمی روی داده فعلی ندارد.</p>') +
+      '<p class="muted tiny">تعارض یعنی نسخه تأییدشده روی این دستگاه با وضعیت متفاوتی در بسته آمده است؛ نسخه فعلی حفظ می‌شود. پس از ادغام، خلاصه عملیات در حسابرسی ماژول ثبت می‌شود.</p>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary btn-sm" data-farm-action="farm-sync-apply">تأیید و ادغام در داده‌های این دستگاه</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-sync-cancel">انصراف</button></div></div>';
+  }
 function bindFarmSettings() {
+  const syncInput = $('#fzSyncFile');
+  if (syncInput) syncInput.addEventListener('change', async () => {
+    const file = syncInput.files && syncInput.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const pkg = JSON.parse(text);
+      const prev = farmSyncPreview(pkg);
+      ui._farmSyncPkg = pkg;
+      const host = $('#fzSyncPreview');
+      if (host) host.innerHTML = fzSyncPreviewHTML(prev);
+    } catch (err) {
+      toast('خواندن بسته همگام‌سازی ناموفق بود: ' + (err && err.message ? err.message : err), 'error');
+    }
+  });
   const form = $('#fzSettingsForm'); if (!form) return;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -1335,6 +1368,32 @@ function bindFarmGlobalActions() {
     if (act === 'farm-print-history') { if (typeof printFarmHistory === 'function') printFarmHistory(id); return; }
     if (act === 'farm-print-performance') { if (typeof printFarmPerformance === 'function') printFarmPerformance(); return; }
     if (act === 'farm-excel') { if (typeof farmExportExcel === 'function') farmExportExcel(); return; }
+    if (act === 'farm-sync-export') {
+      toast('در حال آماده‌سازی بسته همگام‌سازی…');
+      const pkg = await farmSyncBuildPackage();
+      const blob = new Blob([JSON.stringify(pkg)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'saren-farm-sync-' + todayISO() + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      toast('بسته همگام‌سازی دانلود شد');
+      return;
+    }
+    if (act === 'farm-sync-apply') {
+      const pkg = ui._farmSyncPkg;
+      if (!pkg) { toast('ابتدا فایل بسته همگام‌سازی را انتخاب کنید', 'error'); return; }
+      const okc = await confirmDialog('ادغام بسته همگام‌سازی', 'رکوردهای جدیدتر بسته جایگزین و رکوردهای تازه اضافه می‌شوند. ادامه دهیم؟', 'ادغام');
+      if (!okc) return;
+      try {
+        const sum = await farmSyncApply(pkg);
+        ui._farmSyncPkg = null;
+        toast('ادغام انجام شد — افزوده: ' + faNum(sum.added) + '، به‌روزشده: ' + faNum(sum.updated) + '، تصویر: ' + faNum(sum.media));
+        render();
+      } catch (err) { toast('ادغام ناموفق بود: ' + (err && err.message ? err.message : err), 'error'); }
+      return;
+    }
+    if (act === 'farm-sync-cancel') { ui._farmSyncPkg = null; const host = $('#fzSyncPreview'); if (host) host.innerHTML = ''; return; }
   });
 }
 function fzRxItemCropRowHTML() {

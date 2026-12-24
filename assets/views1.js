@@ -315,6 +315,26 @@ function viewDashboard() {
   h += '</div>';
 
   {
+    if (prefs.farmWidget !== false && typeof farmDashboardStats === 'function' && ((state.farms || []).length || (state.visits || []).length)) {
+      const fsx = farmDashboardStats({});
+      const odList = (state.visits || []).filter((v) => farmIsOverdue(v)).slice(0, 5);
+      const pendRx = (state.prescriptions || []).filter((r) => rxEffectiveStatus(r) === 'در انتظار تأیید');
+      h += '<div class="grid-2">';
+      h += '<section class="card sum-card"><div class="card-head"><h3>' + icon('tree') + ' باغ و بازدیدها</h3><a class="link-arrow" href="#/farm">داشبورد باغ ' + icon('chevL') + '</a></div>';
+      h += sumRow('باغ‌های فعال:', faNum(fsx.farmsCount) + ' باغ', '', 'tree', 'green');
+      h += sumRow('بازدید امروز / این ماه:', faNum(fsx.todayVisits) + ' / ' + faNum(fsx.monthVisits), '', 'sprout', 'blue');
+      h += sumRow('پیگیری‌های عقب‌افتاده:', faNum(fsx.overdueFollowups), fsx.overdueFollowups ? 'text-danger' : '', 'alert', 'red');
+      h += sumRow('فروش حاصل از بازدید:', money(fsx.visitSalesValue), '', 'wallet', 'amber');
+      h += '<a class="btn btn-ghost btn-sm" href="#/visits">بازدیدهای میدانی</a></section>';
+      h += '<section class="card"><div class="card-head"><h3>' + icon('bell') + ' پیگیری‌های باغ</h3><a class="link-arrow" href="#/farm/calendar">تقویم ' + icon('chevL') + '</a></div>';
+      if (odList.length) {
+        h += '<ul class="mini-list">' + odList.map((v) => { const fm = farmOfVisit(v); return '<li><a href="#/visits/' + v.id + '"><span class="mini-ic tone-red">' + icon('alert') + '</span><span><strong>' + esc(fm ? fm.name : (v.farmName || 'باغ')) + '</strong><small>مراجعه بعدی: ' + fmtDate(v.nextVisitDate) + (v.expert ? ' · ' + esc(v.expert) : '') + '</small></span>' + badge('عقب‌افتاده', 'b-red') + '</a></li>'; }).join('') + '</ul>';
+      } else h += '<p class="muted pad">پیگیری عقب‌افتاده‌ای در باغ‌ها نیست.</p>';
+      if (typeof farmCurrentRole === 'function' && farmCurrentRole() === 'مدیر' && pendRx.length) {
+        h += '<ul class="mini-list"><li><a href="#/prescriptions"><span class="mini-ic tone-amber">' + icon('doc') + '</span><span><strong>' + faNum(pendRx.length) + ' نسخه کارشناسی</strong><small>در انتظار تأیید شما</small></span>' + badge('بررسی', 'b-amber') + '</a></li></ul>';
+      }
+      h += '</section></div>';
+    }
     const outList = state.products.filter((p2) => productStock(p2) <= 0);
     if (outList.length) {
       h += '<section class="card danger-soft"><div class="card-head"><h3>' + icon('box') + ' نیازمند سفارش فوری</h3>' + badge(faNum(outList.length) + ' کالا', 'b-red') + '</div><ul class="mini-list">';
