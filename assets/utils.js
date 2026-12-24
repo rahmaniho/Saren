@@ -30,6 +30,7 @@ const parseNum = (s) => {
 let _currency = 'تومان';
 const money = (n) => faNum(n) + ' ' + _currency;
 const moneyPlain = (n) => faNum(n);
+function faYear(y) { return String(y).replace(/\d/g, (x) => '۰۱۲۳۴۵۶۷۸۹'[+x]); } // سال شمسی بدون جداکننده هزارگان (۱۴۰۵)
 
 /* ---------- تاریخ شمسی ---------- */
 function todayISO() {
@@ -500,7 +501,7 @@ function _jdRender() {
   _jdPopup.innerHTML =
     '<div class="jd-head">' +
       '<button type="button" class="jd-nav" data-jd-nav="-1" aria-label="ماه قبل">' + icon('chevR') + '</button>' +
-      '<strong class="jd-title">' + MONTH_NAMES_J[jm - 1] + ' ' + faNum(jy) + '</strong>' +
+      '<strong class="jd-title">' + MONTH_NAMES_J[jm - 1] + ' ' + faYear(jy) + '</strong>' +
       '<button type="button" class="jd-nav" data-jd-nav="1" aria-label="ماه بعد">' + icon('chevL') + '</button>' +
     '</div>' +
     '<div class="jd-grid jd-wdrow">' + wd + '</div>' +

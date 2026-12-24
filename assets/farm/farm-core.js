@@ -99,6 +99,7 @@ function ensureFarmState() {
   if (!state.counters.rx) state.counters.rx = 1001;
   if (!state.counters.farm) state.counters.farm = 1001;
   migrateLegacyVisits();
+  (state.farms || []).forEach((f) => farmEnsurePassportCode(f)); // شناسنامه دیجیتال باغ
 }
 function migrateLegacyVisits() {
   if (!state || +state.farmSchema >= 1) return;
@@ -237,6 +238,7 @@ function upsertFarm(data, plotsData, farmId) {
   } else {
     farm = farmStamp(Object.assign({ id: uid('FRM'), code: 'FRM-' + (state.counters.farm++), status: 'فعال' }, data, { createdVia: 'farm-form' }), true);
     state.farms.unshift(farm);
+    farmEnsurePassportCode(farm);
   }
   syncFarmLocation(farm);
   if (Array.isArray(plotsData)) {
@@ -280,6 +282,95 @@ function farmTotalArea(f) {
   const sum = plots.reduce((a, p) => a + (parseFloat(p.area) || 0), 0);
   return sum || (parseFloat(f.area) || 0);
 }
+/* ---------- شناسنامه دیجیتال باغ: کد یکتای پرونده و تاریخچه تجمیعی ----------
+   هر باغ از لحظهٔ ثبت، شناسنامهٔ دائمی دارد؛ با هر بازدید، مشاهده، تشخیص، توصیه،
+   نسخه، عملیات و فروش، تاریخچهٔ آن در همین پرونده کامل‌تر می‌شود. تایم‌لاین از روی
+   رکوردهای واقعی مشتق می‌شود تا منبع دادهٔ موازی و مغایر ایجاد نشود. */
+function farmEnsurePassportCode(f) {
+  if (!f) return '';
+  if (!f.passportCode) {
+    const m = String(f.code || '').match(/\d+/);
+    const n = m ? m[0] : (state.counters.farm++);
+    f.passportCode = 'SAREN-FARM-' + n;
+    f.passportSince = (f.createdAt || new Date().toISOString()).slice(0, 10);
+  }
+  return f.passportCode;
+}
+const farmVisitsOf = (farmId) => (state.visits || []).filter((v) => v.farmId === farmId).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+const FARM_HEALTH_SCORES = { 'عالی': 100, 'خوب': 80, 'متوسط': 60, 'ضعیف': 35, 'بحرانی': 15 };
+function farmVisitHealth(v) { const g = v && v.condition && v.condition.general; return (g && FARM_HEALTH_SCORES[g] != null) ? FARM_HEALTH_SCORES[g] : null; }
+function farmPassportSales(farmId) {
+  const rxIds = new Set((state.prescriptions || []).filter((r) => r.farmId === farmId).map((r) => r.id));
+  return (state.sales || []).filter((s) => s.kind === 'sale' && s.farmPrescriptionId && rxIds.has(s.farmPrescriptionId));
+}
+function farmSaleTotalSafe(s) { try { return saleCalc(s).total || 0; } catch (e) { return 0; } }
+function farmPassportStats(farmId) {
+  const visits = farmVisitsOf(farmId);
+  const vIds = new Set(visits.map((v) => v.id));
+  const inV = (arr) => (arr || []).filter((r) => vIds.has(r.visitId) && !r.deletedAt);
+  const observations = inV(state.visitObservations), diagnoses = inV(state.visitDiagnoses), recommendations = inV(state.visitFindings);
+  const rxs = (state.prescriptions || []).filter((r) => r.farmId === farmId);
+  const rxApproved = rxs.filter((r) => ['تأییدشده', 'ابلاغ‌شده'].includes(rxEffectiveStatus(r)));
+  const prescribed = {};
+  rxApproved.forEach((r) => prescriptionItemsOf(r.id).forEach((it) => {
+    const p = it.productId ? findProduct(it.productId) : null;
+    const name = (p && p.name) || it.name || it.title || 'قلم متنی';
+    prescribed[name] = prescribed[name] || { name, qty: 0, unit: (p && p.unit) || it.unit || '' };
+    prescribed[name].qty += (+it.qtyRecommended || 0);
+  }));
+  const tasks = farmTasksOfFarm(farmId);
+  const tasksByType = {};
+  tasks.forEach((t) => { const k = t.type || 'سایر عملیات'; tasksByType[k] = tasksByType[k] || { type: k, total: 0, done: 0 }; tasksByType[k].total++; if (t.status === 'انجام‌شده') tasksByType[k].done++; });
+  const followups = (state.visitFollowups || []).filter((x) => x.farmId === farmId && !x.deletedAt);
+  const sales = farmPassportSales(farmId);
+  const confirmedSales = sales.filter((s) => s.status === 'تأییدشده');
+  let convSum = 0, convN = 0;
+  rxs.forEach((r) => { const c = prescriptionConversion(r); if (c.recommendedValue > 0) { convSum += c.rate; convN++; } });
+  const byDiag = {}, byObsType = {};
+  diagnoses.forEach((d) => { const k = d.name || 'نامشخص'; byDiag[k] = (byDiag[k] || 0) + 1; });
+  observations.forEach((o) => { const k = o.type || 'مشاهده عمومی'; byObsType[k] = (byObsType[k] || 0) + 1; });
+  const media = (state.visitMedia || []).filter((m) => vIds.has(m.visitId) && !m.deletedAt);
+  const f = findFarm(farmId);
+  const since = (f && (f.passportSince || (f.createdAt || '').slice(0, 10))) || '';
+  const ageDays = since ? Math.max(0, Math.round((new Date(todayISO() + 'T12:00:00') - new Date(since + 'T12:00:00')) / 86400000)) : 0;
+  const scored = visits.map((v) => ({ v, score: farmVisitHealth(v) })).filter((x) => x.score != null);
+  return {
+    visits, observations, diagnoses, recommendations, rxs, rxApproved,
+    prescribedList: Object.values(prescribed),
+    tasks, tasksByType: Object.values(tasksByType),
+    tasksDone: tasks.filter((t) => t.status === 'انجام‌شده').length,
+    tasksOverdue: tasks.filter(farmTaskOverdue).length,
+    followupsOpen: followups.filter((x) => x.status === 'باز').length,
+    sales, confirmedSales, salesValue: confirmedSales.reduce((a, s) => a + farmSaleTotalSafe(s), 0),
+    conversionRate: convN ? Math.round(convSum / convN) : 0,
+    byDiag, byObsType, media,
+    experts: Array.from(new Set(visits.map((v) => v.expert).filter(Boolean))),
+    firstVisit: visits[0] || null, lastVisit: visits[visits.length - 1] || null,
+    overdueVisits: visits.filter(farmIsOverdue).length,
+    passportAgeDays: ageDays,
+    healthFirst: scored.length ? scored[0] : null, healthLast: scored.length ? scored[scored.length - 1] : null,
+  };
+}
+function farmTimeline(farmId) {
+  const evs = [];
+  const f = findFarm(farmId);
+  const push = (date, group, kind, title, detail, href, ic, tone) => { if (date) evs.push({ date: String(date).slice(0, 10), group, kind, title, detail: detail || '', href: href || '', icon: ic, tone }); };
+  if (f) push((f.createdAt || '').slice(0, 10), 'visit', 'ثبت پرونده', 'ایجاد باغ و صدور شناسنامه دیجیتال', 'کد یکتا: ' + farmEnsurePassportCode(f), '#/farms/' + f.id, 'shield', 'reg');
+  farmVisitsOf(farmId).forEach((v) => {
+    const cond = v.condition || {};
+    push(v.date, 'visit', 'بازدید', (v.visitNo || 'بازدید') + ' — ' + (v.visitType || 'بازدید') + (v.crop ? ' · ' + v.crop : ''), [v.expert, cond.growthStage ? 'مرحله رشد: ' + cond.growthStage : '', cond.general ? 'وضعیت عمومی: ' + cond.general : '', v.visitStatus || ''].filter(Boolean).join(' · '), '#/visits/' + v.id, 'sprout', 'visit');
+    visitObservationsOf(v.id).forEach((o) => push(v.date, 'visit', 'مشاهده', (o.type || 'مشاهده') + ' — ' + (o.title || ''), [o.severity ? 'شدت: ' + o.severity : '', o.part || '', (o.description || '').slice(0, 160)].filter(Boolean).join(' · '), '#/visits/' + v.id, 'leaf', 'obs'));
+    visitDiagnosesOf(v.id).forEach((d) => push(v.date, 'visit', 'تشخیص', 'تشخیص: ' + (d.name || ''), [d.type, d.severity ? 'شدت: ' + d.severity : '', d.confidence ? 'اطمینان: ' + d.confidence : ''].filter(Boolean).join(' · '), '#/visits/' + v.id, 'flask', 'diag'));
+    visitFindingsOf(v.id).forEach((r) => push(v.date, 'visit', 'توصیه', r.type || 'توصیه کارشناسی', (r.text || r.description || '').slice(0, 160), '#/visits/' + v.id, 'doc', 'rec'));
+    visitFollowupsOf(v.id).forEach((fu) => push(fu.nextDate, 'visit', 'پیگیری', 'پیگیری برنامه‌ریزی‌شده' + (fu.expectedAction ? ' — ' + fu.expectedAction : ''), [fu.followBy, fu.priority ? 'اولویت: ' + fu.priority : '', 'وضعیت: ' + (fu.status || '')].filter(Boolean).join(' · '), '#/visits/' + v.id, 'clock', 'follow'));
+  });
+  (state.prescriptions || []).filter((r) => r.farmId === farmId).forEach((r) => push(r.issueDate || (r.createdAt || '').slice(0, 10), 'rx', 'نسخه', 'نسخه کارشناسی ' + r.number, 'وضعیت: ' + rxEffectiveStatus(r) + (r.cropName ? ' · ' + r.cropName : ''), '#/prescriptions/' + r.id, 'receipt', 'rx'));
+  farmTasksOfFarm(farmId).forEach((t) => push(t.dueDate || (t.createdAt || '').slice(0, 10), 'task', 'عملیات', t.type + ' — ' + (t.status || ''), [t.assignee, farmTaskOverdue(t) ? 'عقب‌افتاده' : '', (t.notes || '').slice(0, 120)].filter(Boolean).join(' · '), '#/farm/tasks', 'check', 'task'));
+  farmPassportSales(farmId).forEach((s) => push(s.date, 'sale', 'فروش', 'فروش ' + s.number, 'مبلغ: ' + faNum(Math.round(farmSaleTotalSafe(s))) + ' · ' + (s.status || ''), '#/sales/' + s.id, 'cart', 'sale'));
+  evs.sort((a, b) => b.date.localeCompare(a.date));
+  return evs;
+}
+
 
 /* ---------- بازدیدها (فاز ۳): ایجاد/ویرایش همراه مشاهدات، تشخیص‌ها، توصیه‌ها، پیگیری ---------- */
 function newVisitNumber() { return 'VST-' + (state.counters.visit++); }
