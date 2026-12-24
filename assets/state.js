@@ -222,6 +222,8 @@ function ensureStateDefaults() {
   state.expenses.forEach((e) => { if (!e.kind) e.kind = 'expense'; });
   if (!state.cheques) state.cheques = [];
   if (!state.visits) state.visits = [];
+  // ماژول باغ: مجموعه‌ها و مهاجرت بازدیدهای قدیمی (در farm-core.js؛ اگر آن فایل هنوز لود نشده باشد در بوت بعدی تکمیل می‌شود)
+  if (typeof ensureFarmState === 'function') ensureFarmState();
   if (!state.stockEvents) state.stockEvents = [];
   if (!state.stockCounts) state.stockCounts = [];
   if (!state.clubLevels) state.clubLevels = defaultClubLevels();
@@ -347,10 +349,13 @@ function seedState() {
     banks: [], partners: [],
     cashClosings: [], purchaseReturns: [], customAccounts: {}, customCategories: [],
     cheques: [], visits: [], stockEvents: [], stockCounts: [], assets: [],
+    farms: [], farmPlots: [], farmCrops: [], visitObservations: [], visitMedia: [], pestCatalog: null, visitDiagnoses: [],
+    prescriptions: [], prescriptionItems: [], farmTasks: [], visitFindings: [], visitFollowups: [], farmLocations: [], visitAuditLogs: [],
+    farmSettings: null, farmSchema: 0,
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(), clubSettings: { pointValueToman: 1000, referralBonusPoints: 50 },
     schemaVersion: 4, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
     notifSeen: [], notifDismissed: [], notifSound: true,
-    counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 },
+    counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001, visit: 1001, rx: 1001, farm: 1001 },
   };
 }
 
@@ -902,6 +907,20 @@ function alertsList() {
       out.push({ key: 'cheque:' + (r.id || ((r.partyId || '') + ':' + r.amount + ':' + r.chequeDue)), type: 'cheque', title: (d < 0 ? 'چک سررسید گذشته' : 'چک در راه: ') + money(r.amount), desc: cust + ' — سررسید ' + fmtDate(r.chequeDue), link: '#/cash' });
     }
   });
+  // هشدارهای ماژول باغ: پیگیری‌های عقب‌افتاده، عملیات عقب‌افتاده و نسخه‌های در انتظار تأیید (مدیر)
+  if (typeof farmIsOverdue === 'function' && (!state.farmSettings || state.farmSettings.notifyOverdue !== false)) {
+    (state.visits || []).filter((v) => farmIsOverdue(v)).forEach((v) => {
+      const fm = (state.farms || []).find((x) => x.id === v.farmId);
+      out.push({ key: 'farmfup:' + v.id, type: 'farm', title: 'پیگیری بازدید عقب افتاده: ' + (fm ? fm.name : (v.farmName || 'باغ')), desc: 'مهلت مراجعه بعدی ' + fmtDate(v.nextVisitDate) + ' گذشته است' + (v.expert ? ' — کارشناس: ' + v.expert : ''), link: '#/visits/' + v.id });
+    });
+    (state.farmTasks || []).filter((x) => typeof farmTaskOverdue === 'function' && farmTaskOverdue(x)).forEach((x) => {
+      out.push({ key: 'farmtask:' + x.id, type: 'farm', title: 'عملیات عقب‌افتاده: ' + (x.type || 'عملیات کشاورزی'), desc: 'مهلت ' + fmtDate(x.dueDate) + (x.assignee ? ' — مسئول: ' + x.assignee : ''), link: '#/farm/tasks' });
+    });
+    if (typeof farmCurrentRole === 'function' && farmCurrentRole() === 'مدیر') {
+      const pend = (state.prescriptions || []).filter((r) => r.status === 'در انتظار تأیید');
+      if (pend.length) out.push({ key: 'farmrx:pending', type: 'farm', title: 'نسخه کارشناسی در انتظار تأیید: ' + faNum(pend.length) + ' مورد', desc: 'نسخه‌های جدید منتظر بررسی و تأیید مدیر هستند', link: '#/prescriptions' });
+    }
+  }
   // هشدار پشتیبان فقط وقتی داده‌ای برای از دست دادن هست؛ در حالت خام (بدون هیچ رکوردی) نمایش داده نمی‌شود
   const hasAnyData = ['products', 'customers', 'suppliers', 'sales', 'purchases', 'receipts', 'expenses', 'journal', 'banks', 'cheques', 'assets', 'visits'].some((k) => Array.isArray(state[k]) && state[k].length > 0);
   if (backupOverdue() && hasAnyData) {

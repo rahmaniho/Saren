@@ -1,7 +1,7 @@
 /* Saren PWA — سرویس‌ورکر: کش پوسته برنامه برای اجرای آفلاین و نصب روی موبایل
    استراتژی: اول شبکه، سپس کش (برای دریافت سریع به‌روزرسانی‌ها هنگام آنلاین بودن)؛
    در آفلاین: کش، و برای ناوبری‌ها پوسته برنامه (index.html) یا صفحه آفلاین. */
-const CACHE_NAME = 'saren-pwa-v53';
+const CACHE_NAME = 'saren-pwa-v54';
 
 const PRECACHE = [
   './',
@@ -17,6 +17,9 @@ const PRECACHE = [
   'assets/views4.js',
   'assets/views5.js',
   'assets/views6.js',
+  'assets/farm/farm-core.js',
+  'assets/farm/farm-views.js',
+  'assets/farm/farm-print.js',
   'assets/app.js',
   'assets/label/label.css',
   'assets/vendor/jsbarcode.min.js',

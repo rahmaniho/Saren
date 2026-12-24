@@ -75,7 +75,16 @@ function parseRoute() {
   const h = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   return h.split('/').filter((s) => s !== '');
 }
+function hashQuery() {
+  const o = {};
+  try {
+    const q = (location.hash || '').split('?')[1] || '';
+    q.split('&').forEach((p) => { if (!p) return; const i = p.indexOf('='); o[decodeURIComponent(p.slice(0, i < 0 ? p.length : i))] = decodeURIComponent(i < 0 ? '' : p.slice(i + 1)); });
+  } catch (e) { void e; }
+  return o;
+}
 function resolveView(seg) {
+  seg = (seg || []).map((s) => String(s).split('?')[0]);
   const a = seg[0] || 'dashboard';
   const b = seg[1] || '';
   const c = seg[2] || '';
@@ -141,8 +150,33 @@ function resolveView(seg) {
   }
   if (a === 'club') return { html: viewClub(), nav: 'customers' };
   if (a === 'visits') {
-    if (b === 'new') return { html: viewVisitForm(), bind: bindVisitForm, nav: 'customers' };
-    return { html: viewVisits(), nav: 'customers' };
+    if (b === 'new') return { html: viewVisitWizard(null, hashQuery()), bind: () => bindVisitWizard(null), nav: 'farm' };
+    if (b && c === 'edit') return { html: viewVisitWizard(b, hashQuery()), bind: () => bindVisitWizard(b), nav: 'farm' };
+    if (b) return { html: viewVisitDetail(b), bind: bindVisitDetail, nav: 'farm' };
+    return { html: viewFarmVisits(), bind: bindFarmVisits, nav: 'farm' };
+  }
+  if (a === 'farms') {
+    if (b === 'new') return { html: viewFarmForm(null, hashQuery()), bind: () => bindFarmForm(null), nav: 'farm' };
+    if (b && c === 'edit') return { html: viewFarmForm(b, hashQuery()), bind: () => bindFarmForm(b), nav: 'farm' };
+    if (b) return { html: viewFarmDetail(b), nav: 'farm' };
+    return { html: viewFarmsList(hashQuery()), bind: bindFarmsList, nav: 'farm' };
+  }
+  if (a === 'prescriptions') {
+    if (b === 'new') return { html: viewPrescriptionForm(null, c || ''), bind: () => bindPrescriptionForm(null), nav: 'farm' };
+    if (b && c === 'edit') return { html: viewPrescriptionForm(b, ''), bind: () => bindPrescriptionForm(b), nav: 'farm' };
+    if (b) return { html: viewPrescriptionDetail(b), bind: bindPrescriptionDetail, nav: 'farm' };
+    return { html: viewPrescriptions(), nav: 'farm' };
+  }
+  if (a === 'farm') {
+    if (b === 'farmers') return { html: viewFarmers(), nav: 'farm' };
+    if (b === 'calendar') return { html: viewFarmCalendar(), bind: bindFarmCalendar, nav: 'farm' };
+    if (b === 'pests') return { html: viewPestCatalog(), bind: bindPestCatalog, nav: 'farm' };
+    if (b === 'tasks') return { html: viewFarmTasks(hashQuery()), bind: bindFarmTasks, nav: 'farm' };
+    if (b === 'sales') return { html: viewFarmSales(), nav: 'farm' };
+    if (b === 'map') return { html: viewFarmMap(), nav: 'farm' };
+    if (b === 'reports') return { html: viewFarmReports(), bind: bindFarmReports, nav: 'farm' };
+    if (b === 'settings') return { html: viewFarmSettings(), bind: bindFarmSettings, nav: 'farm' };
+    return { html: viewFarmDashboard(), bind: bindFarmDashboard, nav: 'farm' };
   }
   if (a === 'reports') return { html: viewReports(), bind: bindReports, nav: 'reports' };
   if (a === 'warehouse') return { html: viewWarehouse(), bind: bindWarehouse, nav: 'products' };
