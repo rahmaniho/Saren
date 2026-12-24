@@ -715,10 +715,15 @@ function viewBanks() {
   } else {
     h += '<div class="list-stack">' + banks.map((b) => {
       const bal = balanceOf(b.code, balMap);
-      return '<article class="card bank-card"><div class="bank-card-main"><span class="mini-ic tone-blue">' + icon('landmark') + '</span><div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><button type="button" class="icon-btn" data-action="bank-edit" data-id="' + b.id + '" aria-label="ویرایش حساب بانکی" title="ویرایش">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="bank-del" data-id="' + b.id + '" aria-label="حذف حساب بانکی" title="حذف">' + icon('trash') + '</button><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
+      const lk = bankLogoKey(b);
+      return '<article class="card bank-card"><div class="bank-card-main">' + (lk ? '<img class="bank-card-logo" src="assets/banks/' + lk + '.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="mini-ic tone-blue">' + icon('landmark') + '</span>') + '<div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><button type="button" class="icon-btn" data-action="bank-edit" data-id="' + b.id + '" aria-label="ویرایش حساب بانکی" title="ویرایش">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="bank-del" data-id="' + b.id + '" aria-label="حذف حساب بانکی" title="حذف">' + icon('trash') + '</button><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
     }).join('') + '</div>';
   }
-  h += '<form id="bankForm" class="card form-card bank-form" style="display:none"><h3 id="bankFormTitle">' + icon('landmark') + ' حساب بانکی جدید</h3><div class="form-grid">';
+  const pickerItems = BANKS_CATALOG.map((c) => '<button type="button" class="bank-pick" data-key="' + c.key + '" data-name="' + esc(c.name) + '"><img src="assets/banks/' + c.key + '.jpg" alt="" loading="lazy" onerror="this.remove()"><span>' + esc(c.name.replace(/^بانک /, '')) + '</span></button>').join('');
+  h += '<form id="bankForm" class="card form-card bank-form" style="display:none"><h3 id="bankFormTitle">' + icon('landmark') + ' حساب بانکی جدید</h3>';
+  h += '<div class="bank-picker"><div class="bank-picker-head"><span>انتخاب بانک از فهرست (' + BANKS_CATALOG.length + ' بانک)</span><input id="bk-filter" class="inp" type="text" placeholder="جستجوی نام بانک…" autocomplete="off"></div><div class="bank-picker-grid" id="bankPickerGrid">' + pickerItems + '</div><p class="muted tiny">برای انتخاب سریع روی بانک کلیک کنید؛ یا نام بانک را در فیلد زیر دستی بنویسید.</p></div>';
+  h += '<div class="form-grid">';
+
   h += '<label class="fld"><span>نام بانک *</span><input id="bk-name" class="inp" required placeholder="مثلاً بانک کشاورزی"></label>';
   h += '<label class="fld"><span>عنوان حساب</span><input id="bk-title" class="inp" placeholder="حساب جاری شعبه مرکزی"></label>';
   h += '<label class="fld"><span>شماره حساب</span><input id="bk-no" class="inp" dir="ltr" placeholder="0100…"></label>';
@@ -728,7 +733,19 @@ function viewBanks() {
   h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' <span id="bankFormSubmitTx">ساخت حساب بانکی</span></button><button type="button" class="btn btn-ghost" id="bankEditCancel" data-action="bank-edit-cancel" style="display:none">انصراف از ویرایش</button></div></form>';
   return h;
 }
+function bankPickerSync(key, name) {
+  const grid = $('#bankPickerGrid'); if (!grid) return;
+  let k = key || '';
+  if (!k && name) k = (bankCatalogMatch(name) || {}).key || '';
+  grid.querySelectorAll('.bank-pick').forEach((b) => b.classList.toggle('sel', b.dataset.key === k));
+}
+function bankPickerClear() {
+  const grid = $('#bankPickerGrid'); if (!grid) return;
+  grid.querySelectorAll('.bank-pick').forEach((b) => { b.classList.remove('sel'); b.style.display = ''; });
+  const flt = $('#bk-filter'); if (flt) flt.value = '';
+}
 function bankFormSetEdit(id) {
+
   const bank = (state.banks || []).find((b) => b.id === id);
   const f = $('#bankForm');
   if (!bank || !f) return;
@@ -744,13 +761,19 @@ function bankFormSetEdit(id) {
   const cancel = $('#bankEditCancel'); if (cancel) cancel.style.display = '';
   f.style.display = '';
   f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  f.dataset.logoKey = bank.logoKey || ((bankCatalogMatch(bank.bankName || '') || {}).key || '');
+  bankPickerSync(f.dataset.logoKey, bank.bankName || '');
   const ni = $('#bk-name'); if (ni) ni.focus();
+
 }
 function bankFormReset() {
   const f = $('#bankForm');
   if (!f) return;
   f.reset();
   f.dataset.editId = '';
+  f.dataset.logoKey = '';
+  bankPickerClear();
+
   const d = $('#bk-date'); if (d) d.value = todayISO();
   const t = $('#bankFormTitle'); if (t) t.innerHTML = icon('landmark') + ' حساب بانکی جدید';
   const st = $('#bankFormSubmitTx'); if (st) st.textContent = 'ساخت حساب بانکی';
@@ -761,6 +784,28 @@ function bankFormReset() {
 }
 function bindBanks() {
   const f = $('#bankForm'); if (!f) return;
+  const grid = $('#bankPickerGrid');
+  if (grid) grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.bank-pick');
+    if (!btn) return;
+    $('#bk-name').value = btn.dataset.name;
+    f.dataset.logoKey = btn.dataset.key;
+    bankPickerSync(btn.dataset.key, btn.dataset.name);
+    const ti = $('#bk-title');
+    if (ti && !ti.value.trim()) ti.value = 'حساب ' + btn.dataset.name.replace(/^بانک /, '');
+  });
+  const flt = $('#bk-filter');
+  if (flt) flt.addEventListener('input', () => {
+    const q = normalizeBankName(flt.value);
+    grid.querySelectorAll('.bank-pick').forEach((b) => { b.style.display = (!q || normalizeBankName(b.dataset.name).includes(q)) ? '' : 'none'; });
+  });
+  const nm = $('#bk-name');
+  if (nm) nm.addEventListener('input', () => {
+    const m = bankCatalogMatch(nm.value);
+    f.dataset.logoKey = m ? m.key : '';
+    bankPickerSync(f.dataset.logoKey, nm.value);
+  });
+
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     const bankName = $('#bk-name').value.trim();
@@ -768,8 +813,9 @@ function bindBanks() {
     if (f.dataset.editId) {
       updateBank(f.dataset.editId, {
         name: $('#bk-title').value.trim() || ('حساب ' + bankName),
-        bankName, accountNo: toEnDigits($('#bk-no').value.trim()),
+        bankName, accountNo: toEnDigits($('#bk-no').value.trim()), logoKey: f.dataset.logoKey || '',
       });
+
       toast('حساب بانکی «' + bankName + '» به‌روز شد');
       bankFormReset();
       render();
@@ -777,8 +823,9 @@ function bindBanks() {
     }
     const b = createBank({
       name: $('#bk-title').value.trim() || ('حساب ' + bankName),
-      bankName, accountNo: toEnDigits($('#bk-no').value.trim()),
+      bankName, accountNo: toEnDigits($('#bk-no').value.trim()), logoKey: f.dataset.logoKey || '',
       opening: parseNum($('#bk-opening').value), date: $('#bk-date').value || todayISO(),
+
     });
     toast('حساب بانکی «' + bankName + '» با کد ' + b.code + ' ساخته شد');
     render();

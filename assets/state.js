@@ -951,14 +951,70 @@ function applyCashClose(date, counted) {
   saveState();
   return rec;
 }
+/* فهرست بانک‌های ازپیش‌تعریف‌شده: لوگوها در assets/banks/<key>.jpg */
+const BANKS_CATALOG = [
+  { key: 'pasargad', name: 'بانک پاسارگاد' },
+  { key: 'ansar', name: 'بانک انصار' },
+  { key: 'day', name: 'بانک دی' },
+  { key: 'khavarmiyaneh', name: 'بانک خاورمیانه' },
+  { key: 'meli', name: 'بانک ملی ایران' },
+  { key: 'saderat', name: 'بانک صادرات ایران' },
+  { key: 'saman', name: 'بانک سامان' },
+  { key: 'shahr', name: 'بانک شهر' },
+  { key: 'tejarat', name: 'بانک تجارت' },
+  { key: 'maskan', name: 'بانک مسکن' },
+  { key: 'mellat', name: 'بانک ملت' },
+  { key: 'parsian', name: 'بانک پارسیان' },
+  { key: 'ayandeh', name: 'بانک آینده' },
+  { key: 'gardeshgari', name: 'بانک گردشگری' },
+  { key: 'iranzamin', name: 'بانک ایران زمین' },
+  { key: 'mehriran', name: 'بانک قرض‌الحسنه مهر ایران' },
+  { key: 'refah', name: 'بانک رفاه کارگران' },
+  { key: 'resalat', name: 'بانک قرض‌الحسنه رسالت' },
+  { key: 'sarmaye', name: 'بانک سرمایه' },
+  { key: 'sepah', name: 'بانک سپه' },
+  { key: 'melal', name: 'مؤسسه اعتباری ملل' },
+  { key: 'noor', name: 'مؤسسه اعتباری نور' },
+  { key: 'tosee-taavon', name: 'بانک توسعه تعاون' },
+  { key: 'ghavamin', name: 'بانک قوامین' },
+  { key: 'export-development', name: 'بانک توسعه صادرات ایران' },
+  { key: 'keshavarzi', name: 'بانک کشاورزی' },
+  { key: 'hekmat', name: 'بانک حکمت ایرانیان' },
+  { key: 'blu', name: 'بلوبانک' },
+  { key: 'eghtesad-novin', name: 'بانک اقتصاد نوین' },
+  { key: 'karafarin', name: 'بانک کارآفرین' },
+  { key: 'postbank', name: 'پست بانک ایران' },
+  { key: 'sm', name: 'بانک صنعت و معدن' },
+  { key: 'sina', name: 'بانک سینا' },
+];
+function normalizeBankName(s) {
+  return String(s || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/بانک/g, ' ').replace(/مؤسسه/g, ' ').replace(/موسسه/g, ' ')
+    .replace(/اعتباری/g, ' ').replace(/قرض‌الحسنه/g, ' ').replace(/قرض الحسنه/g, ' ')
+    .replace(/[^؀-ۿ0-9]/g, '');
+}
+function bankCatalogMatch(name) {
+  const q = normalizeBankName(name);
+  if (!q) return null;
+  for (const c of BANKS_CATALOG) if (normalizeBankName(c.name) === q) return c;
+  if (q.length >= 3) for (const c of BANKS_CATALOG) { const cn = normalizeBankName(c.name); if (cn.includes(q) || q.includes(cn)) return c; }
+  return null;
+}
+function bankLogoKey(bank) {
+  if (!bank) return '';
+  if (bank.logoKey) return bank.logoKey;
+  const m = bankCatalogMatch(bank.bankName || bank.name || '');
+  return m ? m.key : '';
+}
 function createBank(data) {
+
   let code = data.code || '';
   if (!code) {
     let n = 1;
     while (state.customAccounts['1102' + n] || state.banks.some((b) => b.code === '1102' + n)) n++;
     code = '1102' + n;
   }
-  const bank = { id: uid('bank'), name: data.name, bankName: data.bankName, accountNo: data.accountNo || '', code };
+  const bank = { id: uid('bank'), name: data.name, bankName: data.bankName, accountNo: data.accountNo || '', code, logoKey: data.logoKey || '' };
   state.banks.push(bank);
   if (code !== '1102') state.customAccounts[code] = { name: 'بانک ' + (data.bankName || ''), type: 'asset', group: '11' };
   if (data.opening > 0) {
@@ -975,6 +1031,9 @@ function updateBank(id, upd) {
   if (upd.bankName !== undefined) bank.bankName = String(upd.bankName || '').trim();
   if (upd.name !== undefined) bank.name = String(upd.name || '').trim() || ('حساب ' + (bank.bankName || ''));
   if (upd.accountNo !== undefined) bank.accountNo = String(upd.accountNo || '').trim();
+  if (upd.logoKey !== undefined) bank.logoKey = upd.logoKey;
+  else if (upd.bankName !== undefined) bank.logoKey = (bankCatalogMatch(bank.bankName) || {}).key || '';
+
   if (bank.code && state.customAccounts && state.customAccounts[bank.code]) {
     state.customAccounts[bank.code].name = 'بانک ' + (bank.bankName || bank.name || '');
   }
