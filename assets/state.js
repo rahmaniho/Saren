@@ -349,6 +349,7 @@ function seedState() {
     cheques: [], visits: [], stockEvents: [], stockCounts: [], assets: [],
     clubLevels: defaultClubLevels(), clubRules: defaultClubRules(), clubSettings: { pointValueToman: 1000, referralBonusPoints: 50 },
     schemaVersion: 4, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
+    notifSeen: [], notifDismissed: [], notifSound: true,
     counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001 },
   };
 }
@@ -875,39 +876,79 @@ function alertsList() {
   const t = todayISO();
   reorderCalculations().forEach((r) => {
     if (r.stock <= r.product.minStock) {
-      out.push({ type: 'stock', title: 'موجودی کم: ' + r.product.name, desc: 'موجودی فعلی ' + faNum(r.stock) + ' ' + r.product.unit + ' (حداقل موجودی ' + faNum(r.product.minStock) + ')', link: '#/products' });
+      out.push({ key: 'stock:' + r.product.id, type: 'stock', title: 'موجودی کم: ' + r.product.name, desc: 'موجودی فعلی ' + faNum(r.stock) + ' ' + r.product.unit + ' (حداقل موجودی ' + faNum(r.product.minStock) + ')', link: '#/products' });
     } else if (r.suggested > 0 && !r.manual) {
-      out.push({ type: 'reorder', title: 'پیشنهاد خرید: ' + r.product.name, desc: 'موجودی ' + faNum(r.stock) + ' و نقطه سفارش ' + faNum(Math.round(r.point)) + ' — پیشنهاد ' + faNum(r.suggested) + ' ' + r.product.unit, link: '#/reorder' });
+      out.push({ key: 'reorder:' + r.product.id, type: 'reorder', title: 'پیشنهاد خرید: ' + r.product.name, desc: 'موجودی ' + faNum(r.stock) + ' و نقطه سفارش ' + faNum(Math.round(r.point)) + ' — پیشنهاد ' + faNum(r.suggested) + ' ' + r.product.unit, link: '#/reorder' });
     }
   });
   state.products.forEach((p) => {
     (p.batches || []).filter((b) => b.qty > 0 && b.expiryDate).forEach((b) => {
       const d = daysDiff(t, b.expiryDate);
-      if (d < 0) out.push({ type: 'expiry', title: 'منقضی شده: ' + p.name, desc: 'بچ ' + b.batchNo + ' — ' + faNum(b.qty) + ' ' + p.unit + '، انقضاء ' + fmtDate(b.expiryDate), link: '#/products' });
-      else if (d <= 30) out.push({ type: 'expiry', title: 'انقضای نزدیک: ' + p.name, desc: 'بچ ' + b.batchNo + ' — ' + faNum(b.qty) + ' ' + p.unit + '، ' + faNum(d) + ' روز مانده تا انقضاء (' + fmtDate(b.expiryDate) + ')', link: '#/products' });
+      if (d < 0) out.push({ key: 'expiry:' + p.id + ':' + b.batchNo, type: 'expiry', title: 'منقضی شده: ' + p.name, desc: 'بچ ' + b.batchNo + ' — ' + faNum(b.qty) + ' ' + p.unit + '، انقضاء ' + fmtDate(b.expiryDate), link: '#/products' });
+      else if (d <= 30) out.push({ key: 'expiry:' + p.id + ':' + b.batchNo, type: 'expiry', title: 'انقضای نزدیک: ' + p.name, desc: 'بچ ' + b.batchNo + ' — ' + faNum(b.qty) + ' ' + p.unit + '، ' + faNum(d) + ' روز مانده تا انقضاء (' + fmtDate(b.expiryDate) + ')', link: '#/products' });
     });
   });
   state.sales.filter((s) => s.kind === 'sale' && s.status === 'تأییدشده').forEach((s) => {
     const rem = saleRemaining(s);
     if (rem > 0 && s.dueDate && s.dueDate < t) {
       const cust = (findCustomer(s.customerId) || {}).name || '';
-      out.push({ type: 'overdue', title: 'مطالبه سررسیدگذشته — فاکتور ' + s.number, desc: cust + ' — مانده ' + money(rem) + '، سررسید ' + fmtDate(s.dueDate), link: '#/sales/' + s.id });
+      out.push({ key: 'overdue:' + s.id, type: 'overdue', title: 'مطالبه سررسیدگذشته — فاکتور ' + s.number, desc: cust + ' — مانده ' + money(rem) + '، سررسید ' + fmtDate(s.dueDate), link: '#/sales/' + s.id });
     }
   });
   state.receipts.filter((r) => r.type === 'customer' && r.method === 'چک' && !r.cleared && r.chequeDue).forEach((r) => {
     const d = daysDiff(t, r.chequeDue);
     if (d <= 7) {
       const cust = (findCustomer(r.partyId) || {}).name || '';
-      out.push({ type: 'cheque', title: (d < 0 ? 'چک سررسید گذشته' : 'چک در راه: ') + money(r.amount), desc: cust + ' — سررسید ' + fmtDate(r.chequeDue), link: '#/cash' });
+      out.push({ key: 'cheque:' + (r.id || ((r.partyId || '') + ':' + r.amount + ':' + r.chequeDue)), type: 'cheque', title: (d < 0 ? 'چک سررسید گذشته' : 'چک در راه: ') + money(r.amount), desc: cust + ' — سررسید ' + fmtDate(r.chequeDue), link: '#/cash' });
     }
   });
   // هشدار پشتیبان فقط وقتی داده‌ای برای از دست دادن هست؛ در حالت خام (بدون هیچ رکوردی) نمایش داده نمی‌شود
   const hasAnyData = ['products', 'customers', 'suppliers', 'sales', 'purchases', 'receipts', 'expenses', 'journal', 'banks', 'cheques', 'assets', 'visits'].some((k) => Array.isArray(state[k]) && state[k].length > 0);
   if (backupOverdue() && hasAnyData) {
     const lastB = lastBackupISO();
-    out.push({ type: 'backup', title: 'پشتیبان‌گیری انجام نشده است', desc: lastB ? ('آخرین پشتیبان ' + fmtDate(lastB.slice(0, 10)) + ' بوده و بیش از ۷ روز گذشته است') : 'هنوز هیچ پشتیبانی تهیه نشده است؛ برای حفظ اطلاعات همین حالا نسخه پشتیبان بگیرید', link: '#/settings/backup' });
+    out.push({ key: 'backup', type: 'backup', title: 'پشتیبان‌گیری انجام نشده است', desc: lastB ? ('آخرین پشتیبان ' + fmtDate(lastB.slice(0, 10)) + ' بوده و بیش از ۷ روز گذشته است') : 'هنوز هیچ پشتیبانی تهیه نشده است؛ برای حفظ اطلاعات همین حالا نسخه پشتیبان بگیرید', link: '#/settings/backup' });
   }
   return out;
+}
+
+/* اعلان‌ها: دیده‌شده / ردشده / صدا — کلید هر هشدار در alertsList مشخص می‌شود */
+function pruneNotifKeys(curKeys) {
+  const cur = new Set(curKeys);
+  let changed = false;
+  ['notifSeen', 'notifDismissed'].forEach((f) => {
+    const arr = Array.isArray(state[f]) ? state[f] : [];
+    const kept = arr.filter((k) => cur.has(k));
+    if (kept.length !== arr.length) { state[f] = kept; changed = true; }
+  });
+  if (changed) saveState();
+}
+function visibleAlerts() {
+  const all = alertsList();
+  pruneNotifKeys(all.map((a) => a.key));
+  const dis = new Set(state.notifDismissed || []);
+  return all.filter((a) => !dis.has(a.key));
+}
+function unseenAlertCount() {
+  const all = alertsList();
+  pruneNotifKeys(all.map((a) => a.key));
+  const seen = new Set(state.notifSeen || []);
+  const dis = new Set(state.notifDismissed || []);
+  return all.filter((a) => !seen.has(a.key) && !dis.has(a.key)).length;
+}
+function markAlertsSeen() {
+  const keys = visibleAlerts().map((a) => a.key);
+  state.notifSeen = [...new Set([...(state.notifSeen || []), ...keys])];
+  saveState();
+}
+function dismissAlert(key) {
+  if (!key) return;
+  state.notifDismissed = [...new Set([...(state.notifDismissed || []), key])];
+  saveState();
+}
+function dismissAllAlerts() {
+  const keys = visibleAlerts().map((a) => a.key);
+  state.notifDismissed = [...new Set([...(state.notifDismissed || []), ...keys])];
+  saveState();
 }
 
 /* ================= ماژول حسابداری: ثبت سند دستی، بستن صندوق، بانک‌ها، برگشت از خرید ================= */

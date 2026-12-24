@@ -171,7 +171,7 @@ function resolveView(seg) {
   if (a === 'cash') return { html: viewCash(), nav: 'more' };
   if (a === 'expenses' && b === 'new') return { html: viewExpenseIncome(), bind: bindExpenseIncome, nav: 'accounting' };
   if (a === 'expenses' && b) return { html: viewExpenseIncome(b), bind: bindExpenseIncome, nav: 'accounting' };
-  if (a === 'alerts') return { html: viewAlerts(), nav: 'dashboard' };
+  if (a === 'alerts') return { html: viewAlerts(), bind: bindAlerts, nav: 'dashboard' };
   if (a === 'reorder') return { html: viewReorder(), nav: 'products' };
   if (a === 'more') return { html: viewMore(), nav: 'more' };
   if (a === 'settings') {
@@ -306,9 +306,16 @@ function renderShell(activeNav) {
   if (un) un.textContent = state.user.name;
   const badgeEl = $('#bellBadge');
   if (badgeEl) {
-    const n = alertsList().length;
+    const n = unseenAlertCount();
     badgeEl.textContent = faNum(n);
     badgeEl.style.display = n ? '' : 'none';
+    if (ui._prevUnseen === undefined) ui._prevUnseen = n;
+    else if (n > ui._prevUnseen && !String(location.hash || '').startsWith('#/alerts')) {
+      playNotifDing();
+      const bb = $('.bell-btn');
+      if (bb) { bb.classList.remove('ring'); void bb.offsetWidth; bb.classList.add('ring'); }
+    }
+    ui._prevUnseen = n;
   }
   const ad = $('#appbarDate');
   if (ad) { try { ad.textContent = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch (e) { void e; ad.textContent = fmtDate(todayISO()); } }
@@ -661,6 +668,9 @@ document.addEventListener('click', async (e) => {
     }
     case 'bank-edit': bankFormSetEdit(el.dataset.id); break;
     case 'bank-edit-cancel': bankFormReset(); break;
+    case 'notif-dismiss': e.preventDefault(); dismissAlert(el.dataset.key); toast('اعلان رد شد'); render(); break;
+    case 'notif-dismiss-all': dismissAllAlerts(); toast('همه اعلان‌ها رد شدند'); render(); break;
+    case 'notif-sound-toggle': state.notifSound = !(state.notifSound !== false); saveState(); if (state.notifSound) playNotifDing(); render(); break;
     case 'bank-del': {
       const bid = el.dataset.id;
       const bb = (state.banks || []).find((x) => x.id === bid);

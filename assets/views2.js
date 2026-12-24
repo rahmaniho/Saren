@@ -660,18 +660,30 @@ function bindPayment() {
 
 /* ================= هشدارها ================= */
 function viewAlerts() {
-  const alerts = alertsList();
-  let h = pageHead('اعلان‌ها و هشدارها', 'موجودی کم، انقضای نزدیک، چک‌های سررسید، مطالبات گذشته و یادآوری پشتیبان‌گیری');
-  if (!alerts.length) { h += emptyState('bell', 'هشداری وجود ندارد', 'همه‌چیز مرتب است؛ موجودی‌ها کافی و مطالبات به‌روزند.'); return h; }
+  const alerts = visibleAlerts();
+  const totalActive = alertsList().length;
+  const soundOn = state.notifSound !== false;
+  let h = pageHead('اعلان‌ها و هشدارها', 'موجودی کم، انقضای نزدیک، چک‌های سررسید، مطالبات گذشته و یادآوری پشتیبان‌گیری', '<button type="button" class="btn btn-ghost btn-sm" data-action="notif-sound-toggle">' + icon(soundOn ? 'volumeOn' : 'volumeOff') + ' صدای اعلان: ' + (soundOn ? 'روشن' : 'خاموش') + '</button>');
+  if (!alerts.length) {
+    h += totalActive > 0
+      ? emptyState('bell', 'همه اعلان‌ها رد شده‌اند', 'هشدارهای فعال را رد کرده‌اید؛ با برطرف‌شدن علت یا ایجاد شرایط جدید، اعلان‌ها دوباره نمایش داده می‌شوند.')
+      : emptyState('bell', 'هشداری وجود ندارد', 'همه‌چیز مرتب است؛ موجودی‌ها کافی و مطالبات به‌روزند.');
+    return h;
+  }
+  h += '<div class="alerts-bar"><p class="muted tiny">بازکردن این صفحه یعنی اعلان‌ها را دیده‌اید و نشان زنگوله پاک می‌شود؛ با × کنار هر مورد می‌توانید آن را رد کنید تا دیگر نمایش داده نشود.</p><button type="button" class="btn btn-ghost btn-sm" data-action="notif-dismiss-all">' + icon('x') + ' رد کردن همه</button></div>';
   const groups = { backup: ['پشتیبان‌گیری', 'save', 'amber'], expiry: ['انقضای سم و بذر', 'clock', 'red'], overdue: ['مطالبات سررسیدگذشته', 'alert', 'red'], stock: ['موجودی کم', 'box', 'amber'], reorder: ['نقطه سفارش و پیشنهاد خرید', 'cart', 'amber'], cheque: ['چک‌های نزدیک سررسید', 'doc', 'purple'] };
   Object.entries(groups).forEach(([key, g]) => {
     const items = alerts.filter((a) => a.type === key);
     if (!items.length) return;
     h += '<section class="card"><div class="card-head"><h3><span class="mini-ic tone-' + g[2] + '">' + icon(g[1]) + '</span> ' + g[0] + '</h3>' + badge(faNum(items.length) + ' مورد', 'b-gray') + '</div><ul class="mini-list">';
-    items.forEach((a) => { h += '<li><a href="' + a.link + '"><span class="mini-ic tone-' + g[2] + '">' + icon(g[1]) + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a></li>'; });
+    items.forEach((a) => { h += '<li class="alert-row"><a href="' + a.link + '"><span class="mini-ic tone-' + g[2] + '">' + icon(g[1]) + '</span><span><strong>' + esc(a.title) + '</strong><small>' + esc(a.desc) + '</small></span>' + icon('chevL') + '</a><button type="button" class="icon-btn danger-ghost alert-dismiss" data-action="notif-dismiss" data-key="' + esc(a.key) + '" aria-label="رد کردن اعلان" title="رد کردن اعلان">' + icon('x') + '</button></li>'; });
     h += '</ul></section>';
   });
   return h;
+}
+function bindAlerts() {
+  markAlertsSeen();
+  renderShell('dashboard');
 }
 
 /* ================= پیشنهاد خرید (نقطه سفارش) ================= */
