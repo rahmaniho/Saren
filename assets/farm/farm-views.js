@@ -259,7 +259,7 @@ function viewFarmDetail(id) {
   const rxs = (state.prescriptions || []).filter((r) => r.farmId === f.id);
   let h = backLink('#/farms', 'بازگشت به باغ‌ها');
   h += pageHead(f.name, farmLocationText(f) + (farmTotalArea(f) ? ' · ' + faNum(Math.round(farmTotalArea(f) * 10) / 10) + ' واحد مساحت' : ''),
-    '<a class="btn btn-primary" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' بازدید جدید</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/passport">' + icon('shield') + ' شناسنامه دیجیتال</a> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' تاریخچه کامل باغ</button>');
+    '<a class="btn btn-primary" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' بازدید جدید</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/passport">' + icon('shield') + ' شناسنامه دیجیتال</a> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-checklist" data-id="' + f.id + '">' + icon('printer') + ' چک‌لیست کاغذی</button> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' تاریخچه کامل باغ</button>');
   h += fzFarmSubMenu();
   const lat = parseFloat(f.lat), lng = parseFloat(f.lng);
   const hasCoord = isFinite(lat) && isFinite(lng) && (lat || lng);
@@ -326,6 +326,7 @@ function viewFarmPassport(id) {
     '<div class="head-actions"><a class="btn btn-primary btn-sm" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' ثبت بازدید جدید</a>' +
     '<a class="btn btn-ghost btn-sm" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش باغ</a>' +
     '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' چاپ شناسنامه و تاریخچه</button>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-print-checklist" data-id="' + f.id + '">' + icon('doc') + ' چک‌لیست کاغذی</button>' +
     (hasCoord ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=15/' + lat + '/' + lng + '">' + icon('pin') + ' موقعیت در نقشه</a>' : '') +
     '</div></div>' +
     '<div class="fzpass-qrbox"><div id="fzpassQr" class="fzpass-qr" data-code="' + esc(code + '|' + f.id) + '"></div><small dir="ltr">' + esc(code) + '</small></div></section>';
@@ -449,7 +450,7 @@ function viewFarmVisits() {
   if (expert) list = list.filter((v) => (v.expert || '') === expert);
   const chips = ['همه', 'باز', 'عقب‌افتاده', 'امروز', 'این ماه', 'انجام‌شده', 'برنامه‌ریزی‌شده'];
   let h = pageHead('بازدیدهای میدانی', 'بازدیدهای کارشناسی، پیگیری‌ها و پیش‌نویس‌های ناتمام — بازدیدهای قدیمی نیز در همین فهرست حفظ شده‌اند',
-    '<a class="btn btn-primary" href="#/visits/new">' + icon('plus') + ' ثبت بازدید جدید</a>');
+    '<a class="btn btn-primary" href="#/visits/new">' + icon('plus') + ' ثبت بازدید جدید</a> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-checklist">' + icon('printer') + ' چک‌لیست کاغذی خام</button>');
   h += fzFarmSubMenu();
   h += '<div class="fz-filter-row">' + chips.map((c) => '<button type="button" class="chip' + (filter === c ? ' active' : '') + '" data-farm-action="farm-visit-chip" data-value="' + esc(c) + '">' + esc(c) + '</button>').join('') +
     '<label class="fld fz-inline-fld"><span>کارشناس</span><select id="fzVisitExpertSel" class="inp">' + fzOpts(farmExpertsList(), expert, 'همه کارشناسان') + '</select></label></div>';
@@ -1552,6 +1553,7 @@ function bindFarmGlobalActions() {
     if (act === 'farm-cal-newplan') { location.hash = '#/farm/tasks?date=' + (ui.farmCalDay || (ui.farmCal && ui.farmCal.anchor) || todayISO()); return; }
     if (act === 'farm-print-visit') { if (typeof printFarmVisitReport === 'function') printFarmVisitReport(id); return; }
     if (act === 'farm-print-rx') { if (typeof printFarmPrescription === 'function') printFarmPrescription(id); return; }
+    if (act === 'farm-print-checklist') { if (typeof printFarmChecklist === 'function') printFarmChecklist(id || ''); return; }
     if (act === 'farm-print-history') { if (typeof printFarmHistory === 'function') printFarmHistory(id); return; }
     if (act === 'farm-print-performance') { if (typeof printFarmPerformance === 'function') printFarmPerformance(); return; }
     if (act === 'farm-excel') { if (typeof farmExportExcel === 'function') farmExportExcel(); return; }

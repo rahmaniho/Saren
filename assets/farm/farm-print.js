@@ -137,6 +137,78 @@ function printFarmPrescription(rxId) {
 }
 
 /* ۳) تاریخچه کامل باغ */
+/* ۲-الف) چک‌لیست کاغذی خام بازدید کارشناس: فرم A4 برای تکمیل با خودکار در مزرعه.
+   بخش‌های فنی و نسخه در باغ روی کاغذ نوشته می‌شوند؛ تکمیل دیجیتال (ثبت بازدید،
+   نسخهٔ نهایی، اتصال به فروش و آرشیو در شناسنامهٔ دیجیتال باغ) در نرم‌افزار انجام
+   می‌شود. اگر باغ مشخص باشد، مشخصات پایهٔ آن چاپ می‌شود و بقیهٔ فرم عمداً خالی است. */
+function printFarmChecklist(farmId) {
+  const f = farmId ? findFarm(farmId) : null;
+  const cust = f && f.customerId ? findCustomer(f.customerId) : null;
+  const cropsText = f ? Array.from(new Set(farmCropsOfFarm(f.id).map((c) => c.cropName).filter(Boolean))).join('، ') : '';
+  const chk = (label) => '<span class="ck-opt"><i class="ck-box"></i>' + esc(label) + '</span>';
+  const scaleRow = (label) => '<tr><th>' + label + '</th><td class="ck-scale">' + ['عالی', 'خوب', 'متوسط', 'ضعیف', 'بحرانی'].map(chk).join('') + '</td><td></td></tr>';
+  const sev = (opts) => (opts || ['کم', 'متوسط', 'زیاد', 'شدید', 'بحرانی']).map(chk).join('');
+  const blankRow = (cells) => '<tr>' + cells.map((c) => '<td>' + c + '</td>').join('') + '</tr>';
+  const css = '<style>' +
+    '.ck-box{display:inline-block;width:13px;height:13px;border:1.6px solid #33503f;border-radius:3px;vertical-align:-2px;margin-left:5px;background:#fff}' +
+    '.ck-opt{display:inline-block;margin:2px 6px 2px 0;font-size:10.5pt;white-space:nowrap}' +
+    '.ck-blank{display:inline-block;border-bottom:1.4px dotted #7d9484;min-height:17px;vertical-align:bottom}' +
+    '.ck-note{font-size:9.5pt;color:#4c6659;margin:-2px 0 8px}' +
+    '.ck-scale td{height:42px}' +
+    '.ck-tall td{height:56px}' +
+    '.ck-line{border-bottom:1.2px dotted #9db8a8;height:31px}' +
+    '.ck-signs-note{font-size:9.5pt;color:#4c6659;text-align:center;margin-top:6px}' +
+    '</style>';
+  const body =
+    '<div class="fp-meta">فرم کاغذی مراجعهٔ کارشناس به باغ — در محل باغ با خودکار تکمیل شود · شماره بازدید در نرم‌افزار: <span class="ck-blank" style="min-width:130px"></span></div>' +
+    '<h3>۱) مشخصات مراجعه</h3>' +
+    '<table class="fp-kv ck-head"><tbody>' +
+    '<tr><th>کشاورز</th><td>' + (cust ? esc(cust.name) : '<span class="ck-blank" style="min-width:220px"></span>') + '</td><th>تلفن همراه</th><td>' + (cust && cust.mobile ? esc(cust.mobile) : '<span class="ck-blank" style="min-width:140px"></span>') + '</td></tr>' +
+    '<tr><th>نام باغ</th><td>' + (f ? esc(f.name) + (f.passportCode ? ' <span class="fp-note">(شناسنامه: <span dir="ltr">' + esc(farmEnsurePassportCode(f)) + '</span>)</span>' : '') : '<span class="ck-blank" style="min-width:220px"></span>') + '</td><th>منطقه / آدرس</th><td>' + (f ? esc(farmLocationText(f) || f.address || '') : '<span class="ck-blank" style="min-width:180px"></span>') + '</td></tr>' +
+    '<tr><th>قطعه مورد بازدید</th><td><span class="ck-blank" style="min-width:180px"></span></td><th>محصول مورد بررسی</th><td>' + (cropsText ? esc(cropsText) : '<span class="ck-blank" style="min-width:160px"></span>') + '</td></tr>' +
+    '<tr><th>نوع مراجعه</th><td colspan="3">' + FARM_VISIT_TYPES.map(chk).join('') + '</td></tr>' +
+    '<tr><th>نحوه مراجعه</th><td>' + FARM_VISIT_MODES.map(chk).join('') + '</td><th>کارشناس مسئول</th><td><span class="ck-blank" style="min-width:160px"></span></td></tr>' +
+    '<tr><th>تاریخ و ساعت مراجعه</th><td><span class="ck-blank" style="min-width:150px"></span> (شمسی)</td><th>نتیجه مراجعه</th><td>' + ['انجام‌شده', 'در حال انجام', 'پیگیری لازم', 'لغوشده'].map(chk).join('') + '</td></tr>' +
+    '</tbody></table>' +
+    '<h3>۲) وضعیت باغ هنگام مراجعه</h3>' +
+    '<table class="fp-kv"><tbody><tr><th>مرحله رشد محصول</th><td>' + FARM_CROP_STAGES.map(chk).join('') + '</td></tr></tbody></table>' +
+    '<table class="ck-scale"><thead><tr><th style="width:20%">موضوع ارزیابی</th><th style="width:44%">ارزیابی کارشناس (یک گزینه را علامت بزنید)</th><th>یادداشت کارشناس در محل</th></tr></thead><tbody>' +
+    ['وضعیت عمومی باغ', 'آبیاری و رطوبت خاک', 'تغذیه و رنگ برگ', 'رشد رویشی و سرشاخه‌ها', 'شرایط آب‌وهوا هنگام بازدید', 'وضعیت خاک', 'درختان / بوته‌ها', 'گل‌دهی و تشکیل میوه'].map(scaleRow).join('') +
+    '</tbody></table>' +
+    '<h3>۳) مشاهدات میدانی</h3>' +
+    '<p class="ck-note">نوع مشاهده می‌تواند یکی باشد از: آفت · بیماری · کمبود عناصر غذایی · تنش آبی/خشکی · آسیب فیزیکی · مشکل خاک · مشاهده عمومی · سایر</p>' +
+    '<table class="ck-tall"><thead><tr><th style="width:5%">ردیف</th><th style="width:17%">نوع مشاهده</th><th style="width:18%">عنوان مشاهده</th><th>شرح، اندام آسیب‌دیده و گستردگی</th><th style="width:24%">شدت (علامت بزنید)</th></tr></thead><tbody>' +
+    [1, 2, 3, 4].map((n) => blankRow([faNum(n), '', '', '', sev()])).join('') +
+    '</tbody></table>' +
+    '<h3>۴) تشخیص احتمالی در مزرعه</h3>' +
+    '<table class="ck-tall"><thead><tr><th style="width:5%">ردیف</th><th style="width:22%">نام آفت / بیماری یا عامل</th><th>علائم مشاهده‌شده</th><th style="width:15%">اندام درگیر</th><th style="width:16%">شدت</th><th style="width:16%">اطمینان کارشناس</th></tr></thead><tbody>' +
+    [1, 2, 3].map((n) => blankRow([faNum(n), '', '', '', sev(['کم', 'متوسط', 'زیاد']), sev(['کم', 'متوسط', 'زیاد'])])).join('') +
+    '</tbody></table>' +
+    '<p class="ck-note">تشخیص روی کاغذ مقدماتی است؛ تشخیص قطعی پس از بررسی کارشناس در نرم‌افزار ثبت و تأیید می‌شود.</p>' +
+    '<h3>۵) توصیه‌های اجرایی</h3>' +
+    '<p>' + FARM_REC_TYPES.map(chk).join('') + '</p>' +
+    '<div class="ck-line"></div><div class="ck-line"></div><div class="ck-line"></div>' +
+    '<h3>۶) نسخه کارشناسی در مزرعه</h3>' +
+    '<p class="ck-note">هدف نسخه: <span class="ck-blank" style="min-width:330px"></span></p>' +
+    '<table class="ck-tall"><thead><tr><th style="width:5%">ردیف</th><th style="width:22%">نام کالا / نهاده</th><th style="width:11%">مقدار</th><th style="width:9%">واحد</th><th>روش مصرف</th><th style="width:17%">زمان و دفعات مصرف</th><th style="width:18%">هشدار ایمنی و فاصله تا برداشت</th></tr></thead><tbody>' +
+    [1, 2, 3, 4, 5].map((n) => blankRow([faNum(n), '', '', '', '', '', ''])).join('') +
+    '</tbody></table>' +
+    '<p class="ck-note">مقدار مصرف هر نهاده دقیقاً طبق برچسب رسمی محصول و ثبت مجاز آن برای محصول میزبان نوشته شود. نسخهٔ نهایی و فروش فقط پس از ثبت و تأیید در نرم‌افزار سارن معتبر است.</p>' +
+    '<h3>۷) برنامه پیگیری</h3>' +
+    '<table class="fp-kv"><tbody>' +
+    '<tr><th>تاریخ پیگیری بعدی (شمسی)</th><td><span class="ck-blank" style="min-width:150px"></span></td><th>مسئول پیگیری</th><td><span class="ck-blank" style="min-width:150px"></span></td></tr>' +
+    '<tr><th>اقدام مورد انتظار</th><td colspan="3"><span class="ck-blank" style="min-width:430px"></span></td></tr>' +
+    '<tr><th>اولویت پیگیری</th><td colspan="3">' + FARM_PRIORITIES.map(chk).join('') + '</td></tr>' +
+    '</tbody></table>' +
+    '<h3>۸) مستندات تصویری و یادداشت‌های آزاد</h3>' +
+    '<p>' + chk('تصویر با تلفن همراه گرفته شد') + chk('تصویر نیاز به تکمیل/بارگذاری در نرم‌افزار دارد') + ' <span class="fp-note">تعداد و موضوع تصاویر:</span> <span class="ck-blank" style="min-width:230px"></span></p>' +
+    '<div class="ck-line"></div><div class="ck-line"></div><div class="ck-line"></div><div class="ck-line"></div>' +
+    '<div class="fp-signs"><div class="fp-sign"><div>کارشناس مسئول مراجعه</div><div class="line">نام، امضا و مهر کارشناس</div></div>' +
+    '<div class="fp-sign"><div>کشاورز / بهره‌بردار</div><div class="line">نام و امضا</div></div></div>' +
+    '<p class="ck-signs-note">راهنمای تکمیل در نرم‌افزار: پس از بازگشت از باغ، همین موارد برای همین باغ در بخش «بازدیدهای میدانی» سارن ثبت شود تا بازدید دیجیتال، نسخهٔ نهایی و سوابق آن در شناسنامهٔ دیجیتال باغ آرشیو شود.</p>';
+  farmOpenPrint('چک‌لیست کاغذی بازدید باغ', css + body);
+}
+
 function printFarmHistory(farmId) {
   const f = findFarm(farmId); if (!f) return;
   const cust = f.customerId ? findCustomer(f.customerId) : null;
