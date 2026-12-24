@@ -134,6 +134,34 @@ function barcodeHTML(text) {
 }
 
 /* ---------- آیکن‌های SVG ---------- */
+/* صدای «دینگ» ملایم اعلان جدید (WebAudio — بدون فایل صوتی؛ دو نت نرم با محو تدریجی) */
+let _dingCtx = null, _lastDingAt = 0;
+function playNotifDing() {
+  if (typeof state !== 'undefined' && state && state.notifSound === false) return;
+  const now = Date.now();
+  if (now - _lastDingAt < 2500) return;
+  _lastDingAt = now;
+  try { if (navigator.vibrate) navigator.vibrate(35); } catch (e) { void e; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    _dingCtx = _dingCtx || new AC();
+    if (_dingCtx.state === 'suspended') _dingCtx.resume();
+    const t0 = _dingCtx.currentTime;
+    [[1318.5, 0], [1760, 0.15]].forEach((pair) => {
+      const o = _dingCtx.createOscillator();
+      const g = _dingCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = pair[0];
+      const s = t0 + pair[1];
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(0.11, s + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.6);
+      o.connect(g); g.connect(_dingCtx.destination);
+      o.start(s); o.stop(s + 0.65);
+    });
+  } catch (e) { void e; }
+}
 const ICONS = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
   doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
@@ -188,6 +216,8 @@ const ICONS = {
   refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/>',
   check: '<path d="m4 12.5 5 5L20 6.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  volumeOn: '<path d="M11 5 6.5 9H3v6h3.5L11 19Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 5.8a8.8 8.8 0 0 1 0 12.4"/>',
+  volumeOff: '<path d="M11 5 6.5 9H3v6h3.5L11 19Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   phone: '<path d="M5 4h4l1.5 4.5L8 10a13 13 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',

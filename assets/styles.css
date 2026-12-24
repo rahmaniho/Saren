@@ -1820,3 +1820,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 .bank-exp-badge { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.9; }
 .bank-exp-badge.danger { background: #fee2e2; color: #b91c1c; }
 .bank-exp-badge.warn { background: #fef3c7; color: #92400e; }
+
+/* ===== اعلان‌ها: رد کردن موردی + انیمیشن زنگوله ===== */
+.alerts-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.alerts-bar p { margin: 0; flex: 1 1 260px; }
+.alert-row a { flex: 1; min-width: 0; }
+.alert-dismiss { flex: none; width: 34px; height: 34px; }
+@keyframes bellRing { 0%,100% { transform: rotate(0); } 18% { transform: rotate(16deg); } 38% { transform: rotate(-13deg); } 58% { transform: rotate(9deg); } 78% { transform: rotate(-6deg); } }
+.bell-btn.ring svg { animation: bellRing .9s ease; transform-origin: 50% 18%; }
+@keyframes badgePop { 0% { transform: scale(.5); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.bell-btn.ring .badge-dot { animation: badgePop .9s ease; }
