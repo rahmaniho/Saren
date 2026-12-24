@@ -65,15 +65,15 @@ function openJournalDetail(jid) {
 /* ---------- هدر و تب‌های ماژول حسابداری ---------- */
 function accTabsHTML(active) {
   const tabs = [
-    ['overview', 'نمای کلی', 'grid', '#/accounting'],
+    ['overview', 'نمای کلی', 'accOverview', '#/accounting'],
     ['customers', 'مشتریان', 'users', '#/accounting/customers'],
     ['suppliers', 'تأمین‌کنندگان', 'truck', '#/accounting/suppliers'],
     ['partners', 'شرکا و سهام', 'piggy', '#/accounting/partners'],
-    ['chart', 'درخت حساب‌ها', 'hierarchy', '#/accounting/chart'],
-    ['journal', 'اسناد حسابداری', 'doc', '#/accounting/journal'],
-    ['ledger', 'دفتر حساب‌ها', 'book', '#/accounting/ledger'],
-    ['assets', 'دارایی ثابت', 'landmark', '#/accounting/assets'],
-    ['opening', 'سند افتتاحیه', 'docPlus', '#/accounting/opening'],
+    ['chart', 'درخت حساب‌ها', 'accTree', '#/accounting/chart'],
+    ['journal', 'اسناد حسابداری', 'accDocs', '#/accounting/journal'],
+    ['ledger', 'دفتر حساب‌ها', 'accLedger', '#/accounting/ledger'],
+    ['assets', 'دارایی ثابت', 'accAssets', '#/accounting/assets'],
+    ['opening', 'سند افتتاحیه', 'accOpening', '#/accounting/opening'],
   ];
   return '<div class="acc-tabs scroll-chips">' + tabs.map((t) =>
     '<a class="acc-tab' + (active === t[0] ? ' active' : '') + '" href="' + t[3] + '">' + icon(t[2]) + ' ' + t[1] + '</a>').join('') + '</div>';
