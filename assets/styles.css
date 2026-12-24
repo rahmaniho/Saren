@@ -714,9 +714,10 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 .nav-acc-toggle.active { background: var(--surface2); color: #166534; }
 .nav-acc-toggle .nav-acc-chev { margin-inline-start: auto; transition: transform .2s; }
 .nav-acc-toggle.open .nav-acc-chev { transform: rotate(180deg); }
-.nav-acc-sub { display: none; flex-direction: column; padding-inline-start: 24px; }
+.nav-acc-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; padding-inline-start: 24px; transition: grid-template-rows .38s cubic-bezier(.22,.61,.36,1), visibility 0s linear .38s; }
 .nav-acc-sub a .ic { width: 18px; height: 18px; opacity: .92; flex: none; }
-.nav-acc-sub.open { display: flex; }
+.nav-acc-sub > .nav-group-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-acc-sub.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .38s cubic-bezier(.22,.61,.36,1), visibility 0s; }
 .nav-acc-sub a { padding: 8px 10px; font-size: 13px; }
 .nav-acc-sub a.active { color: var(--primary-dark); font-weight: 800; }
 
@@ -725,9 +726,10 @@ tr.clickable { cursor: pointer; } tr.clickable:hover td { background: var(--surf
 .nav-group-toggle .nav-group-chev { width: 14px; height: 14px; flex: none; transition: transform .2s ease; }
 .nav-group-toggle.open .nav-group-chev { transform: rotate(180deg); }
 .nav-group-toggle:hover { color: var(--text); }
-.nav-group-body { display: none; flex-direction: column; gap: 3px; }
-.nav-group-body.open { display: flex; }
-#sidebar.menu-searching .nav-group-body, #sidebar.menu-searching .nav-acc-sub { display: flex !important; }
+.nav-group-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .42s cubic-bezier(.22,.61,.36,1), visibility 0s linear .42s; }
+.nav-group-body > .nav-group-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
+.nav-group-body.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .42s cubic-bezier(.22,.61,.36,1), visibility 0s; }
+#sidebar.menu-searching .nav-group-body, #sidebar.menu-searching .nav-acc-sub { grid-template-rows: 1fr !important; visibility: visible !important; }
 
 @media (max-width: 640px) {
   .voucher-row { grid-template-columns: 1fr 1fr; }
@@ -995,7 +997,7 @@ body.is-locked .main { padding: 0 !important; max-width: none !important; }
   body.side-collapsed .side-brand { justify-content: center; padding-inline: 0; }
   body.side-collapsed .side-user { justify-content: center; padding-inline: 0; }
   body.side-collapsed .nav-acc-chev { display: none; }
-  body.side-collapsed .nav-group-body { display: flex !important; }
+  body.side-collapsed .nav-group-body { display: flex !important; visibility: visible !important; }
 }
 
 /* ===== جدول‌ها در موبایل به شکل کارت ===== */
@@ -1835,3 +1837,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 .agri-avatar { overflow: hidden; padding: 0; }
 .agri-avatar svg, .avatar-opt svg, .agri-avatar img, .avatar-opt img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .avatar-opt { overflow: hidden; padding: 0; }
+
+/* ===== آکاردئون منو: بدون انیمیشن در اولین رندر + احترام به reduced-motion ===== */
+body:not(.nav-ready) .nav-group-body, body:not(.nav-ready) .nav-acc-sub { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-group-body, .nav-acc-sub { transition: none !important; }
+}

@@ -220,6 +220,7 @@ function render() {
   if (app) app.innerHTML = '<div class="page">' + r.html + '</div>';
   document.body.classList.remove('drawer-open');
   renderShell(r.nav);
+  document.body.classList.add('nav-ready');
   if (r.bind) { try { r.bind(); } catch (err) { console.error(err); } }
   try { annotateTables(); } catch (err) { console.error(err); }
   try { enhanceDateInputs(document); } catch (err) { console.error(err); }
@@ -289,10 +290,22 @@ function syncNavGroups(activeNav) {
     let act = h ? document.querySelector('#sidebar .side-nav a[href="' + h + '"]') : null;
     if (!act) act = document.querySelector('#sidebar .side-nav a.active');
     const body = act ? act.closest('.nav-group-body') : null;
-    if (body && body.dataset.group && !navOpenGroups().has(body.dataset.group)) {
-      navOpenGroups().add(body.dataset.group);
-      saveNavGroups();
-      applyNavGroups();
+    if (body && body.dataset.group) {
+      const set = navOpenGroups();
+      if (!(set.size === 1 && set.has(body.dataset.group))) {
+        set.clear();
+        set.add(body.dataset.group);
+        saveNavGroups();
+        applyNavGroups();
+      }
+      if (act.closest && act.closest('.nav-acc-sub')) {
+        const sub = act.closest('.nav-acc-sub');
+        if (sub && !sub.classList.contains('open')) {
+          sub.classList.add('open');
+          const tg = document.querySelector('[data-action="acc-drawer-toggle"]');
+          if (tg) tg.classList.add('open');
+        }
+      }
     }
   }
   if (activeNav) _lastSideNav = activeNav;
@@ -684,7 +697,7 @@ document.addEventListener('click', async (e) => {
     case 'ledger-clear-range': ui.ledgerFrom = ''; ui.ledgerTo = ''; render(); break;
     case 'nav-group-toggle': {
       const set = navOpenGroups();
-      if (set.has(el.dataset.group)) set.delete(el.dataset.group); else set.add(el.dataset.group);
+      if (set.has(el.dataset.group)) set.delete(el.dataset.group); else { set.clear(); set.add(el.dataset.group); }
       saveNavGroups();
       applyNavGroups();
       break;
