@@ -894,34 +894,27 @@ function bindPrescriptionDetail() {}
 /* ================= تقویم و عملیات (فاز ۷) ================= */
 function fzCalEvents(from, to) {
   const evs = [];
-  const push = (date, kind, title, sub, link, overdue) => { if (date && date >= from && date <= to) evs.push({ date, kind, title, sub, link, overdue: !!overdue }); };
+  const toneOfTask = (type) => {
+    if (/سم/.test(type)) return ['spray', 'flask'];
+    if (/کود|تغذیه/.test(type)) return ['feed', 'leaf'];
+    if (/آبیاری/.test(type)) return ['water', 'droplet'];
+    if (/هرس/.test(type)) return ['prune', 'sprout'];
+    if (/برداشت/.test(type)) return ['harvest', 'cart'];
+    return ['task', 'checkCircle'];
+  };
+  const push = (date, kind, title, sub, link, overdue, iconName, tone, time) => { if (date && date >= from && date <= to) evs.push({ date, kind, title, sub, link, overdue: !!overdue, iconName: iconName || 'calendar', tone: tone || 'visit', time: time || '' }); };
   (state.visits || []).forEach((v) => {
     const fm = farmOfVisit(v);
-    if (v.visitStatus !== 'پیش‌نویس') push(v.date, 'بازدید', (v.visitNo || 'بازدید') + ' — ' + (fm ? fm.name : (v.farmName || '')), v.expert || '', '#/visits/' + v.id, false);
-    if (v.nextVisitDate && v.visitStatus !== 'لغوشده') push(v.nextVisitDate, 'پیگیری', 'مراجعه بعدی ' + (fm ? fm.name : ''), 'وضعیت پیگیری: ' + farmFollowupStatus(v), '#/visits/' + v.id, farmIsOverdue(v));
+    if (v.visitStatus !== 'پیش‌نویس') push(v.date, 'بازدید', 'بازدید ' + (fm ? fm.name : (v.farmName || '')), v.expert || '', '#/visits/' + v.id, false, 'sprout', 'visit', v.time || '');
+    if (v.nextVisitDate && v.visitStatus !== 'لغوشده') push(v.nextVisitDate, 'پیگیری', 'پیگیری ' + (fm ? fm.name : ''), 'وضعیت پیگیری: ' + farmFollowupStatus(v), '#/visits/' + v.id, farmIsOverdue(v), 'phone', 'follow', v.time || '');
   });
   (state.farmTasks || []).filter((t) => !t.deletedAt).forEach((t) => {
     const fm = t.farmId ? findFarm(t.farmId) : null;
-    push(t.dueDate, 'عملیات', t.type + (fm ? ' — ' + fm.name : ''), (t.assignee || '') + ' · ' + t.status, '#/farm/tasks', farmTaskOverdue(t));
+    const tt = toneOfTask(t.type || '');
+    push(t.dueDate, 'عملیات', t.type + (fm ? ' — ' + fm.name : ''), (t.assignee || '') + ' · ' + t.status, '#/farm/tasks', farmTaskOverdue(t), tt[1], tt[0], '');
   });
-  (state.prescriptions || []).forEach((r) => { if (r.validUntil) push(r.validUntil, 'نسخه', 'انقضای نسخه ' + r.number, rxEffectiveStatus(r), '#/prescriptions/' + r.id, rxEffectiveStatus(r) === 'منقضی‌شده'); });
+  (state.prescriptions || []).forEach((r) => { if (r.validUntil) push(r.validUntil, 'نسخه', 'انقضای نسخه ' + r.number, rxEffectiveStatus(r), '#/prescriptions/' + r.id, rxEffectiveStatus(r) === 'منقضی‌شده', 'doc', 'rx', ''); });
   return evs.sort((a, b) => a.date.localeCompare(b.date));
-}
-function fzCalFiltersHTML() {
-  const f = ui.farmCal || (ui.farmCal = { mode: 'month', anchor: todayISO(), expert: '', customer: '', farm: '', status: 'همه' });
-  return '<div class="card fz-filter-card"><div class="form-grid">' +
-    '<label class="fld"><span>نما</span><select id="fzcal-mode" class="inp">' + fzOpts(['روز', 'هفته', 'ماه'], f.mode) + '</select></label>' +
-    '<label class="fld"><span>تاریخ مرجع</span><input type="date" id="fzcal-anchor" class="inp" value="' + esc(f.anchor || todayISO()) + '"></label>' +
-    '<label class="fld"><span>کارشناس</span><select id="fzcal-expert" class="inp">' + fzOpts(farmExpertsList(), f.expert, 'همه') + '</select></label>' +
-    '<label class="fld"><span>کشاورز</span><select id="fzcal-customer" class="inp"><option value="">همه</option>' + (state.customers || []).map((c) => '<option value="' + c.id + '"' + (c.id === f.customer ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
-    '<label class="fld"><span>باغ</span><select id="fzcal-farm" class="inp"><option value="">همه باغ‌ها</option>' + (state.farms || []).filter((x) => !x.deletedAt).map((x) => '<option value="' + x.id + '"' + (x.id === f.farm ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
-    '<label class="fld"><span>وضعیت رویداد</span><select id="fzcal-status" class="inp">' + fzOpts(['همه', 'بازدیدهای انجام‌شده', 'برنامه‌ریزی‌شده', 'عقب‌افتاده', 'پیگیری'], f.status) + '</select></label>' +
-    '</div><div class="head-actions">' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-cal-nav" data-dir="-1">قبلی</button>' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-cal-today">امروز</button>' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-cal-nav" data-dir="1">بعدی</button>' +
-    '<button type="button" class="btn btn-primary btn-sm" data-farm-action="farm-cal-apply">اعمال فیلتر</button>' +
-    '<a class="btn btn-ghost btn-sm" href="#/farm/tasks">ثبت عملیات جدید</a></div></div>';
 }
 function fzCalFilteredEvents(from, to) {
   const f = ui.farmCal || {};
@@ -949,12 +942,50 @@ function fzCalFilteredEvents(from, to) {
     return true;
   });
 }
+function fzJalaliTitle(iso) {
+  const p = jalaliParts(iso || todayISO());
+  return MONTH_NAMES_J[p.jm - 1] + ' ' + faYear(p.jy);
+}
+function fzJalaliFull(iso) {
+  const p = jalaliParts(iso || todayISO());
+  const dow = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'][new Date((iso || todayISO()) + 'T12:00:00').getDay()];
+  return dow + '، ' + faNum(p.jd) + ' ' + MONTH_NAMES_J[p.jm - 1] + ' ' + faYear(p.jy);
+}
 function viewFarmCalendar() {
   const f = ui.farmCal || (ui.farmCal = { mode: 'ماه', anchor: todayISO(), expert: '', customer: '', farm: '', status: 'همه' });
   const anchor = f.anchor || todayISO();
-  let h = pageHead('تقویم بازدید و عملیات باغ', 'نمای شمسی روزانه، هفتگی و ماهانه بازدیدها، پیگیری‌ها، عملیات و انقضای نسخه‌ها', '<a class="btn btn-primary" href="#/visits/new">' + icon('plus') + ' بازدید جدید</a>');
-  h += fzFarmSubMenu() + fzCalFiltersHTML();
-  const kindCls = { 'بازدید': 'b-green', 'پیگیری': 'b-amber', 'عملیات': 'b-blue', 'نسخه': 'b-red' };
+  const selDay = ui.farmCalDay && ui.farmCalDay >= addDaysISO(-60, anchor) && ui.farmCalDay <= addDaysISO(60, anchor) ? ui.farmCalDay : anchor;
+  const t = todayISO();
+  let h = pageHead('تقویم بازدید و عملیات باغ', 'برنامه‌ریزی دقیق، مدیریت بهتر — بازدیدها، پیگیری‌ها، عملیات و انقضای نسخه‌ها در تقویم شمسی',
+    '<a class="btn btn-ghost" href="#/farm/tasks?date=' + selDay + '">' + icon('plus') + ' ثبت برنامه جدید</a> <a class="btn btn-primary" href="#/visits/new">' + icon('sprout') + ' بازدید جدید</a>');
+  h += fzFarmSubMenu();
+  // هدر تصویری مزرعه
+  h += '<section class="fzcal-hero"><div class="fzcal-hero-tx"><h2>تقویم بازدید و عملیات باغ</h2><p>برنامه‌ریزی دقیق، مدیریت بهتر</p></div><span class="fzcal-hero-ic">' + icon('calendar') + '</span></section>';
+  // پوسته شیشه‌ای تقویم
+  h += '<section class="fzcal-shell">';
+  // نوار ابزار
+  h += '<div class="fzcal-toolbar">' +
+    '<button type="button" class="btn btn-primary btn-sm fzcal-newplan" data-farm-action="farm-cal-newplan">' + icon('plus') + ' ثبت برنامه جدید</button>' +
+    '<div class="fzcal-monthnav"><button type="button" class="icon-btn fzcal-arrow" data-farm-action="farm-cal-nav" data-dir="-1" title="ماه قبل">' + icon('chevR') + '</button>' +
+    '<span class="fzcal-month-pill">' + icon('calendar') + ' ' + esc(fzJalaliTitle(anchor)) + '</span>' +
+    '<button type="button" class="icon-btn fzcal-arrow" data-farm-action="farm-cal-nav" data-dir="1" title="ماه بعد">' + icon('chevL') + '</button></div>' +
+    '<div class="fzcal-seg">' + [['روز', 'روزانه'], ['هفته', 'هفتگی'], ['ماه', 'ماهانه']].map((m) =>
+      '<button type="button" class="fzcal-seg-btn' + (f.mode === m[0] ? ' active' : '') + '" data-farm-action="farm-cal-mode" data-mode="' + m[0] + '">' + icon('calendar') + ' ' + m[1] + '</button>').join('') + '</div></div>';
+  h += '<div class="fzcal-layout">';
+  // ستون راست: اطلاعات روز انتخاب‌شده
+  const dayEvs = fzCalFilteredEvents(selDay, selDay);
+  h += '<aside class="fzcal-side"><div class="fzcal-daycard"><div class="fzcal-dayhead">' + icon('calendar') + ' ' + esc(fzJalaliFull(selDay)) + (selDay === t ? ' · امروز' : '') + '</div>';
+  h += dayEvs.length ? '<div class="fzcal-daylist">' + dayEvs.map((e) =>
+    '<a class="fzcal-dayitem" href="' + e.link + '"><span class="fzcal-dayic tone-' + e.tone + (e.overdue ? ' over' : '') + '">' + icon(e.iconName) + '</span><span class="fzcal-daytx"><strong>' + esc(e.title) + '</strong><small>' + (e.time ? 'ساعت ' + esc(e.time) : esc(e.sub || e.kind)) + '</small></span>' + icon('chevL') + '</a>').join('') + '</div>'
+    : '<p class="muted small fzcal-pad">برای این روز برنامه‌ای ثبت نشده است.</p>';
+  const dayVisits = dayEvs.filter((e) => e.kind === 'بازدید').length;
+  h += '<div class="fzcal-daystats"><h4>' + icon('chart') + ' اطلاعات روز</h4>' +
+    '<div class="fzcal-statrow"><span>تعداد برنامه‌ها:</span><strong>' + faNum(dayEvs.length) + '</strong></div>' +
+    '<div class="fzcal-statrow"><span>تعداد بازدیدها:</span><strong>' + faNum(dayVisits) + '</strong></div>' +
+    '<div class="fzcal-statrow"><span>عملیات و پیگیری:</span><strong>' + faNum(dayEvs.length - dayVisits) + '</strong></div></div>' +
+    '<button type="button" class="btn btn-primary fzcal-fullbtn" data-farm-action="farm-cal-dayview">' + icon('calendar') + ' مشاهده جزئیات</button></div></aside>';
+  // ستون وسط: گرید ماه / فهرست روز و هفته
+  h += '<div class="fzcal-main">';
   if (f.mode === 'ماه') {
     const p = jalaliParts(anchor);
     let first = anchor;
@@ -964,45 +995,59 @@ function viewFarmCalendar() {
     const evs = fzCalFilteredEvents(gridStart, addDaysISO(41, gridStart));
     const byDate = {};
     evs.forEach((e) => { (byDate[e.date] = byDate[e.date] || []).push(e); });
-    h += '<div class="card"><h3>' + MONTH_NAMES_J[p.jm - 1] + ' ' + faNum(p.jy) + '</h3><div class="fz-cal-grid">' +
-      ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'].map((d) => '<div class="fz-cal-dow">' + d + '</div>').join('');
+    h += '<div class="fz-cal-grid">' + ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'].map((d) => '<div class="fz-cal-dow">' + d + '</div>').join('');
     for (let i = 0; i < 42; i++) {
       const iso = addDaysISO(i, gridStart);
       const jp = jalaliParts(iso);
       const inMonth = jp.jm === p.jm && jp.jy === p.jy;
-      const dayEvs = byDate[iso] || [];
-      h += '<div class="fz-cal-cell' + (inMonth ? '' : ' muted-cell') + (iso === todayISO() ? ' today' : '') + '"><span class="fz-cal-day">' + faNum(jp.jd) + '</span>' +
-        dayEvs.slice(0, 3).map((e) => '<a class="fz-cal-chip ' + (e.overdue ? 'over' : '') + '" href="' + e.link + '" title="' + esc(e.title + ' ' + e.sub) + '">' + esc(e.title) + '</a>').join('') +
-        (dayEvs.length > 3 ? '<small class="tiny">+' + faNum(dayEvs.length - 3) + ' مورد دیگر</small>' : '') + '</div>';
+      const cellEvs = byDate[iso] || [];
+      h += '<div class="fz-cal-cell' + (inMonth ? '' : ' muted-cell') + (iso === t ? ' today' : '') + (iso === selDay ? ' selected' : '') + '" data-farm-action="farm-cal-day" data-date="' + iso + '" role="button" title="' + esc(fzJalaliFull(iso)) + '">' +
+        '<span class="fz-cal-day">' + faNum(jp.jd) + (iso === t ? '<small class="fzcal-todaydot">امروز</small>' : '') + '</span>' +
+        cellEvs.slice(0, 2).map((e) => '<span class="fzcal-chip tone-' + e.tone + (e.overdue ? ' over' : '') + '" title="' + esc(e.title + ' ' + e.sub) + '">' + icon(e.iconName) + ' ' + esc(e.title) + '</span>').join('') +
+        (cellEvs.length > 2 ? '<small class="tiny fzcal-more">+' + faNum(cellEvs.length - 2) + ' مورد دیگر</small>' : '') + '</div>';
     }
-    h += '</div></div>';
+    h += '</div><p class="muted tiny fzcal-pad">برای دیدن برنامه‌های هر روز، روی آن کلیک کنید؛ رویدادها به پرونده مربوطه لینک می‌شوند.</p>';
   } else if (f.mode === 'هفته') {
     const offset = (new Date(anchor + 'T12:00:00').getDay() + 1) % 7;
     const start = addDaysISO(-offset, anchor);
     const evs = fzCalFilteredEvents(start, addDaysISO(6, start));
-    h += '<div class="card"><h3>هفته منتهی به ' + fmtDate(addDaysISO(6, start)) + '</h3><div class="list-stack">' +
-      (evs.length ? evs.map((e) => '<article class="card visit-card"><div class="visit-main"><span class="mini-ic tone-blue">' + icon('calendar') + '</span><div><strong>' + esc(e.title) + '</strong><small>' + fmtDate(e.date) + ' · ' + esc(e.sub || '') + '</small></div></div><div class="visit-side">' + badge(e.kind, kindCls[e.kind] || 'b-gray') + (e.overdue ? badge('عقب‌افتاده', 'b-red') : '') + '<a class="btn btn-ghost btn-sm" href="' + e.link + '">مشاهده</a></div></article>').join('') : '<p class="muted">در این هفته رویدادی نیست.</p>') + '</div></div>';
+    h += '<h3 class="fzcal-pad">هفته ' + esc(fzJalaliFull(start)) + ' تا ' + esc(fzJalaliFull(addDaysISO(6, start))) + '</h3><div class="list-stack fzcal-pad">' +
+      (evs.length ? evs.map((e) => '<article class="card visit-card"><div class="visit-main"><span class="mini-ic tone-blue">' + icon(e.iconName) + '</span><div><strong>' + esc(e.title) + '</strong><small>' + fmtDate(e.date) + (e.time ? ' · ساعت ' + esc(e.time) : '') + ' · ' + esc(e.sub || '') + '</small></div></div><div class="visit-side">' + badge(e.kind, e.overdue ? 'b-red' : 'b-blue') + (e.overdue ? badge('عقب‌افتاده', 'b-red') : '') + '<a class="btn btn-ghost btn-sm" href="' + e.link + '">مشاهده</a></div></article>').join('') : '<p class="muted">در این هفته رویدادی نیست.</p>') + '</div>';
   } else {
     const evs = fzCalFilteredEvents(anchor, anchor);
-    h += '<div class="card"><h3>نمای روزانه — ' + fmtDate(anchor) + '</h3><div class="list-stack">' +
-      (evs.length ? evs.map((e) => '<article class="card visit-card"><div class="visit-main"><span class="mini-ic tone-blue">' + icon('calendar') + '</span><div><strong>' + esc(e.title) + '</strong><small>' + esc(e.sub || '') + '</small></div></div><div class="visit-side">' + badge(e.kind, kindCls[e.kind] || 'b-gray') + (e.overdue ? badge('عقب‌افتاده', 'b-red') : '') + '<a class="btn btn-ghost btn-sm" href="' + e.link + '">مشاهده</a></div></article>').join('') : '<p class="muted">برای این روز برنامه‌ای ثبت نشده است.</p>') +
-      '</div><div class="form-actions"><a class="btn btn-ghost btn-sm" href="#/farm/tasks?date=' + anchor + '">ثبت عملیات در این روز</a><a class="btn btn-ghost btn-sm" href="#/visits/new">ثبت بازدید در این روز</a></div></div>';
+    h += '<h3 class="fzcal-pad">نمای روزانه — ' + esc(fzJalaliFull(anchor)) + '</h3><div class="list-stack fzcal-pad">' +
+      (evs.length ? evs.map((e) => '<article class="card visit-card"><div class="visit-main"><span class="mini-ic tone-blue">' + icon(e.iconName) + '</span><div><strong>' + esc(e.title) + '</strong><small>' + (e.time ? 'ساعت ' + esc(e.time) + ' · ' : '') + esc(e.sub || '') + '</small></div></div><div class="visit-side">' + badge(e.kind, e.overdue ? 'b-red' : 'b-blue') + (e.overdue ? badge('عقب‌افتاده', 'b-red') : '') + '<a class="btn btn-ghost btn-sm" href="' + e.link + '">مشاهده</a></div></article>').join('') : '<p class="muted">برای این روز برنامه‌ای ثبت نشده است.</p>') +
+      '</div><div class="form-actions fzcal-pad"><a class="btn btn-ghost btn-sm" href="#/farm/tasks?date=' + anchor + '">ثبت عملیات در این روز</a><a class="btn btn-ghost btn-sm" href="#/visits/new">ثبت بازدید در این روز</a></div>';
   }
+  h += '</div>';
+  // ستون چپ: فیلترها و راهنما
+  h += '<aside class="fzcal-side"><div class="fzcal-filters"><div class="fzcal-filters-head">' + icon('sliders') + ' فیلترها</div>' +
+    '<label class="fld"><span>' + icon('user') + ' کارشناس</span><select id="fzcal-expert" class="inp fzcal-filt">' + fzOpts(farmExpertsList(), f.expert, 'همه کارشناسان') + '</select></label>' +
+    '<label class="fld"><span>' + icon('tree') + ' باغ</span><select id="fzcal-farm" class="inp fzcal-filt"><option value="">همه باغ‌ها</option>' + (state.farms || []).filter((x) => !x.deletedAt).map((x) => '<option value="' + x.id + '"' + (x.id === f.farm ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>' +
+    '<label class="fld"><span>' + icon('checkCircle') + ' وضعیت</span><select id="fzcal-status" class="inp fzcal-filt">' + fzOpts(['همه', 'بازدیدهای انجام‌شده', 'برنامه‌ریزی‌شده', 'عقب‌افتاده', 'پیگیری'], f.status) + '</select></label>' +
+    '<label class="fld"><span>' + icon('users') + ' کشاورز</span><select id="fzcal-customer" class="inp fzcal-filt"><option value="">همه</option>' + (state.customers || []).map((c) => '<option value="' + c.id + '"' + (c.id === f.customer ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>' +
+    '<label class="fld"><span>' + icon('calendar') + ' تاریخ مرجع</span><input type="date" id="fzcal-anchor" class="inp fzcal-filt" value="' + esc(anchor) + '"></label>' +
+    '<div class="head-actions"><button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-cal-today">امروز</button></div></div>' +
+    '<div class="fzcal-legend"><h4>راهنمای رنگ‌ها</h4>' +
+    [['#3b82f6', 'برنامه‌ریزی‌شده'], ['#f59e0b', 'در انتظار انجام'], ['#22c55e', 'انجام‌شده'], ['#ef4444', 'عقب‌افتاده'], ['#9ca3af', 'لغوشده']].map((l) =>
+      '<div class="fzcal-legend-row"><span class="fzcal-dot" style="background:' + l[0] + '"></span>' + l[1] + '</div>').join('') +
+    '<div class="fzcal-legend-row"><span class="fzcal-dot" style="background:#8b5cf6"></span>کوددهی</div>' +
+    '<div class="fzcal-legend-row"><span class="fzcal-dot" style="background:#0ea5e9"></span>آبیاری و بازدید</div></div></aside>';
+  h += '</div></section>';
   return h;
 }
 function bindFarmCalendar() {
-  const get = (id) => { const el = $(id); return el ? el.value : ''; };
   ui.farmCal = ui.farmCal || { mode: 'ماه', anchor: todayISO() };
-  const apply = () => {
-    ui.farmCal.mode = get('#fzcal-mode') || 'ماه';
-    ui.farmCal.anchor = get('#fzcal-anchor') || todayISO();
-    ui.farmCal.expert = get('#fzcal-expert'); ui.farmCal.customer = get('#fzcal-customer');
-    ui.farmCal.farm = get('#fzcal-farm'); ui.farmCal.status = get('#fzcal-status');
+  const collect = () => {
+    const get = (id) => { const el = $(id); return el ? el.value : ''; };
+    const f = ui.farmCal;
+    f.anchor = get('#fzcal-anchor') || f.anchor || todayISO();
+    f.expert = get('#fzcal-expert'); f.customer = get('#fzcal-customer');
+    f.farm = get('#fzcal-farm'); f.status = get('#fzcal-status');
+    ui.farmCalDay = f.anchor;
     render();
   };
-  const btn = $('[data-farm-action="farm-cal-apply"]');
-  if (btn) btn.addEventListener('click', apply);
-  const mode = $('#fzcal-mode'); if (mode) mode.addEventListener('change', apply);
+  $$('.fzcal-filt').forEach((el) => el.addEventListener('change', collect));
 }
 function viewFarmTasks(query) {
   const presetDate = (query && query.date) || ui.farmTaskPresetDate || '';
@@ -1360,9 +1405,14 @@ function bindFarmGlobalActions() {
       const anchorEl = $('#fzcal-anchor');
       const cur = (anchorEl && anchorEl.value) || f.anchor || todayISO();
       f.anchor = f.mode === 'روز' ? addDaysISO(dir, cur) : f.mode === 'هفته' ? addDaysISO(dir * 7, cur) : addDaysISO(dir * 30, cur);
+      ui.farmCalDay = f.anchor;
       render(); return;
     }
-    if (act === 'farm-cal-today') { const f = ui.farmCal || (ui.farmCal = {}); f.anchor = todayISO(); render(); return; }
+    if (act === 'farm-cal-today') { const f = ui.farmCal || (ui.farmCal = {}); f.anchor = todayISO(); ui.farmCalDay = f.anchor; render(); return; }
+    if (act === 'farm-cal-mode') { const f = ui.farmCal || (ui.farmCal = { anchor: todayISO() }); f.mode = el.dataset.mode; render(); return; }
+    if (act === 'farm-cal-day') { ui.farmCalDay = el.dataset.date; render(); return; }
+    if (act === 'farm-cal-dayview') { const f = ui.farmCal || (ui.farmCal = { anchor: todayISO() }); f.mode = 'روز'; f.anchor = ui.farmCalDay || f.anchor; render(); return; }
+    if (act === 'farm-cal-newplan') { location.hash = '#/farm/tasks?date=' + (ui.farmCalDay || (ui.farmCal && ui.farmCal.anchor) || todayISO()); return; }
     if (act === 'farm-print-visit') { if (typeof printFarmVisitReport === 'function') printFarmVisitReport(id); return; }
     if (act === 'farm-print-rx') { if (typeof printFarmPrescription === 'function') printFarmPrescription(id); return; }
     if (act === 'farm-print-history') { if (typeof printFarmHistory === 'function') printFarmHistory(id); return; }

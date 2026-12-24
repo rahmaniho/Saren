@@ -5,6 +5,7 @@
 'use strict';
 
 /* ---------- ثابت‌ها و فهرست‌های مرجع ---------- */
+function faYear(y) { return String(y).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d]); } // سال شمسی بدون جداکننده هزارگان (۱۴۰۵، نه ۱٬۴۰۵)
 const FARM_CROP_STAGES = ['کاشت/جوانه‌زنی', 'رشد رویشی', 'گل‌دهی', 'تشکیل میوه', 'درشت‌شدن میوه', 'رسیدگی', 'برداشت', 'پس از برداشت/خواب'];
 const FARM_VISIT_TYPES = ['بازدید اولیه', 'پیگیری دوره‌ای', 'کنترل آفت و بیماری', 'بازدید تغذیه و کوددهی', 'بازدید قبل از برداشت', 'رسیدگی به شکایت/مشکل', 'سایر'];
 const FARM_VISIT_MODES = ['حضوری در باغ', 'پیگیری تلفنی', 'حضوری + تلفنی'];
@@ -531,7 +532,7 @@ function farmDashboardStats(f) {
   for (let i = 5; i >= 0; i--) {
     const anchor = addDaysISO(-i * 30);
     const p = jalaliParts(anchor);
-    const label = MONTH_NAMES_J[p.jm - 1] + ' ' + faNum(p.jy);
+    const label = MONTH_NAMES_J[p.jm - 1] + ' ' + faYear(p.jy);
     const count = allVisits.filter((v) => { const q = jalaliParts(v.date); return q.jy === p.jy && q.jm === p.jm; }).length;
     monthly.push({ label, count });
   }
