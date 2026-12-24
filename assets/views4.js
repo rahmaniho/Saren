@@ -716,7 +716,10 @@ function viewBanks() {
     h += '<div class="list-stack">' + banks.map((b) => {
       const bal = balanceOf(b.code, balMap);
       const lk = bankLogoKey(b);
-      return '<article class="card bank-card"><div class="bank-card-main">' + (lk ? '<img class="bank-card-logo" src="assets/banks/' + lk + '.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="mini-ic tone-blue">' + icon('landmark') + '</span>') + '<div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><button type="button" class="icon-btn" data-action="bank-edit" data-id="' + b.id + '" aria-label="ویرایش حساب بانکی" title="ویرایش">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="bank-del" data-id="' + b.id + '" aria-label="حذف حساب بانکی" title="حذف">' + icon('trash') + '</button><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
+      const cNo = b.cardNo ? fmtCardNo(b.cardNo) : '';
+      const cExp = cardExpiryInfo(b.cardExpiry || '');
+
+      return '<article class="card bank-card"><div class="bank-card-main">' + (lk ? '<img class="bank-card-logo" src="assets/banks/' + lk + '.jpg" alt="" loading="lazy" onerror="this.remove()">' : '<span class="mini-ic tone-blue">' + icon('landmark') + '</span>') + '<div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + (cNo ? '<br>کارت <span dir="ltr" class="bank-card-no">' + esc(cNo) + '</span>' : '') + (cExp ? ' · انقضا ' + esc(cExp.text.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[+d])) + (cExp.expired ? ' <span class="bank-exp-badge danger">منقضی شده</span>' : cExp.expiringSoon ? ' <span class="bank-exp-badge warn">رو به انقضا</span>' : '') : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><button type="button" class="icon-btn" data-action="bank-edit" data-id="' + b.id + '" aria-label="ویرایش حساب بانکی" title="ویرایش">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="bank-del" data-id="' + b.id + '" aria-label="حذف حساب بانکی" title="حذف">' + icon('trash') + '</button><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
     }).join('') + '</div>';
   }
   const pickerItems = BANKS_CATALOG.map((c) => '<button type="button" class="bank-pick" data-key="' + c.key + '" data-name="' + esc(c.name) + '"><img src="assets/banks/' + c.key + '.jpg" alt="" loading="lazy" onerror="this.remove()"><span>' + esc(c.name.replace(/^بانک /, '')) + '</span></button>').join('');
@@ -727,6 +730,9 @@ function viewBanks() {
   h += '<label class="fld"><span>نام بانک *</span><input id="bk-name" class="inp" required placeholder="مثلاً بانک کشاورزی"></label>';
   h += '<label class="fld"><span>عنوان حساب</span><input id="bk-title" class="inp" placeholder="حساب جاری شعبه مرکزی"></label>';
   h += '<label class="fld"><span>شماره حساب</span><input id="bk-no" class="inp" dir="ltr" placeholder="0100…"></label>';
+  h += '<label class="fld"><span>شماره کارت</span><input id="bk-card" class="inp" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="6037 9911 1234 5678"></label>';
+  h += '<label class="fld"><span>تاریخ انقضای کارت</span><input id="bk-exp" class="inp" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="1408/05"></label>';
+
   h += '<label class="fld" id="bk-opening-fld"><span>مانده اول دوره (تومان)</span><input id="bk-opening" class="inp" type="text" inputmode="numeric" placeholder="۰"></label>';
   h += '<label class="fld" id="bk-date-fld"><span>تاریخ افتتاح / مانده</span><input id="bk-date" class="inp" type="date" value="' + todayISO() + '"></label>';
   h += '</div><p class="muted tiny" id="bk-opening-note">با ثبت بانک، یک حساب معین جدید (1102x) در درخت حساب‌ها ساخته می‌شود و مانده اول دوره آن از حساب «مانده افتتاحیه» (3104) تأمین می‌گردد.</p>';
@@ -753,6 +759,9 @@ function bankFormSetEdit(id) {
   $('#bk-name').value = bank.bankName || '';
   $('#bk-title').value = bank.name || '';
   $('#bk-no').value = bank.accountNo || '';
+  $('#bk-card').value = bank.cardNo ? fmtCardNo(bank.cardNo) : '';
+  $('#bk-exp').value = bank.cardExpiry || '';
+
   const t = $('#bankFormTitle'); if (t) t.innerHTML = icon('landmark') + ' ویرایش حساب بانکی';
   const st = $('#bankFormSubmitTx'); if (st) st.textContent = 'ذخیره تغییرات';
   const of = $('#bk-opening-fld'); if (of) of.style.display = 'none';
@@ -805,6 +814,15 @@ function bindBanks() {
     f.dataset.logoKey = m ? m.key : '';
     bankPickerSync(f.dataset.logoKey, nm.value);
   });
+  const cardInp = $('#bk-card');
+  if (cardInp) cardInp.addEventListener('input', () => { cardInp.value = fmtCardNo(cardInp.value); });
+  const expInp = $('#bk-exp');
+  if (expInp) expInp.addEventListener('input', () => {
+    const raw = expInp.value;
+    const d = toEnDigits(raw).replace(/[^0-9]/g, '').slice(0, 6);
+    if (raw.indexOf('/') === 2 && d.length <= 4) expInp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+    else expInp.value = d.length > 4 ? d.slice(0, 4) + '/' + d.slice(4) : d;
+  });
 
   f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -814,7 +832,9 @@ function bindBanks() {
       updateBank(f.dataset.editId, {
         name: $('#bk-title').value.trim() || ('حساب ' + bankName),
         bankName, accountNo: toEnDigits($('#bk-no').value.trim()), logoKey: f.dataset.logoKey || '',
+        cardNo: $('#bk-card').value, cardExpiry: $('#bk-exp').value,
       });
+
 
       toast('حساب بانکی «' + bankName + '» به‌روز شد');
       bankFormReset();
@@ -824,7 +844,9 @@ function bindBanks() {
     const b = createBank({
       name: $('#bk-title').value.trim() || ('حساب ' + bankName),
       bankName, accountNo: toEnDigits($('#bk-no').value.trim()), logoKey: f.dataset.logoKey || '',
+      cardNo: $('#bk-card').value, cardExpiry: $('#bk-exp').value,
       opening: parseNum($('#bk-opening').value), date: $('#bk-date').value || todayISO(),
+
 
     });
     toast('حساب بانکی «' + bankName + '» با کد ' + b.code + ' ساخته شد');
