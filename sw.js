@@ -1,7 +1,7 @@
 /* Saren PWA — سرویس‌ورکر: کش پوسته برنامه برای اجرای آفلاین و نصب روی موبایل
    استراتژی: اول شبکه، سپس کش (برای دریافت سریع به‌روزرسانی‌ها هنگام آنلاین بودن)؛
    در آفلاین: کش، و برای ناوبری‌ها پوسته برنامه (index.html) یا صفحه آفلاین. */
-const CACHE_NAME = 'saren-pwa-v46';
+const CACHE_NAME = 'saren-pwa-v47';
 
 const PRECACHE = [
   './',
@@ -42,6 +42,39 @@ const PRECACHE = [
   'assets/vendor/docx.min.js',
   'assets/logo-saren.jpg',
   'assets/hero-farm.jpg',
+  'assets/banks/pasargad.jpg',
+  'assets/banks/ansar.jpg',
+  'assets/banks/day.jpg',
+  'assets/banks/khavarmiyaneh.jpg',
+  'assets/banks/meli.jpg',
+  'assets/banks/saderat.jpg',
+  'assets/banks/saman.jpg',
+  'assets/banks/shahr.jpg',
+  'assets/banks/tejarat.jpg',
+  'assets/banks/maskan.jpg',
+  'assets/banks/mellat.jpg',
+  'assets/banks/parsian.jpg',
+  'assets/banks/ayandeh.jpg',
+  'assets/banks/gardeshgari.jpg',
+  'assets/banks/iranzamin.jpg',
+  'assets/banks/mehriran.jpg',
+  'assets/banks/refah.jpg',
+  'assets/banks/resalat.jpg',
+  'assets/banks/sarmaye.jpg',
+  'assets/banks/sepah.jpg',
+  'assets/banks/melal.jpg',
+  'assets/banks/noor.jpg',
+  'assets/banks/tosee-taavon.jpg',
+  'assets/banks/ghavamin.jpg',
+  'assets/banks/export-development.jpg',
+  'assets/banks/keshavarzi.jpg',
+  'assets/banks/hekmat.jpg',
+  'assets/banks/blu.jpg',
+  'assets/banks/eghtesad-novin.jpg',
+  'assets/banks/karafarin.jpg',
+  'assets/banks/postbank.jpg',
+  'assets/banks/sm.jpg',
+  'assets/banks/sina.jpg',
   'assets/fonts/Vazirmatn-Regular.woff2',
   'assets/fonts/Vazirmatn-Medium.woff2',
   'assets/fonts/Vazirmatn-SemiBold.woff2',
