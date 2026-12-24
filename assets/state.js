@@ -1006,7 +1006,30 @@ function bankLogoKey(bank) {
   const m = bankCatalogMatch(bank.bankName || bank.name || '');
   return m ? m.key : '';
 }
+function normCardNo(s) { return toEnDigits(String(s || '')).replace(/[^0-9]/g, '').slice(0, 19); }
+function fmtCardNo(s) { const d = normCardNo(s); return (d.match(/.{1,4}/g) || []).join(' '); }
+function normCardExpiry(s) {
+  const raw = toEnDigits(String(s || '')).trim();
+  const d = raw.replace(/[^0-9]/g, '');
+  if (!d) return '';
+  let y, m;
+  if (d.length === 6) { y = d.slice(0, 4); m = d.slice(4, 6); }
+  else if (d.length === 5) { y = d.slice(0, 4); m = d.slice(4).padStart(2, '0'); }
+  else if (d.length === 4) { m = d.slice(0, 2); y = '14' + d.slice(2, 4); }
+  else return raw;
+  const mi = parseInt(m, 10);
+  if (!(mi >= 1 && mi <= 12)) return raw;
+  return y + '/' + String(mi).padStart(2, '0');
+}
+function cardExpiryInfo(s) {
+  const n = normCardExpiry(s);
+  const mm = /^(\d{4})\/(\d{2})$/.exec(n);
+  if (!mm) return null;
+  const diff = ((+mm[1]) * 12 + (+mm[2])) - (jalaliParts().jy * 12 + jalaliParts().jm);
+  return { text: n, monthsLeft: diff, expired: diff < 0, expiringSoon: diff >= 0 && diff <= 2 };
+}
 function createBank(data) {
+
 
   let code = data.code || '';
   if (!code) {
@@ -1014,7 +1037,7 @@ function createBank(data) {
     while (state.customAccounts['1102' + n] || state.banks.some((b) => b.code === '1102' + n)) n++;
     code = '1102' + n;
   }
-  const bank = { id: uid('bank'), name: data.name, bankName: data.bankName, accountNo: data.accountNo || '', code, logoKey: data.logoKey || '' };
+  const bank = { id: uid('bank'), name: data.name, bankName: data.bankName, accountNo: data.accountNo || '', code, logoKey: data.logoKey || '', cardNo: normCardNo(data.cardNo), cardExpiry: normCardExpiry(data.cardExpiry) };
   state.banks.push(bank);
   if (code !== '1102') state.customAccounts[code] = { name: 'بانک ' + (data.bankName || ''), type: 'asset', group: '11' };
   if (data.opening > 0) {
@@ -1031,6 +1054,9 @@ function updateBank(id, upd) {
   if (upd.bankName !== undefined) bank.bankName = String(upd.bankName || '').trim();
   if (upd.name !== undefined) bank.name = String(upd.name || '').trim() || ('حساب ' + (bank.bankName || ''));
   if (upd.accountNo !== undefined) bank.accountNo = String(upd.accountNo || '').trim();
+  if (upd.cardNo !== undefined) bank.cardNo = normCardNo(upd.cardNo);
+  if (upd.cardExpiry !== undefined) bank.cardExpiry = normCardExpiry(upd.cardExpiry);
+
   if (upd.logoKey !== undefined) bank.logoKey = upd.logoKey;
   else if (upd.bankName !== undefined) bank.logoKey = (bankCatalogMatch(bank.bankName) || {}).key || '';
 

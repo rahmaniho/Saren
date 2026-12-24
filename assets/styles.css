@@ -1813,3 +1813,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 .bank-pick img { width: 54px; height: 54px; object-fit: cover; border-radius: 10px; background: #fff; }
 .bank-pick span { font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; }
 @media (max-width: 640px) { .bank-picker-grid { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); } .bank-pick img { width: 48px; height: 48px; } }
+
+/* ===== Bank card number / expiry ===== */
+.bank-card-no { letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.bank-exp-badge { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.9; }
+.bank-exp-badge.danger { background: #fee2e2; color: #b91c1c; }
+.bank-exp-badge.warn { background: #fef3c7; color: #92400e; }
