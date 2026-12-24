@@ -969,6 +969,28 @@ function createBank(data) {
   saveState();
   return bank;
 }
+function updateBank(id, upd) {
+  const bank = (state.banks || []).find((b) => b.id === id);
+  if (!bank) throw new Error('حساب بانکی یافت نشد');
+  if (upd.bankName !== undefined) bank.bankName = String(upd.bankName || '').trim();
+  if (upd.name !== undefined) bank.name = String(upd.name || '').trim() || ('حساب ' + (bank.bankName || ''));
+  if (upd.accountNo !== undefined) bank.accountNo = String(upd.accountNo || '').trim();
+  if (bank.code && state.customAccounts && state.customAccounts[bank.code]) {
+    state.customAccounts[bank.code].name = 'بانک ' + (bank.bankName || bank.name || '');
+  }
+  saveState();
+  return bank;
+}
+function deleteBank(id) {
+  const bank = (state.banks || []).find((b) => b.id === id);
+  if (!bank) throw new Error('حساب بانکی یافت نشد');
+  const hasJournal = (state.journal || []).some((j) => (j.lines || []).some((l) => l.code === bank.code));
+  if (hasJournal) throw new Error('این حساب بانکی گردش (سند حسابداری) دارد و قابل حذف نیست؛ می‌توانید مشخصاتش را ویرایش کنید');
+  state.banks = state.banks.filter((b) => b.id !== id);
+  if (bank.code && bank.code !== '1102' && state.customAccounts) delete state.customAccounts[bank.code];
+  saveState();
+  return true;
+}
 function addPartner(data) {
   const partner = { id: uid('pt'), name: data.name, type: data.type || 'حقیقی', sharePercent: parseNum(data.sharePercent) || 0, contribution: Math.round(data.contribution || 0) };
   state.partners.push(partner);

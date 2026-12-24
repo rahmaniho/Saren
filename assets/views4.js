@@ -715,18 +715,49 @@ function viewBanks() {
   } else {
     h += '<div class="list-stack">' + banks.map((b) => {
       const bal = balanceOf(b.code, balMap);
-      return '<article class="card bank-card"><div class="bank-card-main"><span class="mini-ic tone-blue">' + icon('landmark') + '</span><div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
+      return '<article class="card bank-card"><div class="bank-card-main"><span class="mini-ic tone-blue">' + icon('landmark') + '</span><div><strong>' + esc(b.name || ('بانک ' + (b.bankName || ''))) + '</strong><small>' + esc(b.bankName || '') + (b.accountNo ? ' · شماره حساب ' + esc(b.accountNo) : '') + ' · حساب معین <span class="code-chip">' + esc(b.code) + '</span></small></div></div><div class="bank-card-bal"><span>موجودی</span><strong class="' + (bal >= 0 ? 'text-green' : 'text-danger') + '">' + money(bal) + '</strong><button type="button" class="icon-btn" data-action="bank-edit" data-id="' + b.id + '" aria-label="ویرایش حساب بانکی" title="ویرایش">' + icon('pencil') + '</button><button type="button" class="icon-btn danger-ghost" data-action="bank-del" data-id="' + b.id + '" aria-label="حذف حساب بانکی" title="حذف">' + icon('trash') + '</button><a class="btn btn-ghost btn-sm" href="#/accounting/ledger/' + esc(b.code) + '">گردش حساب</a></div></article>';
     }).join('') + '</div>';
   }
-  h += '<form id="bankForm" class="card form-card bank-form" style="display:none"><h3>' + icon('landmark') + ' حساب بانکی جدید</h3><div class="form-grid">';
+  h += '<form id="bankForm" class="card form-card bank-form" style="display:none"><h3 id="bankFormTitle">' + icon('landmark') + ' حساب بانکی جدید</h3><div class="form-grid">';
   h += '<label class="fld"><span>نام بانک *</span><input id="bk-name" class="inp" required placeholder="مثلاً بانک کشاورزی"></label>';
   h += '<label class="fld"><span>عنوان حساب</span><input id="bk-title" class="inp" placeholder="حساب جاری شعبه مرکزی"></label>';
   h += '<label class="fld"><span>شماره حساب</span><input id="bk-no" class="inp" dir="ltr" placeholder="0100…"></label>';
-  h += '<label class="fld"><span>مانده اول دوره (تومان)</span><input id="bk-opening" class="inp" type="text" inputmode="numeric" placeholder="۰"></label>';
-  h += '<label class="fld"><span>تاریخ افتتاح / مانده</span><input id="bk-date" class="inp" type="date" value="' + todayISO() + '"></label>';
-  h += '</div><p class="muted tiny">با ثبت بانک، یک حساب معین جدید (1102x) در درخت حساب‌ها ساخته می‌شود و مانده اول دوره آن از حساب «مانده افتتاحیه» (3104) تأمین می‌گردد.</p>';
-  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' ساخت حساب بانکی</button></div></form>';
+  h += '<label class="fld" id="bk-opening-fld"><span>مانده اول دوره (تومان)</span><input id="bk-opening" class="inp" type="text" inputmode="numeric" placeholder="۰"></label>';
+  h += '<label class="fld" id="bk-date-fld"><span>تاریخ افتتاح / مانده</span><input id="bk-date" class="inp" type="date" value="' + todayISO() + '"></label>';
+  h += '</div><p class="muted tiny" id="bk-opening-note">با ثبت بانک، یک حساب معین جدید (1102x) در درخت حساب‌ها ساخته می‌شود و مانده اول دوره آن از حساب «مانده افتتاحیه» (3104) تأمین می‌گردد.</p>';
+  h += '<div class="form-actions"><button class="btn btn-primary" type="submit">' + icon('save') + ' <span id="bankFormSubmitTx">ساخت حساب بانکی</span></button><button type="button" class="btn btn-ghost" id="bankEditCancel" data-action="bank-edit-cancel" style="display:none">انصراف از ویرایش</button></div></form>';
   return h;
+}
+function bankFormSetEdit(id) {
+  const bank = (state.banks || []).find((b) => b.id === id);
+  const f = $('#bankForm');
+  if (!bank || !f) return;
+  f.dataset.editId = bank.id;
+  $('#bk-name').value = bank.bankName || '';
+  $('#bk-title').value = bank.name || '';
+  $('#bk-no').value = bank.accountNo || '';
+  const t = $('#bankFormTitle'); if (t) t.innerHTML = icon('landmark') + ' ویرایش حساب بانکی';
+  const st = $('#bankFormSubmitTx'); if (st) st.textContent = 'ذخیره تغییرات';
+  const of = $('#bk-opening-fld'); if (of) of.style.display = 'none';
+  const df = $('#bk-date-fld'); if (df) df.style.display = 'none';
+  const note = $('#bk-opening-note'); if (note) note.style.display = 'none';
+  const cancel = $('#bankEditCancel'); if (cancel) cancel.style.display = '';
+  f.style.display = '';
+  f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const ni = $('#bk-name'); if (ni) ni.focus();
+}
+function bankFormReset() {
+  const f = $('#bankForm');
+  if (!f) return;
+  f.reset();
+  f.dataset.editId = '';
+  const d = $('#bk-date'); if (d) d.value = todayISO();
+  const t = $('#bankFormTitle'); if (t) t.innerHTML = icon('landmark') + ' حساب بانکی جدید';
+  const st = $('#bankFormSubmitTx'); if (st) st.textContent = 'ساخت حساب بانکی';
+  const of = $('#bk-opening-fld'); if (of) of.style.display = '';
+  const df = $('#bk-date-fld'); if (df) df.style.display = '';
+  const note = $('#bk-opening-note'); if (note) note.style.display = '';
+  const cancel = $('#bankEditCancel'); if (cancel) cancel.style.display = 'none';
 }
 function bindBanks() {
   const f = $('#bankForm'); if (!f) return;
@@ -734,6 +765,16 @@ function bindBanks() {
     e.preventDefault();
     const bankName = $('#bk-name').value.trim();
     if (!bankName) { toast('نام بانک را وارد کنید', 'error'); return; }
+    if (f.dataset.editId) {
+      updateBank(f.dataset.editId, {
+        name: $('#bk-title').value.trim() || ('حساب ' + bankName),
+        bankName, accountNo: toEnDigits($('#bk-no').value.trim()),
+      });
+      toast('حساب بانکی «' + bankName + '» به‌روز شد');
+      bankFormReset();
+      render();
+      return;
+    }
     const b = createBank({
       name: $('#bk-title').value.trim() || ('حساب ' + bankName),
       bankName, accountNo: toEnDigits($('#bk-no').value.trim()),
