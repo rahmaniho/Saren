@@ -341,7 +341,7 @@ function seedState() {
       { id: 'u1', name: '', mobile: '', role: 'مدیر', active: true, lastLogin: null, access: ['داشبورد', 'فروش', 'کالاها', 'مشتریان', 'خرید', 'گزارش‌ها', 'تنظیمات'] },
     ],
     appearance: { theme: 'light', currency: 'تومان', persianDigits: true },
-    dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true },
+    dashboardPrefs: { salesKpi: true, profitChart: true, customers: true, purchases: true, alerts: true, quick: true, farmWidget: true },
     warehouses: [{ id: 'WH-STORE', name: 'فروشگاه' }, { id: 'WH-MAIN', name: 'انبار' }, { id: 'WH-CUSTODY', name: 'انبار امانی کالا' }],
     warehouse: { windowDays: 30, safetyDays: 3, coverDays: 14, defaultLeadDays: 7 },
     invoiceTemplate: { type: 'فاکتور فروش', headerText: '', footerText: 'با تشکر از خرید شما', terms: '', showLogo: true, showBarcode: true, showSignature: true, showStamp: false, amountInWords: true, paper: 'A4', orientation: 'عمودی', primary: '#153F32', secondary: '#27845D' },

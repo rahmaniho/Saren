@@ -658,3 +658,103 @@ function farmDeleteMedia(mediaId) {
   m.deletedAt = new Date().toISOString(); farmTouch(m); saveState();
   FarmMediaDB.deleteBlob(mediaId);
 }
+
+/* ---------- همگام‌سازی چنددستگاهی آفلاین (بسته تبادل داده) ----------
+   نسخه اول کاملاً آفلاین می‌ماند؛ «بسته همگام‌سازی» خروجی JSON از همه مجموعه‌های باغ
+   (همراه تصاویر فشرده) است و روی دستگاه دیگر با ادغام امن وارد می‌شود:
+   - رکورد جدید اضافه، رکورد هم‌نسخه/قدیمی‌تر رد، رکورد جدیدتر جایگزین می‌شود (بر اساس updatedAt)
+   - نسخه کارشناسی تأییدشده با وضعیت متفاوت هرگز بازنویسی نمی‌شود (تعارض اعلام می‌شود)
+   - هیچ رکوردی با ادغام حذف نمی‌شود مگر حذف نرمِ جدیدترِ واردشده اعمال شود
+   همه رکوردها از قبل فیلدهای syncStatus/version/deviceId دارند و آماده سینک سروری آینده‌اند. */
+const FARM_SYNC_COLS = ['farms', 'farmPlots', 'farmCrops', 'visits', 'visitObservations', 'visitMedia', 'visitDiagnoses', 'visitFindings', 'prescriptions', 'prescriptionItems', 'farmTasks', 'visitFollowups', 'farmLocations', 'pestCatalog'];
+async function farmSyncBuildPackage() {
+  const data = {};
+  FARM_SYNC_COLS.forEach((c) => { data[c] = JSON.parse(JSON.stringify(state[c] || [])); });
+  const mediaBlobs = {};
+  for (const m of (state.visitMedia || [])) {
+    if (m.deletedAt) continue;
+    try { const url = await farmBlobDataURL(m.id, 640); if (url) mediaBlobs[m.id] = url; } catch (e) { void e; }
+  }
+  return {
+    app: 'saren-farm-sync', version: 1, exportedAt: new Date().toISOString(),
+    exportedBy: farmCurrentUserName(), deviceId: farmDeviceId(),
+    settings: JSON.parse(JSON.stringify(state.farmSettings || {})),
+    counters: JSON.parse(JSON.stringify(state.counters || {})),
+    data, mediaBlobs,
+  };
+}
+function farmSyncClassify(col, inc) {
+  const local = (state[col] || []).find((r) => r.id === inc.id);
+  if (!local) return 'added';
+  if (col === 'prescriptions' && ['تأییدشده', 'ابلاغ‌شده'].includes(rxEffectiveStatus(local)) && inc.status !== local.status) return 'conflict';
+  const incT = String(inc.updatedAt || ''), locT = String(local.updatedAt || '');
+  return incT >= locT ? 'updated' : 'skipped';
+}
+function farmSyncPreview(pkg) {
+  const cols = {};
+  const totals = { added: 0, updated: 0, skipped: 0, conflicts: 0 };
+  FARM_SYNC_COLS.forEach((col) => {
+    const rows = (pkg.data && pkg.data[col]) || [];
+    const c = { added: 0, updated: 0, skipped: 0, conflicts: 0 };
+    rows.forEach((rec) => { const k0 = farmSyncClassify(col, rec); const k = k0 === 'conflict' ? 'conflicts' : k0; c[k]++; totals[k]++; });
+    cols[col] = c;
+  });
+  return { cols, totals, mediaCount: Object.keys(pkg.mediaBlobs || {}).length, exportedAt: pkg.exportedAt, exportedBy: pkg.exportedBy || '' };
+}
+function farmDataURLToBlob(d) {
+  const m = String(d).match(/^data:([^;]+);base64,(.*)$/);
+  if (!m) return null;
+  const bin = atob(m[2]);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: m[1] });
+}
+async function farmSyncApply(pkg) {
+  if (!pkg || pkg.app !== 'saren-farm-sync' || !pkg.data) throw new Error('فایل همگام‌سازی معتبر نیست');
+  const summary = { added: 0, updated: 0, skipped: 0, conflicts: 0, media: 0 };
+  // نگاشت بانک آفات بر اساس نام (شناسه‌ها بین دستگاه‌ها متفاوت‌اند)
+  const pestIdMap = {};
+  (pkg.data.pestCatalog || []).forEach((inc) => {
+    const byId = (state.pestCatalog || []).find((p) => p.id === inc.id);
+    const byName = !byId && (state.pestCatalog || []).find((p) => p.name === inc.name);
+    if (byId) pestIdMap[inc.id] = byId.id;
+    else if (byName) pestIdMap[inc.id] = byName.id;
+  });
+  const clone = (r) => JSON.parse(JSON.stringify(r));
+  FARM_SYNC_COLS.forEach((col) => {
+    const rows = pkg.data[col] || [];
+    rows.forEach((incRaw) => {
+      const inc = clone(incRaw);
+      const kind = farmSyncClassify(col, inc);
+      if (kind === 'conflict' || kind === 'skipped') { summary[kind === 'conflict' ? 'conflicts' : 'skipped']++; return; }
+      if (col === 'visitDiagnoses' && inc.catalogId && pestIdMap[inc.catalogId]) inc.catalogId = pestIdMap[inc.catalogId];
+      if (col === 'visits') {
+        if (!inc.visitStatus) inc.visitStatus = 'انجام‌شده';
+        if (!inc.condition || typeof inc.condition !== 'object') inc.condition = { growthStage: inc.stage || '', general: '', irrigation: '', nutrition: '', growth: '', weather: '', soil: '', trees: '', flowering: '', notes: '' };
+      }
+      farmStamp(inc, false);
+      const idx = (state[col] || []).findIndex((r) => r.id === inc.id);
+      // رکورد بانک آفات با نام یکسان روی این دستگاه: به‌جای درج تکراری، همان رکورد به‌روز شود
+      if (col === 'pestCatalog' && idx === -1) {
+        const byName = (state.pestCatalog || []).find((p) => p.name === inc.name);
+        if (byName) { Object.assign(byName, inc, { id: byName.id }); farmTouch(byName); summary.updated++; return; }
+      }
+      if (idx === -1) { state[col].push(inc); summary.added++; }
+      else { state[col][idx] = inc; summary.updated++; }
+    });
+  });
+  // تصاویر همراه بسته
+  const blobs = pkg.mediaBlobs || {};
+  for (const mid of Object.keys(blobs)) {
+    const b = farmDataURLToBlob(blobs[mid]);
+    if (b) { const ok = await FarmMediaDB.putBlob(mid, b); if (ok) summary.media++; }
+  }
+  // جلوگیری از تصادم شماره‌ها در دستگاه مقصد
+  const scanMax = (re, vals) => vals.reduce((mx, v) => { const m = String(v || '').match(re); return m ? Math.max(mx, +m[1]) : mx; }, 0);
+  state.counters.visit = Math.max(+state.counters.visit || 1001, scanMax(/VST-(\d+)/, (state.visits || []).map((v) => v.visitNo)) + 1, 1001);
+  state.counters.rx = Math.max(+state.counters.rx || 1001, scanMax(/RX-(\d+)/, (state.prescriptions || []).map((r) => r.number)) + 1, 1001);
+  state.counters.farm = Math.max(+state.counters.farm || 1001, scanMax(/FRM-(\d+)/, (state.farms || []).map((f) => f.code)) + 1, 1001);
+  farmAudit('sync', 'package', 'ادغام بسته همگام‌سازی', 'افزوده: ' + summary.added + ' · به‌روزشده: ' + summary.updated + ' · ردشده: ' + summary.skipped + ' · تعارض: ' + summary.conflicts + ' · تصویر: ' + summary.media);
+  saveState();
+  return summary;
+}

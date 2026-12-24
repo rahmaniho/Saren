@@ -275,6 +275,7 @@ function viewDashboardCustom() {
     ['purchases', 'کارت خرید و مالی', 'مجموع خرید، تعداد سفارش و بدهی به تأمین‌کنندگان'],
     ['alerts', 'هشدارهای داشبورد', 'موجودی کم، انقضای نزدیک و چک‌های سررسید'],
     ['quick', 'دسترسی سریع', 'میانبرهای فاکتور، کالا، خرید و گزارش'],
+    ['farmWidget', 'کارت باغ و بازدیدها', 'باغ‌های فعال، بازدید امروز، پیگیری عقب‌افتاده، فروش حاصل از بازدید و نسخه‌های در انتظار تأیید'],
   ];
   items.forEach((it) => {
     h += '<label class="check-row big"><input type="checkbox" id="dc-' + it[0] + '"' + (p[it[0]] !== false ? ' checked' : '') + '><span><strong>' + it[1] + '</strong><small>' + it[2] + '</small></span></label>';
@@ -286,7 +287,7 @@ function bindDashboardCustom() {
   const form = $('#dashCustomForm'); if (!form) return;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    ['salesKpi', 'profitChart', 'customers', 'purchases', 'alerts', 'quick'].forEach((k) => { state.dashboardPrefs[k] = $('#dc-' + k).checked; });
+    ['salesKpi', 'profitChart', 'customers', 'purchases', 'alerts', 'quick', 'farmWidget'].forEach((k) => { state.dashboardPrefs[k] = $('#dc-' + k).checked; });
     saveState();
     toast('داشبورد شخصی‌سازی شد');
     location.hash = '#/dashboard';
