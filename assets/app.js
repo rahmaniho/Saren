@@ -652,7 +652,23 @@ document.addEventListener('click', async (e) => {
     case 'add-category': e.preventDefault(); addCategoryPrompt(); break;
     case 'bank-new-toggle': {
       const f = $('#bankForm');
-      if (f) { f.style.display = f.style.display === 'none' ? '' : 'none'; if (f.style.display !== 'none') { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = $('#bk-name'); if (i) i.focus(); } }
+      if (f) {
+        if (f.dataset.editId) bankFormReset();
+        f.style.display = f.style.display === 'none' ? '' : 'none';
+        if (f.style.display !== 'none') { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = $('#bk-name'); if (i) i.focus(); }
+      }
+      break;
+    }
+    case 'bank-edit': bankFormSetEdit(el.dataset.id); break;
+    case 'bank-edit-cancel': bankFormReset(); break;
+    case 'bank-del': {
+      const bid = el.dataset.id;
+      const bb = (state.banks || []).find((x) => x.id === bid);
+      if (!bb) break;
+      confirmDialog('حذف حساب بانکی', 'حساب «' + (bb.bankName || bb.name || '') + '» حذف شود؟ اگر گردش (سند) داشته باشد حذف انجام نمی‌شود.', 'حذف').then((ok) => {
+        if (!ok) return;
+        try { deleteBank(bid); toast('حساب بانکی حذف شد'); render(); } catch (err) { toast(err.message, 'error'); }
+      });
       break;
     }
     case 'ledger-clear-range': ui.ledgerFrom = ''; ui.ledgerTo = ''; render(); break;
