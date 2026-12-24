@@ -152,7 +152,7 @@ function viewFarmsList(query) {
       '<small>' + esc(fzCustomerName(f.customerId)) + (f.ownerName && f.ownerName !== fzCustomerName(f.customerId) ? ' · بهره‌بردار: ' + esc(f.ownerName) : '') + ' · ' + esc(farmLocationText(f)) + '</small>' +
       '<p class="visit-findings">' + faNum(plots.length) + ' قطعه' + (farmTotalArea(f) ? ' · ' + faNum(Math.round(farmTotalArea(f) * 10) / 10) + ' واحد مساحت' : '') + (crops.length ? ' · ' + esc(Array.from(new Set(crops)).join('، ')) : '') + ' · ' + faNum(visits) + ' بازدید' + (needs ? ' · <span class="text-danger">دارای پیگیری عقب‌افتاده</span>' : '') + '</p></div></div>' +
       '<div class="visit-side">' + badge(f.status || 'فعال', f.status === 'فعال' ? 'b-green' : 'b-gray') + '<small>ثبت: ' + fmtDate((f.createdAt || '').slice(0, 10)) + '</small>' +
-      '<span class="visit-btns"><a class="btn btn-primary btn-sm" href="#/farms/' + f.id + '">پرونده باغ</a><a class="btn btn-ghost btn-sm" href="#/visits/new?farm=' + f.id + '">بازدید جدید</a></span></div></article>';
+      '<span class="visit-btns"><a class="btn btn-primary btn-sm" href="#/farms/' + f.id + '/passport">شناسنامه دیجیتال</a><a class="btn btn-ghost btn-sm" href="#/farms/' + f.id + '">پرونده باغ</a><a class="btn btn-ghost btn-sm" href="#/visits/new?farm=' + f.id + '">بازدید جدید</a></span></div></article>';
   }).join('') + '</div>';
   return h;
 }
@@ -259,7 +259,7 @@ function viewFarmDetail(id) {
   const rxs = (state.prescriptions || []).filter((r) => r.farmId === f.id);
   let h = backLink('#/farms', 'بازگشت به باغ‌ها');
   h += pageHead(f.name, farmLocationText(f) + (farmTotalArea(f) ? ' · ' + faNum(Math.round(farmTotalArea(f) * 10) / 10) + ' واحد مساحت' : ''),
-    '<a class="btn btn-primary" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' بازدید جدید</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش</a> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' تاریخچه کامل باغ</button>');
+    '<a class="btn btn-primary" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' بازدید جدید</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش</a> <a class="btn btn-ghost" href="#/farms/' + f.id + '/passport">' + icon('shield') + ' شناسنامه دیجیتال</a> <button type="button" class="btn btn-ghost" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' تاریخچه کامل باغ</button>');
   h += fzFarmSubMenu();
   const lat = parseFloat(f.lat), lng = parseFloat(f.lng);
   const hasCoord = isFinite(lat) && isFinite(lng) && (lat || lng);
@@ -294,6 +294,142 @@ function viewFarmDetail(id) {
     '</div></section>';
   if (farmPerms().canManageFarms) h += '<div class="form-actions"><button type="button" class="btn btn-ghost text-danger" data-farm-action="farm-archive" data-id="' + f.id + '">بایگانی باغ (بازدیدها و فروش حفظ می‌شوند)</button></div>';
   return h;
+}
+
+/* ================= شناسنامه دیجیتال باغ =================
+   پروندهٔ دائمی هر باغ: هویت و کد یکتا، سیر رشد و سلامت در بازدیدها، مشکلات
+   تکرارشونده، اقدامات انجام‌شده، عملکرد و تایم‌لاین کامل تاریخچه — همه مشتق‌شده
+   از رکوردهای واقعی (بازدید، مشاهده، تشخیص، توصیه، نسخه، عملیات، پیگیری، فروش)
+   تا با هر بازدید جدید، شناسنامه خودکار کامل‌تر شود. */
+function viewFarmPassport(id) {
+  const f = findFarm(id);
+  if (!f) return emptyState('tree', 'باغ یافت نشد', 'ممکن است باغ بایگانی یا حذف شده باشد.', '<a class="btn btn-primary" href="#/farms">بازگشت به پرونده باغ‌ها</a>');
+  const code = farmEnsurePassportCode(f);
+  const st = farmPassportStats(f.id);
+  const cust = f.customerId ? findCustomer(f.customerId) : null;
+  const plots = farmPlotsOf(f.id);
+  const lat = parseFloat(f.lat), lng = parseFloat(f.lng);
+  const hasCoord = isFinite(lat) && isFinite(lng) && (lat || lng);
+  const filter = ui.farmPassportFilter || 'همه';
+  const events = farmTimeline(f.id).filter((e) => filter === 'همه' || e.group === filter);
+  const generalBadge = (g) => g === 'عالی' || g === 'خوب' ? 'b-green' : (g === 'ضعیف' || g === 'بحرانی') ? 'b-red' : 'b-blue';
+  const healthCls = (s) => s >= 80 ? 'good' : s >= 55 ? 'mid' : 'bad';
+  let h = backLink('#/farms/' + f.id, 'بازگشت به پرونده باغ');
+  // --- هدر شناسنامه ---
+  h += '<section class="card fzpass-hero"><div class="fzpass-hero-ic">' + icon('tree') + '</div><div class="fzpass-hero-main">' +
+    '<h2>' + esc(f.name) + '</h2>' +
+    '<p>' + esc([farmLocationText(f), f.address].filter(Boolean).join(' · ') || 'موقعیت ثبت نشده است') + '</p>' +
+    '<div class="fzpass-meta"><span>' + icon('shield') + ' شناسنامه دیجیتال باغ</span>' +
+    '<span>کد یکتا: <b dir="ltr">' + esc(code) + '</b></span>' +
+    '<span>صدور: ' + fmtDate(f.passportSince || (f.createdAt || '').slice(0, 10)) + '</span>' +
+    badge(f.status || 'فعال', f.status === 'فعال' ? 'b-green' : 'b-gray') + '</div>' +
+    '<div class="head-actions"><a class="btn btn-primary btn-sm" href="#/visits/new?farm=' + f.id + '">' + icon('plus') + ' ثبت بازدید جدید</a>' +
+    '<a class="btn btn-ghost btn-sm" href="#/farms/' + f.id + '/edit">' + icon('pencil') + ' ویرایش باغ</a>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-farm-action="farm-print-history" data-id="' + f.id + '">' + icon('printer') + ' چاپ شناسنامه و تاریخچه</button>' +
+    (hasCoord ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=15/' + lat + '/' + lng + '">' + icon('pin') + ' موقعیت در نقشه</a>' : '') +
+    '</div></div>' +
+    '<div class="fzpass-qrbox"><div id="fzpassQr" class="fzpass-qr" data-code="' + esc(code + '|' + f.id) + '"></div><small dir="ltr">' + esc(code) + '</small></div></section>';
+  // --- شاخص‌های کلیدی پرونده ---
+  const kpis = [
+    ['calendar', 'بازدیدهای ثبت‌شده', faNum(st.visits.length)],
+    ['doc', 'نسخه‌های تأییدشده', faNum(st.rxApproved.length)],
+    ['check', 'عملیات انجام‌شده', faNum(st.tasksDone) + ' از ' + faNum(st.tasks.length)],
+    ['clock', 'پیگیری‌های باز', faNum(st.followupsOpen)],
+    ['cart', 'فروش حاصل از بازدید', money(st.salesValue)],
+    ['leaf', 'تصویر در پرونده', faNum(st.media.length)],
+  ];
+  h += '<section class="fzpass-kpis">' + kpis.map((k) => '<div class="card fzpass-kpi"><span class="fzpass-kpi-ic">' + icon(k[0]) + '</span><b>' + esc(k[2]) + '</b><small>' + k[1] + '</small></div>').join('') + '</section>';
+  // --- سیر رشد و سلامت | مشکلات تکرارشونده ---
+  h += '<section class="fz-grid2"><div class="card"><h3>' + icon('trend') + ' سیر رشد و سلامت باغ</h3>';
+  if (!st.visits.length) h += '<p class="muted small">هنوز بازدیدی ثبت نشده است؛ با اولین بازدید، سیر رشد و سلامت باغ در اینجا ثبت و در طول سال‌ها کامل می‌شود.</p>';
+  else {
+    h += st.visits.map((v) => {
+      const cond = v.condition || {}, sc = farmVisitHealth(v);
+      return '<div class="fzpass-growth"><div class="fzpass-gtop"><strong>' + fmtDate(v.date) + '</strong>' +
+        (cond.growthStage ? '<span class="fzpass-stage">' + esc(cond.growthStage) + '</span>' : '') +
+        (cond.general ? badge(cond.general, generalBadge(cond.general)) : '') + '</div>' +
+        (sc != null ? '<div class="fzpass-bar"><i class="' + healthCls(sc) + '" style="width:' + sc + '%"></i></div>' : '') +
+        '<small>' + esc(v.visitNo || '') + (v.expert ? ' · ' + esc(v.expert) : '') + (v.crop ? ' · ' + esc(v.crop) : '') + '</small></div>';
+    }).join('');
+    if (st.healthFirst && st.healthLast && st.healthFirst.v.id !== st.healthLast.v.id) {
+      h += '<p class="muted small">روند سلامت از «' + esc((st.healthFirst.v.condition || {}).general || '') + '» در ' + fmtDate(st.healthFirst.v.date) + ' به «' + esc((st.healthLast.v.condition || {}).general || '') + '» در ' + fmtDate(st.healthLast.v.date) + ' رسیده است.</p>';
+    }
+  }
+  h += '</div><div class="card"><h3>' + icon('flask') + ' مشکلات تکرارشونده باغ</h3>';
+  const probRows = (obj, label) => {
+    const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+    if (!rows.length) return '';
+    const max = rows[0][1];
+    return '<h4 class="fzpass-sub">' + label + '</h4>' + rows.map((r) => '<div class="fzpass-probrow"><span>' + esc(r[0]) + '</span><span class="fzpass-probbar"><i style="width:' + Math.round(r[1] / max * 100) + '%"></i></span><b>' + faNum(r[1]) + '</b></div>').join('');
+  };
+  const probs = probRows(st.byDiag, 'تشخیص‌های کارشناسی') + probRows(st.byObsType, 'انواع مشاهده ثبت‌شده');
+  h += probs || '<p class="muted small">هنوز تشخیص یا مشاهده‌ای ثبت نشده است؛ مشکلات شناسایی‌شده در بازدیدها به‌صورت تجمیعی اینجا نمایش داده می‌شوند تا الگوی تکرار آن‌ها در طول زمان دیده شود.</p>';
+  h += '</div></section>';
+  // --- اقدامات انجام‌شده | عملکرد باغ ---
+  h += '<section class="fz-grid2"><div class="card"><h3>' + icon('check') + ' اقدامات انجام‌شده</h3>';
+  h += st.tasksByType.length ? st.tasksByType.map((t) => '<div class="fzpass-probrow"><span>' + esc(t.type) + '</span><span class="fzpass-probbar"><i style="width:' + (t.total ? Math.round(t.done / t.total * 100) : 0) + '%"></i></span><b>' + faNum(t.done) + ' از ' + faNum(t.total) + '</b></div>').join('') : '<p class="muted small">هنوز عملیاتی برای این باغ برنامه‌ریزی نشده است.</p>';
+  h += '<h4 class="fzpass-sub">اقلام نسخه‌های تأییدشده</h4>' + (st.prescribedList.length ? '<ul class="fz-mini-list">' + st.prescribedList.map((p) => '<li><strong>' + esc(p.name) + '</strong> — مجموع توصیه‌شده: ' + faNum(p.qty) + (p.unit ? ' ' + esc(p.unit) : '') + '</li>').join('') + '</ul>' : '<p class="muted small">نسخه تأییدشده‌ای صادر نشده است.</p>');
+  h += '</div><div class="card"><h3>' + icon('chart') + ' عملکرد باغ</h3><dl class="fz-dl">' +
+    '<dt>کارشناسان بازدیدکننده</dt><dd>' + (st.experts.length ? esc(st.experts.join('، ')) : '—') + '</dd>' +
+    '<dt>اولین بازدید</dt><dd>' + (st.firstVisit ? fmtDate(st.firstVisit.date) : '—') + '</dd>' +
+    '<dt>آخرین بازدید</dt><dd>' + (st.lastVisit ? fmtDate(st.lastVisit.date) + ' — ' + esc(st.lastVisit.visitNo || '') : '—') + '</dd>' +
+    '<dt>عملیات عقب‌افتاده</dt><dd>' + faNum(st.tasksOverdue) + '</dd>' +
+    '<dt>پیگیری‌های عقب‌افتاده</dt><dd>' + faNum(st.overdueVisits) + '</dd>' +
+    '<dt>نرخ تبدیل نسخه به فروش</dt><dd>' + faNum(st.conversionRate) + '٪</dd>' +
+    '<dt>عمر پرونده</dt><dd>' + faNum(st.passportAgeDays) + ' روز</dd>' +
+    '</dl></div></section>';
+  // --- مشخصات شناسنامه | قطعات و محصولات ---
+  h += '<section class="fz-grid2"><div class="card"><h3>' + icon('shield') + ' مشخصات شناسنامه</h3><dl class="fz-dl">' +
+    '<dt>کد شناسنامه</dt><dd dir="ltr">' + esc(code) + '</dd>' +
+    '<dt>تاریخ صدور شناسنامه</dt><dd>' + fmtDate(f.passportSince || (f.createdAt || '').slice(0, 10)) + '</dd>' +
+    '<dt>کشاورز</dt><dd>' + (cust ? '<a href="#/customers/' + cust.id + '">' + esc(cust.name) + '</a>' : '—') + '</dd>' +
+    '<dt>مالک/بهره‌بردار</dt><dd>' + esc(f.ownerName || (cust ? cust.name : '—')) + '</dd>' +
+    '<dt>تماس (از پرونده مشتری)</dt><dd>' + esc(cust && cust.mobile ? cust.mobile : 'ثبت نشده') + '</dd>' +
+    '<dt>منطقه</dt><dd>' + esc(farmLocationText(f) || '—') + '</dd>' +
+    '<dt>آدرس</dt><dd>' + esc(f.address || '—') + '</dd>' +
+    '<dt>نوع مالکیت</dt><dd>' + esc(f.ownership || '—') + ' · ' + badge(f.status || 'فعال', f.status === 'فعال' ? 'b-green' : 'b-gray') + '</dd>' +
+    '<dt>مجموع مساحت</dt><dd>' + (farmTotalArea(f) ? faNum(Math.round(farmTotalArea(f) * 10) / 10) + ' واحد مساحت' : '—') + '</dd>' +
+    '<dt>ثبت‌کننده</dt><dd>' + esc(f.createdBy || '—') + ' · ' + fmtDate((f.createdAt || '').slice(0, 10)) + '</dd>' +
+    '<dt>آخرین به‌روزرسانی</dt><dd>' + fmtDate((f.updatedAt || '').slice(0, 10)) + '</dd>' +
+    (f.notes ? '<dt>توضیحات</dt><dd>' + esc(f.notes) + '</dd>' : '') +
+    '</dl></div><div class="card"><h3>' + icon('tree') + ' قطعات و محصولات</h3>';
+  if (!plots.length) h += '<p class="muted small">قطعه‌ای ثبت نشده است. <a href="#/farms/' + f.id + '/edit">ویرایش باغ</a> و افزودن قطعه.</p>';
+  else h += plots.map((p) => {
+    const crops = farmCropsOfPlot(p.id);
+    return '<div class="fz-plot-card"><strong>' + esc(p.name || 'قطعه بدون نام') + '</strong> <small>' + (p.area ? faNum(p.area) + ' واحد مساحت · ' : '') + esc([p.irrigation, p.soilType, p.waterSource].filter(Boolean).join(' · ')) + '</small>' +
+      (crops.length ? '<ul class="fz-mini-list">' + crops.map((c) => '<li><strong>' + esc(c.cropName) + '</strong>' + (c.variety ? ' (' + esc(c.variety) + ')' : '') + ' — ' + [c.treeCount ? faNum(c.treeCount) + ' درخت/بوته' : '', c.treeAge ? 'سن ' + faNum(c.treeAge) + ' سال' : '', c.plantYear ? 'کاشت ' + esc(c.plantYear) : ''].filter(Boolean).join('، ') + '</li>').join('') + '</ul>' : '<p class="muted tiny">محصولی برای این قطعه ثبت نشده است.</p>') +
+      (p.notes ? '<p class="muted small">' + esc(p.notes) + '</p>' : '') + '</div>';
+  }).join('');
+  h += '</div></section>';
+  // --- گالری تصاویر بازدیدها ---
+  h += '<section class="card"><h3>' + icon('leaf') + ' گالری تصاویر باغ در بازدیدها</h3>';
+  h += st.media.length ? '<div class="fzpass-gallery">' + st.media.map((m) => { const v = findVisit(m.visitId); return '<a class="fzpass-photo" href="#/visits/' + m.visitId + '"><img data-farm-media="' + m.id + '" alt="' + esc(m.name || 'تصویر باغ') + '" loading="lazy"><small>' + esc(m.name || 'تصویر بازدید') + (v && v.date ? ' · ' + fmtDate(v.date) : '') + '</small></a>'; }).join('') + '</div>'
+    : '<p class="muted small">تصویری از بازدیدهای این باغ هنوز ثبت نشده است؛ تصاویر هر بازدید به‌صورت خودکار به گالری شناسنامه اضافه می‌شوند.</p>';
+  h += '</section>';
+  // --- تایم‌لاین تاریخچه ---
+  const chips = [['همه', 'همه'], ['بازدید و سابقه فنی', 'visit'], ['نسخه‌ها', 'rx'], ['عملیات', 'task'], ['فروش', 'sale']];
+  h += '<section class="card"><h3>' + icon('clock') + ' تاریخچه باغ (تایم‌لاین)</h3>' +
+    '<div class="fzpass-fchips">' + chips.map((c) => '<button type="button" class="fzpass-fchip' + (filter === c[1] ? ' active' : '') + '" data-farm-action="farm-passport-filter" data-filter="' + c[1] + '">' + c[0] + '</button>').join('') + '</div>';
+  h += events.length ? '<div class="fzpass-timeline">' + events.map((e) =>
+    '<div class="fzpass-ev tone-' + e.tone + '"><span class="fzpass-dot">' + icon(e.icon) + '</span><div class="fzpass-evtx"><div class="fzpass-evtop"><strong>' + esc(e.title) + '</strong><small>' + fmtDate(e.date) + '</small></div>' +
+    (e.detail ? '<p>' + esc(e.detail) + '</p>' : '') + '</div>' + badge(e.kind, e.group === 'sale' ? 'b-green' : e.group === 'rx' ? 'b-blue' : 'b-gray') +
+    (e.href ? '<a class="btn btn-ghost btn-sm" href="' + e.href + '">مشاهده</a>' : '') + '</div>').join('') + '</div>'
+    : '<p class="muted small">در این دسته رویدادی ثبت نشده است.</p>';
+  h += '</section>';
+  return h;
+}
+function bindFarmPassport() {
+  hydrateFarmMedia(document);
+  const el = $('#fzpassQr');
+  if (!el) return;
+  try {
+    if (typeof qrcode !== 'undefined') {
+      const mk = (tn) => { const qr = qrcode(tn, 'M'); qr.addData(el.dataset.code || ''); qr.make(); return qr; };
+      let qr = null;
+      try { qr = mk(0); } catch (e) { for (let tn = 1; tn <= 40 && !qr; tn++) { try { qr = mk(tn); } catch (e2) { void e2; } } }
+      el.innerHTML = qr ? qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true }).replace('<svg', '<svg style="width:104px;height:104px;display:block"') : (el.dataset.code || '');
+    } else el.textContent = el.dataset.code || '';
+  } catch (e) { el.textContent = el.dataset.code || ''; }
 }
 
 /* ================= بازدیدهای میدانی ================= */
@@ -1338,6 +1474,7 @@ function bindFarmGlobalActions() {
       toast('تصاویر ذخیره شد'); render();
       return;
     }
+    if (act === 'farm-passport-filter') { ui.farmPassportFilter = el.dataset.filter; render(); return; }
     if (act === 'farm-visit-chip') { ui.farmVisitFilter = el.dataset.value; render(); return; }
     if (act === 'farm-rx-chip') { ui.farmRxFilter = el.dataset.value; render(); return; }
     if (act === 'farm-task-chip') { ui.farmTaskFilter = el.dataset.value; render(); return; }

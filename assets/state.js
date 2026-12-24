@@ -1559,7 +1559,7 @@ function warehouseTrend6m() {
     });
     const valEnd = inventoryValueAt(last);
     const t = turnoverOf(cogsM, valEnd);
-    months.push({ jy, jm, label: MONTH_NAMES_J[jm - 1] + ' ' + faNum(jy), from: first, to: last, cogs: cogsM, value: valEnd, turnover: t });
+    months.push({ jy, jm, label: MONTH_NAMES_J[jm - 1] + ' ' + faYear(jy), from: first, to: last, cogs: cogsM, value: valEnd, turnover: t });
   }
   return months;
 }

@@ -158,6 +158,7 @@ function resolveView(seg) {
   if (a === 'farms') {
     if (b === 'new') return { html: viewFarmForm(null, hashQuery()), bind: () => bindFarmForm(null), nav: 'farm' };
     if (b && c === 'edit') return { html: viewFarmForm(b, hashQuery()), bind: () => bindFarmForm(b), nav: 'farm' };
+    if (b && c === 'passport') return { html: viewFarmPassport(b), bind: bindFarmPassport, nav: 'farm' };
     if (b) return { html: viewFarmDetail(b), nav: 'farm' };
     return { html: viewFarmsList(hashQuery()), bind: bindFarmsList, nav: 'farm' };
   }
