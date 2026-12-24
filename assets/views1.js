@@ -561,6 +561,9 @@ function saleItemRowHTML(idx, item) {
 function viewSaleNew() {
   const preCust = ui.preselectCustomer || '';
   ui.preselectCustomer = '';
+  const farmPre = ui.farmSalePrefill || null;
+  ui.farmSalePrefill = null;
+  ui._farmSaleLink = farmPre;
   let h = backLink('#/sales', 'بازگشت به فروش‌ها');
   h += pageHead('فاکتور فروش جدید', 'ثبت فروش کود، سم یا بذر — خروجی انبار با روش FEFO (نزدیک‌ترین انقضاء اول)');
   h += '<form id="saleForm" class="card form-card" novalidate>';
@@ -574,7 +577,7 @@ function viewSaleNew() {
   h += '</div>';
   h += '<div class="form-sec"><h3>اقلام فاکتور</h3>';
   h += itemPickerHTML('sf-pick-q', 'sf-pick-results', 'sale');
-  h += '<div id="saleItems"></div>';
+  h += '<div id="saleItems">' + (farmPre ? farmPre.items.map((it) => saleItemRowHTML(0, it)).join('') : '') + '</div>';
   h += '<p id="saleItemsEmpty" class="muted small">هنوز کالایی به فاکتور اضافه نشده است؛ از جست‌وجوی بالا کالا انتخاب کنید.</p>';
   h += '<button type="button" class="btn btn-ghost" id="addSaleItem">' + icon('plus') + ' افزودن قلم با انتخاب دستی</button></div>';
   h += '<div class="form-grid">';
@@ -587,7 +590,7 @@ function viewSaleNew() {
   h += '<label class="check-row"><input id="sf-vat" type="checkbox" checked> مشمول مالیات ارزش افزوده</label>';
   h += '</div>';
   h += '<div class="totals-box" id="saleTotals"></div>';
-  h += '<label class="fld"><span>توضیحات</span><input id="sf-note" class="inp" placeholder="مثلاً: تحویل در انبار تعاونی"></label>';
+  h += '<label class="fld"><span>توضیحات</span><input id="sf-note" class="inp" value="' + esc(farmPre ? (farmPre.note || '') : '') + '" placeholder="مثلاً: تحویل در انبار تعاونی"></label>';
   h += '<div class="form-actions"><button type="submit" class="btn btn-primary" data-submitmode="confirmed">' + icon('check') + ' تأیید و ثبت فاکتور</button>';
   h += '<button type="button" class="btn btn-ghost" id="saveDraftSale">' + icon('doc') + ' ذخیره به‌عنوان پیش‌فاکتور</button></div>';
   h += '<p class="muted tiny">پیش‌فاکتور موجودی انبار و مالیات را تغییر نمی‌دهد؛ پس از تأیید، خروجی انبار و اسناد حسابداری ثبت می‌شود.</p>';
@@ -729,7 +732,9 @@ function bindSaleForm() {
         installmentsCount: parseInt($('#sf-instcount').value, 10) || 1, termDays: parseInt($('#sf-term').value, 10) || 30,
         items: t.items, discountAmount: t.disc, discountPercent: t.discPct || 0, clubPoints: t.clubReq, shipping: t.ship, unloading: t.unl, vatRate: parseNum($('#sf-vatrate').value) || 10,
         vatApplies: $('#sf-vat').checked, note: $('#sf-note').value.trim(),
+        ...(ui._farmSaleLink ? { farmPrescriptionId: ui._farmSaleLink.prescriptionId, farmVisitId: ui._farmSaleLink.visitId } : {}),
       }, confirmed);
+      if (ui._farmSaleLink && typeof linkSaleToPrescription === 'function') { linkSaleToPrescription(s); ui._farmSaleLink = null; }
       toast(confirmed ? 'فاکتور ' + s.number + ' ثبت و موجودی کم شد' : 'پیش‌فاکتور ' + s.number + ' ذخیره شد');
       location.hash = '#/sales/' + s.id;
     } catch (err) { toast(err.message, 'error'); }
