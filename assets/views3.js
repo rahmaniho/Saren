@@ -80,9 +80,9 @@ function viewProfile() {
   h += '<span class="fld-label">آواتار من</span><div class="avatar-grid" id="avatarGrid">';
   AVATARS.forEach((a) => {
     const sel = state.user.avatar === a.id;
-    h += '<button type="button" class="avatar-opt' + (sel ? ' selected' : '') + '" data-avatar="' + a.id + '" style="background:' + a.bg + ';color:' + a.fg + '" title="آواتار ' + a.id + '">' + icon(a.icon) + (sel ? '<span class="avatar-check">' + icon('check') + '</span>' : '') + '</button>';
+    h += '<button type="button" class="avatar-opt' + (sel ? ' selected' : '') + '" data-avatar="' + a.id + '" style="background:' + a.bg + '" title="' + a.label + '">' + agriAvatarArt(a) + (sel ? '<span class="avatar-check">' + icon('check') + '</span>' : '') + '</button>';
   });
-  h += '</div><p class="muted tiny">یکی از آواتارهای آماده را انتخاب کنید؛ بعد از «ذخیره مشخصات» در نوار کناری هم دیده می‌شود. آواتار انتخاب‌شده: <strong id="avatarName">' + esc((AVATARS.find((a) => a.id === state.user.avatar) || {}).id || '') + '</strong></p></div>';
+  h += '</div><p class="muted tiny">یکی از گرافیک‌های کشاورزی را انتخاب کنید؛ بعد از «ذخیره مشخصات» در نوار کناری و بالای صفحه هم دیده می‌شود. آواتار انتخاب‌شده: <strong id="avatarName">' + esc((AVATARS.find((a) => a.id === state.user.avatar) || {}).label || '') + '</strong></p></div>';
   h += '<div class="form-grid">';
   h += '<label class="fld"><span>نام و نام خانوادگی *</span><input id="pr-name" class="inp" required value="' + esc(state.user.name) + '"></label>';
   h += '<label class="fld"><span>نام کاربری (شماره موبایل) *</span><input id="pr-mobile" class="inp" dir="ltr" inputmode="tel" value="' + esc(state.user.mobile || '') + '" placeholder="09xxxxxxxxx"><small class="hint">با همین شماره وارد سامانه می‌شوید؛ اگر عوضش کنید، دفعه بعد باید شماره تازه را بزنید.</small></label>';
@@ -101,7 +101,7 @@ function bindProfile() {
     chosen = btn.dataset.avatar;
     $$('#avatarGrid [data-avatar]').forEach((b) => { b.classList.toggle('selected', b === btn); const c = $('.avatar-check', b); if (c) c.remove(); });
     btn.insertAdjacentHTML('beforeend', '<span class="avatar-check">' + icon('check') + '</span>');
-    const nm = $('#avatarName'); if (nm) nm.textContent = chosen;
+    const nm = $('#avatarName'); if (nm) nm.textContent = (AVATARS.find((x) => x.id === chosen) || {}).label || chosen;
   });
   $('#pr-revert').addEventListener('click', () => { render(); });
   form.addEventListener('submit', (e) => {
