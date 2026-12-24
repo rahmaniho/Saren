@@ -80,7 +80,7 @@ function viewProfile() {
   h += '<span class="fld-label">آواتار من</span><div class="avatar-grid" id="avatarGrid">';
   AVATARS.forEach((a) => {
     const sel = state.user.avatar === a.id;
-    h += '<button type="button" class="avatar-opt' + (sel ? ' selected' : '') + '" data-avatar="' + a.id + '" style="background:' + a.bg + '" title="' + a.label + '">' + agriAvatarArt(a) + (sel ? '<span class="avatar-check">' + icon('check') + '</span>' : '') + '</button>';
+    h += '<button type="button" class="avatar-opt' + (sel ? ' selected' : '') + '" data-avatar="' + a.id + '" style="background:' + a.bg + '" title="' + a.label + '"><img src="' + a.img + '" alt="">' + (sel ? '<span class="avatar-check">' + icon('check') + '</span>' : '') + '</button>';
   });
   h += '</div><p class="muted tiny">یکی از گرافیک‌های کشاورزی را انتخاب کنید؛ بعد از «ذخیره مشخصات» در نوار کناری و بالای صفحه هم دیده می‌شود. آواتار انتخاب‌شده: <strong id="avatarName">' + esc((AVATARS.find((a) => a.id === state.user.avatar) || {}).label || '') + '</strong></p></div>';
   h += '<div class="form-grid">';

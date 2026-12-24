@@ -1833,5 +1833,5 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--primary2); outl
 
 /* ===== آواتارهای گرافیکی کشاورزی ===== */
 .agri-avatar { overflow: hidden; padding: 0; }
-.agri-avatar svg, .avatar-opt svg { width: 100%; height: 100%; display: block; }
+.agri-avatar svg, .avatar-opt svg, .agri-avatar img, .avatar-opt img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .avatar-opt { overflow: hidden; padding: 0; }
