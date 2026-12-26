@@ -75,7 +75,7 @@ async function nav(page, hash) {
   const client = await page.createCDPSession();
   await client.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await nav(page, '#/dashboard');
-  for (const h of ['#/dashboard', '#/sales', '#/sales/new', '#/customers', '#/products', '#/purchases/new', '#/reports', '#/club']) {
+  for (const h of ['#/dashboard', '#/sales', '#/sales/new', '#/customers', '#/products', '#/purchases/new', '#/reports']) {
     await nav(page, h);
     const info = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth, has: !!document.querySelector('.page') }));
     ok('mobile ' + h + ' renders, no h-overflow', info.has && info.sw <= info.iw + 1, JSON.stringify(info));

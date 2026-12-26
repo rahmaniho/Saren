@@ -148,7 +148,6 @@ function resolveView(seg) {
     if (b === 'new') return { html: viewPurchaseReturnNew(), bind: bindPurchaseReturnNew, nav: 'purchases' };
     return { html: viewPurchaseReturns(), nav: 'purchases' };
   }
-  if (a === 'club') return { html: viewClub(), nav: 'customers' };
   if (a === 'visits') {
     if (b === 'new') return { html: viewVisitWizard(null, hashQuery()), bind: () => bindVisitWizard(null), nav: 'farm' };
     if (b && c === 'edit') return { html: viewVisitWizard(b, hashQuery()), bind: () => bindVisitWizard(b), nav: 'farm' };
@@ -797,28 +796,6 @@ document.addEventListener('click', async (e) => {
     case 'print-labels': location.hash = '#/labels/print'; break;
     case 'acc-overview-preset': ui.accOverviewPreset = el.dataset.value; render(); break;
     case 'acc-refresh': render(); toast('دفاتر به‌روز شد'); break;
-    case 'club-add-level': {
-      const name = await promptDialog('تعریف سطح باشگاه', 'نام سطح (مثلاً مشتری VIP)', '');
-      if (!name) break;
-      const pts = await promptDialog('حد نصاب امتیاز', 'حداقل امتیاز ورود به این سطح', '0');
-      if (pts === null || pts === undefined) break;
-      const disc = await promptDialog('تخفیف ویژه سطح (٪)', 'درصد تخفیف اعضای این سطح', '0');
-      if (disc === null || disc === undefined) break;
-      state.clubLevels.push({ id: uid('cl'), name: name.trim(), minPoints: parseNum(pts) || 0, discountPercent: parseNum(disc) || 0 });
-      saveState(); toast('سطح «' + name.trim() + '» تعریف شد'); render();
-      break;
-    }
-    case 'club-add-rule': {
-      const title = await promptDialog('قانون امتیازدهی جدید', 'عنوان قانون (مثلاً امتیاز پرداخت نقدی)', '');
-      if (!title) break;
-      const per = await promptDialog('مبلغ مبنا (تومان)', 'به ازای هر چند تومان؟', '100000');
-      if (per === null || per === undefined) break;
-      const pts = await promptDialog('امتیاز', 'چند امتیاز به ازای مبلغ مبنا؟', '1');
-      if (pts === null || pts === undefined) break;
-      state.clubRules.push({ id: uid('cr'), title: title.trim(), kind: title.trim(), perAmount: parseNum(per) || 100000, points: parseNum(pts) || 1, active: true });
-      saveState(); toast('قانون امتیازدهی افزوده شد'); render();
-      break;
-    }
     case 'warehouse-section': ui.warehouseSection = el.dataset.value || ''; render(); break;
     case 'warehouse-tab': ui.warehouseTab = el.dataset.value; render(); break;
     case 'help-toggle': ui.helpOpen = ui.helpOpen === el.dataset.value ? '' : el.dataset.value; render(); break;

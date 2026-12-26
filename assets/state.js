@@ -198,9 +198,7 @@ function ensureStateDefaults() {
   state.invoiceTemplate = Object.assign({}, D.invoiceTemplate, (state.invoiceTemplate && typeof state.invoiceTemplate === 'object') ? state.invoiceTemplate : {});
   state.counters = Object.assign({}, D.counters, (state.counters && typeof state.counters === 'object') ? state.counters : {});
   (state.products || []).forEach((p2) => { if (p2 && !Array.isArray(p2.batches)) p2.batches = []; });
-  (state.customers || []).forEach((cu) => { if (!cu) return; if (cu.clubBonus == null) cu.clubBonus = 0; if (cu.clubRedeemed == null) cu.clubRedeemed = 0; if (!('referredBy' in cu)) cu.referredBy = ''; });
   (state.sales || []).forEach((s3) => { if (s3 && s3.kind === 'return' && !('reason' in s3)) s3.reason = ''; });
-  state.clubSettings = Object.assign({ pointValueToman: 1000, referralBonusPoints: 50 }, (state.clubSettings && typeof state.clubSettings === 'object') ? state.clubSettings : {});
   if (!state.banks) state.banks = [];
   if (!state.partners) state.partners = [];
   if (!state.cashClosings) state.cashClosings = [];
@@ -226,8 +224,6 @@ function ensureStateDefaults() {
   if (typeof ensureFarmState === 'function') ensureFarmState();
   if (!state.stockEvents) state.stockEvents = [];
   if (!state.stockCounts) state.stockCounts = [];
-  if (!state.clubLevels) state.clubLevels = defaultClubLevels();
-  if (!state.clubRules) state.clubRules = defaultClubRules();
   if (!state.counters.cheque) state.counters.cheque = 1001;
   if (!state.schemaVersion) state.schemaVersion = 3;
   if (!state.lockPin) state.lockPin = DEFAULT_LOCK_PIN_HASH;
@@ -352,7 +348,6 @@ function seedState() {
     farms: [], farmPlots: [], farmCrops: [], visitObservations: [], visitMedia: [], pestCatalog: null, visitDiagnoses: [],
     prescriptions: [], prescriptionItems: [], farmTasks: [], visitFindings: [], visitFollowups: [], farmLocations: [], visitAuditLogs: [],
     farmSettings: null, farmSchema: 0,
-    clubLevels: defaultClubLevels(), clubRules: defaultClubRules(), clubSettings: { pointValueToman: 1000, referralBonusPoints: 50 },
     schemaVersion: 4, lockPin: DEFAULT_LOCK_PIN_HASH, fiscal: {},
     notifSeen: [], notifDismissed: [], notifSound: true,
     counters: { sale: 1001, ret: 2001, purchase: 301, product: 1, purchaseReturn: 1, journal: 1, cheque: 1001, visit: 1001, rx: 1001, farm: 1001 },
@@ -499,20 +494,6 @@ function createSale(data, confirmed) {
   const s = Object.assign({ id: uid('S'), kind: 'sale', status: confirmed ? 'تأییدشده' : 'پیش‌فاکتور', vatRate: 10, vatApplies: true, discountAmount: 0, discountPercent: 0, shipping: 0, unloading: 0, note: '', items: [], date: todayISO(), dueDate: addDaysISO(30) }, data);
   if (!(s.items || []).length) throw new Error('حداقل یک قلم کالا لازم است');
   s.items.forEach((i) => { if (!(i.qty > 0)) throw new Error('تعداد هر قلم باید بیشتر از صفر باشد'); if ((i.unitPrice || 0) < 0) throw new Error('قیمت واحد نمی‌تواند منفی باشد'); });
-  // امتیاز باشگاه: تبدیل امتیاز درخواستی به تخفیف (منبع حقیقت موتور است، نه فرم)
-  const clubReq = Math.max(0, Math.floor(+data.clubPoints || 0));
-  s.clubPointsUsed = 0; s.clubDiscount = 0;
-  if (clubReq > 0) {
-    const cust0 = findCustomer(s.customerId);
-    if (!cust0) throw new Error('مشتری یافت نشد');
-    const avail0 = clubAvailablePoints(cust0.id);
-    if (clubReq > avail0) throw new Error('امتیاز باشگاه مشتری کافی نیست (قابل استفاده: ' + faNum(avail0) + ' امتیاز)');
-    const cs0 = clubSettings();
-    const sub0 = s.items.reduce((a, i) => a + i.qty * i.unitPrice, 0);
-    const baseDisc0 = Math.min(Math.max(+s.discountAmount || 0, 0), sub0);
-    const t0 = Math.min(clubReq * cs0.pointValueToman, Math.max(0, sub0 - baseDisc0));
-    if (t0 > 0) { s.clubDiscount = t0; s.clubPointsUsed = Math.ceil(t0 / cs0.pointValueToman); s.discountAmount = baseDisc0 + t0; }
-  }
   s.number = String(state.counters.sale++);
   const instN = parseInt(data && data.installmentsCount, 10) || 1;
   if (instN > 1 && s.kind === 'sale') {
@@ -528,27 +509,15 @@ function createSale(data, confirmed) {
   if (confirmed) { applyStockOut(s.items); s.items.forEach((i) => recordStockEvent(i.productId, 'فروش', -i.qty, 'فاکتور ' + s.number)); }
   state.sales.push(s);
   if (confirmed) postSaleJournal(s);
-  if (confirmed && s.clubPointsUsed > 0) {
-    const cust1 = findCustomer(s.customerId);
-    if (cust1) cust1.clubRedeemed = (cust1.clubRedeemed || 0) + s.clubPointsUsed;
-  }
   saveState();
   return s;
 }
 function confirmSale(s) {
   if (s.status !== 'پیش‌فاکتور') return;
-  if (s.clubPointsUsed > 0) {
-    const cust2 = findCustomer(s.customerId);
-    if (!cust2 || s.clubPointsUsed > clubAvailablePoints(cust2.id)) throw new Error('امتیاز باشگاه مشتری برای تأیید این فاکتور کافی نیست');
-  }
   applyStockOut(s.items);
   s.items.forEach((i) => recordStockEvent(i.productId, 'فروش', -i.qty, 'فاکتور ' + s.number));
   s.status = 'تأییدشده';
   postSaleJournal(s);
-  if (s.clubPointsUsed > 0) {
-    const cust3 = findCustomer(s.customerId);
-    if (cust3) cust3.clubRedeemed = (cust3.clubRedeemed || 0) + s.clubPointsUsed;
-  }
   saveState();
 }
 function returnedQtyForBatch(origSaleId, batchId) {
@@ -1211,7 +1180,7 @@ function createPurchaseReturn(purchase, returnItems, opts) {
   return rec;
 }
 
-/* ================= فاز ۳: چک‌ها، باشگاه مشتریان، هوش انبار، رویداد انبار ================= */
+/* ================= فاز ۳: چک‌ها، هوش انبار، رویداد انبار ================= */
 function nowTimeStr() {
   const d = new Date();
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -1399,53 +1368,6 @@ function chequeTotals() {
     thisWeek: all.filter((c2) => c2.dueDate && c2.dueDate >= weekStart && c2.dueDate <= addDaysISO(7) && (c2.status === 'در انتظار' || c2.status === 'در جریان')).length,
     overdue: all.filter((c2) => c2.dueDate && c2.dueDate < todayISO() && (c2.status === 'در انتظار' || c2.status === 'در جریان')).length,
   };
-}
-/* ---- باشگاه مشتریان ---- */
-function defaultClubLevels() {
-  return [
-    { id: 'cl1', name: 'سطح پایه', minPoints: 0, discountPercent: 0 },
-    { id: 'cl2', name: 'مشتری نقره‌ای', minPoints: 100, discountPercent: 2 },
-    { id: 'cl3', name: 'مشتری طلایی', minPoints: 500, discountPercent: 5 },
-  ];
-}
-function defaultClubRules() {
-  return [
-    { id: 'cr1', title: 'امتیاز خرید', kind: 'هر ۱۰۰ هزار تومان خرید', perAmount: 100000, points: 1, active: true },
-    { id: 'cr2', title: 'امتیاز پرداخت نقدی', kind: 'هر ۱۰۰ هزار تومان پرداخت نقدی/کارت', perAmount: 100000, points: 1, active: true },
-  ];
-}
-function clubPointsForCustomer(cid) {
-  let pts = 0;
-  const rules = (state.clubRules || []).filter((r) => r.active);
-  const purchaseBase = state.sales.filter((s) => s.customerId === cid && s.status === 'تأییدشده' && s.kind === 'sale')
-    .reduce((a, s) => a + saleCalc(s).revenue, 0);
-  const cashBase = state.receipts.filter((r) => r.type === 'customer' && r.partyId === cid && r.method !== 'چک')
-    .reduce((a, r) => a + r.amount, 0);
-  rules.forEach((r) => {
-    const base = r.kind.includes('پرداخت') ? cashBase : purchaseBase;
-    pts += Math.floor(base / (r.perAmount || 100000)) * (r.points || 1);
-  });
-  return pts;
-}
-function clubSettings() {
-  const d = { pointValueToman: 1000, referralBonusPoints: 50 };
-  const s2 = (state && state.clubSettings && typeof state.clubSettings === 'object') ? state.clubSettings : {};
-  return { pointValueToman: (+s2.pointValueToman || d.pointValueToman), referralBonusPoints: (+s2.referralBonusPoints || d.referralBonusPoints) };
-}
-function clubEarnedPoints(cid) {
-  // مجموع امتیاز کسب‌شده در عمر رابطه: خرید/پرداخت (محاسباتی) + پاداش معرفی (ذخیره‌شده)
-  return clubPointsForCustomer(cid) + (((findCustomer(cid) || {}).clubBonus) || 0);
-}
-function clubAvailablePoints(cid) {
-  // امتیاز قابل خرج‌کردن در خرید بعدی = کسب‌شده − مصرف‌شده
-  const c = findCustomer(cid);
-  if (!c) return 0;
-  return Math.max(0, clubPointsForCustomer(cid) + (c.clubBonus || 0) - (c.clubRedeemed || 0));
-}
-function clubLevelForCustomer(cid) {
-  const pts = clubEarnedPoints(cid);
-  const levels = (state.clubLevels || []).slice().sort((a, b) => b.minPoints - a.minPoints);
-  return levels.find((l) => pts >= l.minPoints) || null;
 }
 /* ---- هوش انبار ---- */
 function inventoryValueAt(isoDate) {
